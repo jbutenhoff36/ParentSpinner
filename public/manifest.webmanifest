@@ -2,7 +2,7 @@
   "id": "/",
   "name": "KidSpin",
   "short_name": "KidSpin",
-  "description": "Log good days, let kids spin for rewards, and keep chores fair.",
+  "description": "A family wheel for good and bad consequences that promotes good behavior.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

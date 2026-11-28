@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
-import { Check, Gift, Brush, Swords, X, PartyPopper, Hourglass } from "lucide-react";
+import { Check, Gift, Brush, Flame, X, PartyPopper, Hourglass } from "lucide-react";
 import type { PendingConsequence, SpinRequest } from "@shared/schema";
 import { PageHeader } from "@/components/app-shell";
 import { KidAvatar } from "@/components/kid-avatar";
@@ -12,13 +12,13 @@ import { useToast } from "@/hooks/use-toast";
 import { errorMessage, useChildren, type ConsequenceType, type Me } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const ICON: Record<string, typeof Gift> = { good: Gift, bad: Brush, fighting: Swords };
+const ICON: Record<string, typeof Gift> = { good: Gift, bad: Brush, fighting: Flame };
 const TONE: Record<string, string> = {
   good: "bg-reward-soft text-amber-600 dark:text-amber-300",
   bad: "bg-chore-soft text-sky-600 dark:text-sky-300",
   fighting: "bg-fight-soft text-rose-600 dark:text-rose-300",
 };
-const LABEL: Record<string, string> = { good: "Reward", bad: "Chore", fighting: "Fighting" };
+const LABEL: Record<string, string> = { good: "Good", bad: "Bad", fighting: "Big Bad" };
 
 export default function TodosPage({ me }: { me: Me }) {
   const isParent = me.role === "parent";

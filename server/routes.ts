@@ -654,6 +654,13 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     res.json({ ...publicUser(me), joinCode: me.role === "parent" ? family?.joinCode ?? null : null, familyStarter: !me.parentId });
   }));
 
+  // First-time setup guide: done (or skipped) sets the time; done=false shows it again.
+  app.post("/api/auth/onboarding", requireParent, wrap(async (req, res) => {
+    const { done } = z.object({ done: z.boolean() }).parse(req.body ?? {});
+    const user = await storage.updateUser(req.user!.id, { onboardedAt: done ? new Date() : null });
+    res.json({ onboardedAt: user?.onboardedAt ?? null });
+  }));
+
   // ----- family: parents & guardians -----
 
   async function ensureGuardianCode(familyId: number): Promise<string> {
@@ -842,7 +849,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
           child.childUserId,
           result.isSpinAvailable ? "You earned a spin! 🎉" : "Good day! ⭐",
           result.isSpinAvailable
-            ? "Open KidSpin to spin the reward wheel."
+            ? "Open KidSpin to spin the Good wheel."
             : `${result.child.goodDayCount} of ${required} good days toward your next spin.`,
           "goodDay",
           result.isSpinAvailable ? "/spin" : "/",
@@ -918,7 +925,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     await storage.updateChildProfile(child.id, updates);
     // Reaching the good-day goal by editing the count still earns the spin(s).
     const { child: updated, newSpins } = await settleSpins(db, child.id, await goodDaysRequiredFor(familyIdOf(req.user!)));
-    if (newSpins > 0) notifyUser(child.childUserId, "You earned a spin! 🎉", "Open KidSpin to spin the reward wheel.", "goodDay", "/spin");
+    if (newSpins > 0) notifyUser(child.childUserId, "You earned a spin! 🎉", "Open KidSpin to spin the Good wheel.", "goodDay", "/spin");
     res.json(updated);
   }));
 
@@ -1026,7 +1033,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     if (data.goodDaysRequired) {
       for (const c of await storage.getChildProfiles(familyIdOf(req.user!))) {
         const { newSpins } = await settleSpins(db, c.id, saved.goodDaysRequired);
-        if (newSpins > 0) notifyUser(c.childUserId, "You earned a spin! 🎉", "Open KidSpin to spin the reward wheel.", "goodDay", "/spin");
+        if (newSpins > 0) notifyUser(c.childUserId, "You earned a spin! 🎉", "Open KidSpin to spin the Good wheel.", "goodDay", "/spin");
       }
     }
     res.json(saved);
@@ -1048,7 +1055,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       const own = await storage.getChildProfileByUserId(user.id);
       if (!own) throw new HttpError(404, "No child profile linked to this account");
       child = own;
-      if (data.type !== "good") throw new HttpError(403, "Only a parent can start a Bad or Fighting spin");
+      if (data.type !== "good") throw new HttpError(403, "Only a parent can start a Bad or Big Bad spin");
     } else {
       if (!data.childId) throw new HttpError(400, "Pick a child first");
       child = await loadChild(user, data.childId);

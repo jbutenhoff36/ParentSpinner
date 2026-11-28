@@ -1,25 +1,30 @@
 import { useEffect, useState } from "react";
+import { Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Gift, Brush, Swords, Plus, Trash2, Check, Pencil, X } from "lucide-react";
+import { Gift, Brush, Flame, Plus, Trash2, Check, Pencil, X, Compass } from "lucide-react";
 import type { Consequence } from "@shared/schema";
 import { PageHeader } from "@/components/app-shell";
 import { InviteCard } from "@/components/invite-card";
 import { FamilyCard } from "@/components/family-card";
 import { NotificationsSetting } from "@/components/notifications-card";
+import { WheelBalanceNotice } from "@/components/wheel-balance";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { errorMessage, useConfig, TYPE_META, type ConsequenceType, type Me } from "@/lib/api";
+import { errorMessage, useConfig, TYPE_META, TYPE_HELP, type ConsequenceType, type Me } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const ICONS: Record<ConsequenceType, typeof Gift> = { good: Gift, bad: Brush, fighting: Swords };
+const ICONS: Record<ConsequenceType, typeof Gift> = { good: Gift, bad: Brush, fighting: Flame };
 
 export default function SetupPage({ me }: { me: Me }) {
   return (
     <div className="mx-auto max-w-2xl space-y-8">
-      <PageHeader eyebrow="Setup" title="Your family's rules" />
+      <PageHeader
+        eyebrow="Setup" title="Your family's rules"
+        action={<Button variant="outline" size="sm" asChild data-testid="button-setup-guide"><Link href="/get-started"><Compass /> Setup guide</Link></Button>}
+      />
       <WheelsEditor />
       <GoalCard />
       <FamilyCard />
@@ -39,7 +44,7 @@ function Section({ title, description, children }: { title: string; description?
   );
 }
 
-function WheelsEditor() {
+export function WheelsEditor() {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [type, setType] = useState<ConsequenceType>("good");
@@ -72,7 +77,7 @@ function WheelsEditor() {
   });
 
   return (
-    <Section title="Wheels" description="What can land on each wheel. Changes show up on the next spin.">
+    <Section title="Wheels" description="What can land on each wheel. Changes show up on the next spin. We recommend the same number of Good and Bad.">
       <div className="mb-4 grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1" role="tablist">
         {(["good", "bad", "fighting"] as ConsequenceType[]).map((t) => {
           const Icon = ICONS[t];
@@ -88,6 +93,8 @@ function WheelsEditor() {
         })}
       </div>
 
+      <p className="mb-3 text-sm text-muted-foreground" data-testid="text-wheel-help">{TYPE_HELP[type]}</p>
+      {type !== "fighting" && <WheelBalanceNotice className="mb-4" />}
       <p className="eyebrow mb-2">{list.length} on this wheel</p>
       <ul className="divide-y rounded-2xl border" data-testid="wheel-items">
         {list.map((c) => (
@@ -114,7 +121,7 @@ function WheelsEditor() {
       <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (newText.trim()) add.mutate(); }}>
         <Input
           value={newText} onChange={(e) => setNewText(e.target.value)} maxLength={200}
-          placeholder={type === "good" ? "Add a reward, like Movie night" : type === "bad" ? "Add a chore, like Fold laundry" : "Add a consequence"}
+          placeholder={type === "good" ? "Add a reward, like Movie night" : type === "bad" ? "Add a consequence, like Fold laundry" : "Add a big consequence, like No screens today"}
           aria-label="New item" data-testid="input-new-consequence"
         />
         <Button type="submit" disabled={!newText.trim() || add.isPending || list.length >= 50} data-testid="button-add-consequence">
@@ -125,7 +132,7 @@ function WheelsEditor() {
   );
 }
 
-function GoalCard() {
+export function GoalCard() {
   const { toast } = useToast();
   const qc = useQueryClient();
   const { goodDaysRequired, data } = useConfig();
@@ -141,7 +148,7 @@ function GoalCard() {
     onError: (e) => toast({ title: "Couldn't save", description: errorMessage(e), variant: "destructive" }),
   });
   return (
-    <Section title="Good days for a spin" description="How many good days a kid needs to earn one spin on the reward wheel.">
+    <Section title="Good days for a spin" description="How many good days a kid needs to earn one spin on the Good wheel.">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2 rounded-2xl border p-1.5">
           <Button variant="ghost" size="icon" onClick={() => setGoal(Math.max(1, goal - 1))} aria-label="Fewer days">−</Button>

@@ -29,6 +29,13 @@
       "when": 1795796809206,
       "tag": "0003_families_and_push",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795884276013,
+      "tag": "0004_onboarding",
+      "breakpoints": true
     }
   ]
 }

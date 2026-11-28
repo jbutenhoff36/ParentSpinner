@@ -12,9 +12,21 @@ export type Me = {
   joinCode: string | null;
   hasPassword: boolean;
   googleLinked: boolean;
+  /** Parents: when they finished or skipped the first-time setup guide. */
+  onboardedAt?: string | null;
+  /** Parents: true for the account that started the family. */
+  familyStarter?: boolean;
 };
 
+/** "fighting" is the stored name of the Big Bad wheel (kept so existing data keeps working). */
 export type ConsequenceType = "good" | "bad" | "fighting";
+
+/** What each wheel is for, in plain words, shown in setup and the first-time guide. */
+export const TYPE_HELP: Record<ConsequenceType, string> = {
+  good: "Rewards for good behavior. Kids spin this when they've earned it with good days.",
+  bad: "Consequences for everyday misbehavior, like a chore or losing a privilege.",
+  fighting: "Bigger consequences for serious stuff: fighting, lying, being mean, breaking big rules.",
+};
 
 /** apiRequest errors look like `403: {"message":"..."}`; pull out the message. */
 export function errorMessage(error: unknown, fallback = "Something went wrong. Please try again."): string {
@@ -64,7 +76,7 @@ export function dayKey(d = new Date()) {
 }
 
 export const TYPE_META: Record<ConsequenceType, { label: string; long: string; tone: string; soft: string; text: string }> = {
-  good: { label: "Rewards", long: "Reward wheel", tone: "bg-reward", soft: "bg-reward-soft", text: "text-amber-700 dark:text-amber-300" },
-  bad: { label: "Chores", long: "Chore wheel", tone: "bg-chore", soft: "bg-chore-soft", text: "text-sky-700 dark:text-sky-300" },
-  fighting: { label: "Fighting", long: "Fighting wheel", tone: "bg-fight", soft: "bg-fight-soft", text: "text-rose-700 dark:text-rose-300" },
+  good: { label: "Good", long: "Good wheel", tone: "bg-reward", soft: "bg-reward-soft", text: "text-amber-700 dark:text-amber-300" },
+  bad: { label: "Bad", long: "Bad wheel", tone: "bg-chore", soft: "bg-chore-soft", text: "text-sky-700 dark:text-sky-300" },
+  fighting: { label: "Big Bad", long: "Big Bad wheel", tone: "bg-fight", soft: "bg-fight-soft", text: "text-rose-700 dark:text-rose-300" },
 };
