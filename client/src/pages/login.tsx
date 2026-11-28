@@ -5,7 +5,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AuthLayout, KidJoinFields, KidSignIn, rememberFamilyCode, ParentJoinFields, RolePicker, type ParentJoin, type Role } from "@/components/auth-parts";
+import { AuthLayout, KidJoinFields, KidSignIn, rememberFamilyCode, ParentJoinFields, RolePicker, readInvite, type ParentJoin, type Role } from "@/components/auth-parts";
 import { GoogleG } from "@/pages/setup";
 import { apiRequest } from "@/lib/queryClient";
 import { errorMessage, type Me } from "@/lib/api";
@@ -14,9 +14,11 @@ import { cn } from "@/lib/utils";
 export default function LoginPage() {
   const [, setLocation] = useLocation();
   const qc = useQueryClient();
-  const [mode, setMode] = useState<"signin" | "signup">(() => (new URLSearchParams(window.location.search).get("mode") === "signup" ? "signup" : "signin"));
+  // An invite link (?kid=CODE or ?family=CODE) opens sign-up with the code filled in
+  const [invite] = useState(() => (new URLSearchParams(window.location.search).has("kid") || new URLSearchParams(window.location.search).has("family") ? readInvite() : null));
+  const [mode, setMode] = useState<"signin" | "signup">(() => (invite || new URLSearchParams(window.location.search).get("mode") === "signup" ? "signup" : "signin"));
   const [error, setError] = useState(() => new URLSearchParams(window.location.search).get("error") || "");
-  const [role, setRole] = useState<Role>("parent");
+  const [role, setRole] = useState<Role>(invite?.kind === "kid" ? "child" : "parent");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
@@ -124,8 +126,8 @@ export default function LoginPage() {
       ) : (
         <form className={cn("grid gap-4", !providers?.google && "mt-6")} onSubmit={(e) => { e.preventDefault(); setError(""); if (canSignUp) signUp.mutate(); }}>
           <RolePicker role={role} onChange={setRole} />
-          {role === "child" && <KidJoinFields onChange={setJoin} />}
-          {role === "parent" && <ParentJoinFields onChange={setPjoin} />}
+          {role === "child" && <KidJoinFields onChange={setJoin} initialCode={invite?.kind === "kid" ? invite.code : ""} />}
+          {role === "parent" && <ParentJoinFields onChange={setPjoin} initialCode={invite?.kind === "parent" ? invite.code : ""} />}
           {role === "child" ? (
             <>
               <div className="grid gap-1.5">

@@ -44,8 +44,8 @@ export function RolePicker({ role, onChange }: { role: Role; onChange: (r: Role)
 type Profile = { id: number; name: string; avatar: string | null };
 
 /** Kid sign-up: enter the parent code, then pick which kid you are. */
-export function KidJoinFields({ onChange }: { onChange: (v: { code: string; profileId: number | null }) => void }) {
-  const [code, setCode] = useState("");
+export function KidJoinFields({ onChange, initialCode = "" }: { onChange: (v: { code: string; profileId: number | null }) => void; initialCode?: string }) {
+  const [code, setCode] = useState(initialCode);
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [parentName, setParentName] = useState("");
   const [status, setStatus] = useState<"idle" | "checking" | "bad">("idle");
@@ -252,9 +252,9 @@ export function KidSignIn({ onSignedIn, onError }: { onSignedIn: (u: Me) => void
 export type ParentJoin = { mode: "new" | "join"; code: string; valid: boolean };
 
 /** Parent sign-up: start a new family, or join one with a family invite code. */
-export function ParentJoinFields({ onChange }: { onChange: (v: ParentJoin) => void }) {
-  const [mode, setMode] = useState<"new" | "join">("new");
-  const [code, setCode] = useState("");
+export function ParentJoinFields({ onChange, initialCode = "" }: { onChange: (v: ParentJoin) => void; initialCode?: string }) {
+  const [mode, setMode] = useState<"new" | "join">(initialCode ? "join" : "new");
+  const [code, setCode] = useState(initialCode);
   const [status, setStatus] = useState<"idle" | "checking" | "bad" | "ok">("idle");
   const [familyOf, setFamilyOf] = useState("");
   const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -364,4 +364,24 @@ function WheelChips() {
       <li className="rounded-full bg-fight-soft px-2.5 py-1 text-rose-700 dark:text-rose-300">Big Bad wheel</li>
     </ul>
   );
+}
+
+/**
+ * Invite links: /login?kid=CODE (a kid joining) or /login?family=CODE (a parent joining).
+ * Kept for this browser tab so the code survives the trip through Google sign-in.
+ */
+export type Invite = { kind: "kid" | "parent"; code: string } | null;
+const INVITE_KEY = "kidspin-invite";
+export function readInvite(): Invite {
+  const q = new URLSearchParams(window.location.search);
+  const clean = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const kid = q.get("kid"), family = q.get("family");
+  const found: Invite = kid ? { kind: "kid", code: clean(kid) } : family ? { kind: "parent", code: clean(family) } : null;
+  try {
+    if (found) sessionStorage.setItem(INVITE_KEY, JSON.stringify(found));
+    else return JSON.parse(sessionStorage.getItem(INVITE_KEY) || "null");
+  } catch {
+    /* storage blocked */
+  }
+  return found;
 }

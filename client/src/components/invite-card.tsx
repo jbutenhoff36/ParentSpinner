@@ -6,6 +6,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { errorMessage, type Me } from "@/lib/api";
 import { ConfirmDialog } from "@/components/kid-dialogs";
+import { ShareInviteButton } from "@/components/share-invite";
 
 /** The parent code kids type in when they make their own login. */
 export function InviteCard({ me }: { me: Me }) {
@@ -30,7 +31,7 @@ export function InviteCard({ me }: { me: Me }) {
           <h2 className="font-bold">Kid code: let your kids sign in</h2>
           <p className="text-sm text-muted-foreground">They choose "I'm a kid" when signing up and enter this code.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-xl bg-muted px-4 py-2 font-mono text-xl font-bold tracking-[0.25em]" data-testid="text-parent-code">
             {me.joinCode}
           </span>
@@ -46,6 +47,7 @@ export function InviteCard({ me }: { me: Me }) {
           <Button variant="ghost" size="icon" aria-label="Make a new code" onClick={() => setConfirm(true)} data-testid="button-new-code">
             <RefreshCw />
           </Button>
+          <ShareInviteButton kind="kid" code={me.joinCode || ""} />
         </div>
       </div>
       <ConfirmDialog
