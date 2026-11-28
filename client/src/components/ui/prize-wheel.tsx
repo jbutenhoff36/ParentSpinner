@@ -107,11 +107,11 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
   const latest = useRef({ canSpin, onBlocked, onSpinStart, onSpinEnd, onWeakSwipe, onTick, slices });
   latest.current = { canSpin, onBlocked, onSpinStart, onSpinEnd, onWeakSwipe, onTick, slices };
 
-  // Size to the container, up to 380px
+  // Size to the container: up to 380px on phones, bigger on wide screens (the wrapper caps it)
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const update = () => setSize(Math.max(220, Math.min(380, Math.floor(el.clientWidth))));
+    const update = () => setSize(Math.max(220, Math.min(720, Math.floor(el.clientWidth))));
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
@@ -202,7 +202,9 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
     }
 
     // Labels along each slice's middle, from the rim inward, kept upright
-    const fontSize = n > 14 ? 11 : n > 10 ? 12.5 : 14.5;
+    // Text grows with the wheel, so big screens get readable labels
+    const grow = Math.max(1, size / 380);
+    const fontSize = (n > 14 ? 11 : n > 10 ? 12.5 : 14.5) * grow;
     ctx.font = `800 ${fontSize}px "Plus Jakarta Sans Variable", system-ui, sans-serif`;
     ctx.textBaseline = 'middle';
     const maxText = r * 0.6;
@@ -212,7 +214,7 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
       const mid = i * arc + arc / 2;
       ctx.rotate(mid);
       ctx.fillStyle = s.textColor;
-      ctx.shadowColor = 'rgba(255,255,255,0.55)';
+      ctx.shadowColor = isLight(s.textColor) ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.55)';
       ctx.shadowBlur = 3;
       let text = s.label;
       if (ctx.measureText(text).width > maxText) {
@@ -223,10 +225,10 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
       if (screenAngle > Math.PI / 2 && screenAngle < (3 * Math.PI) / 2) {
         ctx.rotate(Math.PI);
         ctx.textAlign = 'left';
-        ctx.fillText(text, -(r - 12), 0);
+        ctx.fillText(text, -(r - 12 * grow), 0);
       } else {
         ctx.textAlign = 'right';
-        ctx.fillText(text, r - 12, 0);
+        ctx.fillText(text, r - 12 * grow, 0);
       }
       ctx.restore();
     }
@@ -563,7 +565,7 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
   };
 
   return (
-    <div ref={wrapRef} className="relative w-full max-w-[380px] mx-auto select-none">
+    <div ref={wrapRef} className="relative w-full max-w-[380px] mx-auto select-none md:max-w-[min(560px,calc(100dvh-240px))] xl:max-w-[min(720px,calc(100dvh-220px))]">
       <canvas
         ref={canvasRef}
         role="img"
@@ -586,3 +588,12 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
 });
 
 export default PrizeWheel;
+
+/** True for light text colors like white, so the label shadow can go dark instead. */
+function isLight(hex: string) {
+  const m = hex.replace('#', '');
+  if (m.length !== 6) return false;
+  const [r, g, b] = [0, 2, 4].map((k) => parseInt(m.slice(k, k + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b > 186;
+}
+

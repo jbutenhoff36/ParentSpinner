@@ -21,10 +21,15 @@ import { cn } from "@/lib/utils";
 type SpinResult = { id: number | null; text: string; type: string; section: number };
 type ServerSpin = { spinId: string; type: string; section: number; consequence: SpinResult };
 
-const PALETTES: Record<ConsequenceType, { colors: string[]; text: string }> = {
+/**
+ * Wheel colors say what kind of spin it is: Good is bright candy colors,
+ * Bad is gloomy grays and slate, Big Bad is black and red.
+ * `odd` fills the last slice when the count would put two matching colors side by side.
+ */
+const PALETTES: Record<ConsequenceType, { colors: string[]; text: string; odd?: string }> = {
   good: { colors: ["#FFC93C", "#FF8F5E", "#FF7AA8", "#B794FF", "#5EC8FF", "#4FDC9A"], text: "#1A1436" },
-  bad: { colors: ["#7FC6F5", "#7EDCC6", "#A4B5F8", "#68D2E3", "#B3C4E6", "#8FB2F7"], text: "#0F2238" },
-  fighting: { colors: ["#FF8FA9", "#D99CF7", "#FFAA85", "#BFA0FA", "#FF9DC8", "#FF9B9B"], text: "#35121F" },
+  bad: { colors: ["#8794A6", "#A39E96", "#6F7E92", "#B4B0A8", "#7D8A7A", "#9AA1AC"], text: "#0E1420" },
+  fighting: { colors: ["#C8102E", "#161214"], text: "#FFFFFF", odd: "#6E0B17" },
 };
 const ICONS: Record<ConsequenceType, typeof Gift> = { good: Gift, bad: Brush, fighting: Flame };
 
@@ -64,7 +69,9 @@ export default function SpinPage({ me }: { me: Me }) {
   const palette = PALETTES[type];
   const slices: WheelSlice[] = (options.length ? options.map((o) => o.text) : ["Add some in Setup"]).map((label, i, arr) => ({
     label,
-    color: palette.colors[(i === arr.length - 1 && arr.length % palette.colors.length === 1 ? i + 1 : i) % palette.colors.length],
+    color: i === arr.length - 1 && arr.length > 1 && arr.length % palette.colors.length === 1
+      ? palette.odd ?? palette.colors[(i + 1) % palette.colors.length]
+      : palette.colors[i % palette.colors.length],
     textColor: palette.text,
   }));
 
@@ -165,7 +172,7 @@ export default function SpinPage({ me }: { me: Me }) {
       <div aria-live="polite" className="sr-only">{announcement}</div>
       <PageHeader eyebrow={isChild ? "Your Good wheel" : "Spin"} title={isChild ? "Spin to win" : `${meta.long}`} />
 
-      <div className="grid items-start gap-8 md:grid-cols-[1fr_minmax(0,380px)]">
+      <div className="grid items-start gap-8 md:grid-cols-[1fr_minmax(0,360px)] xl:grid-cols-[1fr_minmax(0,400px)] xl:gap-12">
         {/* Controls */}
         <div className="order-1 space-y-5 md:order-2">
           {!isChild && (

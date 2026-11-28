@@ -90,7 +90,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
   return (
     <div className="min-h-[100dvh] bg-background">
       <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-4">
+        <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-4 xl:max-w-6xl">
           <Link href="/" className="flex min-w-0 items-center gap-2.5 whitespace-nowrap font-extrabold text-[16px] tracking-tight sm:text-[17px]">
             <BrandMark className="h-8 w-8 shrink-0" />
             <span className="truncate" data-testid="text-app-name">{APP_NAME}</span>
@@ -168,7 +168,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
       </header>
 
       {installer.dialog}
-      <main className="mx-auto max-w-5xl px-4 pb-28 pt-5 md:pb-12 md:pt-8">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 pb-28 pt-5 md:pb-12 md:pt-8 xl:max-w-6xl">{children}</main>
 
       {/* Phone tab bar */}
       <nav

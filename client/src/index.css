@@ -82,6 +82,13 @@
   html {
     -webkit-tap-highlight-color: transparent;
   }
+  /* Big monitors: scale all text and spacing up a little so nothing looks tiny */
+  @media (min-width: 1440px) {
+    html { font-size: 112.5%; }
+  }
+  @media (min-width: 1920px) {
+    html { font-size: 125%; }
+  }
 
   body {
     @apply font-sans antialiased bg-background text-foreground;
