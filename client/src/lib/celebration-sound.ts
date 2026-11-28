@@ -210,22 +210,6 @@ function rumble(c: Ctx, out: AudioNode, t: number, dur: number, vol: number) {
   src.stop(t + dur + 0.05);
 }
 
-/** Soft-clip curve for gritty, distorted sounds. */
-let fuzzCurve: Float32Array | null = null;
-function fuzz(c: Ctx, amount = 8): WaveShaperNode {
-  const ws = c.createWaveShaper();
-  if (!fuzzCurve) {
-    const n = 1024;
-    fuzzCurve = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const x = (i / (n - 1)) * 2 - 1;
-      fuzzCurve[i] = Math.tanh(x * amount) / Math.tanh(amount);
-    }
-  }
-  ws.curve = fuzzCurve as any;
-  return ws;
-}
-
 /**
  * Muted "wah" trombone note: scoops up into the pitch, the filter opens and closes like a
  * plunger mute, and long notes sag flat with a slow, wobbly vibrato.
@@ -273,18 +257,80 @@ function wahNote(c: Ctx, out: AudioNode, freq: number, t: number, vol: number, d
 }
 
 /**
- * Bad wheel landed: a "sad trombone" (wah, wah, wah, waaah). Four muted notes slide down
- * by half steps, and the last one sags and wobbles. Disappointing, a little silly, not scary.
+ * Bowed violin line: one bow sliding between notes, with a slow swell, a vibrato that
+ * widens as each note is held, and a small dip at every bow change.
+ */
+function violin(c: Ctx, out: AudioNode, notes: [number, number][], t: number, vol: number) {
+  const total = notes.reduce((s, [, d]) => s + d, 0);
+  const g = c.createGain();
+  const body1 = c.createBiquadFilter();
+  body1.type = 'peaking';
+  body1.frequency.value = 480;
+  body1.gain.value = 6;
+  const body2 = c.createBiquadFilter();
+  body2.type = 'peaking';
+  body2.frequency.value = 2900;
+  body2.Q.value = 1.5;
+  body2.gain.value = 7;
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 6500;
+  body1.connect(body2).connect(lp).connect(g).connect(out);
+  const vib = c.createOscillator();
+  vib.frequency.value = 5.6;
+  const vibDepth = c.createGain();
+  vib.connect(vibDepth);
+  g.gain.setValueAtTime(0.0001, t);
+  let at = t;
+  const oscs = [-5, 5].map((det) => {
+    const o = c.createOscillator();
+    o.type = 'sawtooth';
+    o.detune.value = det;
+    vibDepth.connect(o.frequency);
+    o.connect(body1);
+    return o;
+  });
+  notes.forEach(([f, d], i) => {
+    for (const o of oscs) {
+      if (i === 0) o.frequency.setValueAtTime(f, at);
+      else o.frequency.setTargetAtTime(f, at, 0.035); // a little slide into each note
+    }
+    // Vibrato starts narrow and widens while the note is held
+    vibDepth.gain.setValueAtTime(0, at);
+    vibDepth.gain.linearRampToValueAtTime(f * 0.012, at + Math.min(d, 0.6));
+    const peak = vol * (i === notes.length - 1 ? 1.1 : 1);
+    g.gain.setTargetAtTime(peak, at, i === 0 ? 0.08 : 0.03);
+    if (i < notes.length - 1) g.gain.setTargetAtTime(peak * 0.55, at + d - 0.06, 0.02); // bow change
+    at += d;
+  });
+  g.gain.setTargetAtTime(0.0001, at - 0.35, 0.18);
+  vib.start(t);
+  vib.stop(t + total + 0.6);
+  for (const o of oscs) {
+    o.start(t);
+    o.stop(t + total + 0.6);
+  }
+}
+
+/**
+ * Bad wheel landed: a melodramatic "sad violin". A slow, weepy line that sinks down a
+ * D minor scale and ends on a long, wobbly low note, with a soft low string underneath.
+ * (An original phrase, synthesized here.)
  */
 export function playBadLandSound(volume: number = 0.5): void {
   const a = getAudio();
   if (!a) return;
   const { ctx: c, out } = a;
+  const room = hallReverb(c, out);
+  const bus = c.createGain();
+  bus.connect(out);
+  bus.connect(room);
   const t = c.currentTime + 0.02;
-  const v = volume * 0.5;
-  const notes = [233.08, 220.0, 207.65]; // Bb3, A3, Ab3
-  notes.forEach((f, i) => wahNote(c, out, f, t + i * 0.42, v, 0.36));
-  wahNote(c, out, 196.0, t + 1.26, v * 1.05, 1.5, { sag: 0.045, wobble: 0.035 }); // G3, sagging
+  // A4, G4, F4, E4, F4, E4, D4 (long)
+  violin(c, bus, [[440, 0.55], [392, 0.28], [349.23, 0.28], [329.63, 0.55], [349.23, 0.24], [329.63, 0.24], [293.66, 1.5]], t, volume * 0.13);
+  // A low string (D3 and F3) joins for the last note
+  violin(c, bus, [[146.83, 1.5]], t + 2.14, volume * 0.05);
+  violin(c, bus, [[174.61, 1.5]], t + 2.14, volume * 0.04);
 }
 
 /** A big, dark room: a generated reverb tail so the Big Bad landing echoes. */
@@ -318,39 +364,79 @@ export function playHeartbeat(volume: number = 0.4): void {
   boom(c, out, 48, t + 0.19, volume * 0.85, 0.3);
 }
 
-/** Dark "aah" choir voice: detuned saws through two vowel formants. */
-function choir(c: Ctx, out: AudioNode, freq: number, t: number, vol: number, dur: number) {
-  const g = c.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.35);
-  g.gain.setValueAtTime(vol, t + dur * 0.6);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  g.connect(out);
-  for (const [f, q, level] of [[700, 6, 1], [1150, 8, 0.6], [300, 3, 0.5]] as const) {
+/**
+ * A spoken "bruh", made from scratch with a formant voice: a low, flat voice source
+ * shaped by the mouth resonances of "b", "r" and "uh", trailing off into a croaky fry.
+ */
+function bruh(c: Ctx, out: AudioNode, t: number, vol: number) {
+  const dur = 0.72;
+  // Voice source: a sawtooth (rich in harmonics like vocal cords), softened at the top
+  const src = c.createOscillator();
+  src.type = 'sawtooth';
+  src.frequency.setValueAtTime(118, t);
+  src.frequency.linearRampToValueAtTime(104, t + 0.25);
+  src.frequency.linearRampToValueAtTime(82, t + dur); // flat, deadpan fall
+  // Croaky "fry" at the end: a fast wobble in loudness
+  const fry = c.createOscillator();
+  fry.frequency.value = 38;
+  const fryDepth = c.createGain();
+  fryDepth.gain.setValueAtTime(0, t);
+  fryDepth.gain.linearRampToValueAtTime(0, t + 0.38);
+  fryDepth.gain.linearRampToValueAtTime(0.6, t + dur);
+  fry.connect(fryDepth);
+  const tilt = c.createBiquadFilter();
+  tilt.type = 'lowpass';
+  tilt.frequency.value = 2600;
+  src.connect(tilt);
+  const voiced = c.createGain();
+  voiced.gain.setValueAtTime(0.0001, t);
+  voiced.gain.setValueAtTime(0.0001, t + 0.03);
+  voiced.gain.exponentialRampToValueAtTime(1, t + 0.07); // lips open: "b"
+  voiced.gain.setValueAtTime(1, t + dur - 0.2);
+  voiced.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  fryDepth.connect(voiced.gain);
+  tilt.connect(voiced);
+  const mix = c.createGain();
+  mix.gain.value = vol;
+  mix.connect(out);
+  // Formants, frequency and width, moving from "b" to "r" to "uh"
+  const formants: { f: [number, number, number, number]; bw: number; level: number }[] = [
+    { f: [250, 420, 460, 640], bw: 90, level: 1 },
+    { f: [800, 1100, 1080, 1190], bw: 110, level: 0.55 },
+    { f: [2000, 1550, 1500, 2390], bw: 160, level: 0.3 },
+  ];
+  for (const { f, bw, level } of formants) {
     const bp = c.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.value = f;
-    bp.Q.value = q;
-    const bg = c.createGain();
-    bg.gain.value = level;
-    bp.connect(bg).connect(g);
-    for (const det of [-12, 0, 11]) {
-      const o = c.createOscillator();
-      o.type = 'sawtooth';
-      o.frequency.value = freq;
-      o.detune.value = det;
-      o.connect(bp);
-      o.start(t);
-      o.stop(t + dur + 0.05);
-    }
+    bp.frequency.setValueAtTime(f[0], t);
+    bp.frequency.linearRampToValueAtTime(f[1], t + 0.07);
+    bp.frequency.linearRampToValueAtTime(f[2], t + 0.16);
+    bp.frequency.linearRampToValueAtTime(f[3], t + 0.26);
+    bp.Q.value = f[3] / bw;
+    const lg = c.createGain();
+    lg.gain.value = level * 4;
+    voiced.connect(bp).connect(lg).connect(mix);
   }
+  // The "b" pop: a tiny burst of low noise as the lips part
+  const burst = c.createBufferSource();
+  burst.buffer = noiseBuffer(c);
+  const blp = c.createBiquadFilter();
+  blp.type = 'lowpass';
+  blp.frequency.value = 900;
+  const bg = c.createGain();
+  env(bg, t + 0.025, vol * 0.5, 0.003, 0.04);
+  burst.connect(blp).connect(bg).connect(out);
+  burst.start(t + 0.02);
+  burst.stop(t + 0.1);
+  src.start(t);
+  fry.start(t);
+  src.stop(t + dur + 0.05);
+  fry.stop(t + dur + 0.05);
 }
 
 /**
- * Big Bad wheel landed. The heartbeat stops dead, then three timpani hits get closer
- * and louder ("dun... dun.. DUNN"), then a huge dark chord: a distorted low clash that
- * sinks, a doom choir on a diminished chord, a tolling funeral bell, and thunder, all
- * echoing in a big empty hall.
+ * Big Bad wheel landed: the heartbeat stops dead, a heavy drum hit lands, and a deep,
+ * deadpan voice says "bruh". A low drone hangs underneath while it echoes out.
  */
 export function playBigBadLandSound(volume: number = 0.5): void {
   const a = getAudio();
@@ -360,40 +446,10 @@ export function playBigBadLandSound(volume: number = 0.5): void {
   const both = c.createGain();
   both.connect(out);
   both.connect(room);
-  const t = c.currentTime + 0.35; // a beat of silence after the heartbeat stops
-  boom(c, both, 46, t, volume * 0.55, 0.5);
-  boom(c, both, 44, t + 0.42, volume * 0.75, 0.5);
-  const hit = t + 0.72;
-  boom(c, both, 36, hit, volume * 1.1, 2.2);
-
-  // Distorted low clash (C, F#, C#) that sinks like something powering down
-  const g = c.createGain();
-  const lp = c.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.frequency.setValueAtTime(1800, hit);
-  lp.frequency.exponentialRampToValueAtTime(110, hit + 3);
-  const drive = fuzz(c);
-  drive.connect(lp).connect(g).connect(both);
-  env(g, hit, volume * 0.34, 0.01, 3);
-  for (const f of [32.7, 46.25, 65.41, 69.3]) {
-    const o = c.createOscillator();
-    o.type = 'sawtooth';
-    o.frequency.setValueAtTime(f, hit);
-    o.frequency.setValueAtTime(f, hit + 0.8);
-    o.frequency.exponentialRampToValueAtTime(f * 0.5, hit + 3);
-    const og = c.createGain();
-    og.gain.value = 0.3;
-    o.connect(og).connect(drive);
-    o.start(hit);
-    o.stop(hit + 3.1);
-  }
-
-  // Doom choir: C diminished (C3, Eb3, Gb3) with a low C2
-  for (const f of [130.81, 155.56, 185.0, 65.41]) choir(c, room, f, hit, volume * 0.07, 3);
-  // Funeral bell, tolled twice, low and out of tune
-  bell(c, both, 98, hit, volume * 0.32, 3, 2.76);
-  bell(c, both, 92.5, hit + 1.5, volume * 0.26, 2.6, 2.76);
-  rumble(c, out, hit, 3.2, volume * 0.55);
+  const t = c.currentTime + 0.3; // a beat of silence after the heartbeat stops
+  boom(c, both, 38, t, volume * 1.0, 1.6);
+  rumble(c, out, t, 1.8, volume * 0.35);
+  bruh(c, both, t + 0.12, volume * 0.9);
 }
 
 /**
