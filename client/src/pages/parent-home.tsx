@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Disc3, MoreHorizontal, Plus, Sparkles, Pencil, SlidersHorizontal, KeyRound, CloudRain, Trash2, Link2 } from "lucide-react";
+import { Check, Disc3, MoreHorizontal, Plus, Sparkles, Pencil, SlidersHorizontal, KeyRound, CloudRain, Trash2, Link2, Share2 } from "lucide-react";
 import { format, subDays } from "date-fns";
 import type { ChildProfile, GoodDayLog } from "@shared/schema";
 import { PageHeader } from "@/components/app-shell";
@@ -11,7 +11,8 @@ import { InstallBanner } from "@/components/install-app";
 import { InviteCard } from "@/components/invite-card";
 import { KidAvatar } from "@/components/kid-avatar";
 import { ProgressRing } from "@/components/progress-ring";
-import { KidFormDialog, StatsDialog, PasswordDialog, ConfirmDialog } from "@/components/kid-dialogs";
+import { KidFormDialog, StatsDialog, PasswordDialog, ConfirmDialog, KidPhotoDialog, type KidAction } from "@/components/kid-dialogs";
+import { InviteFamilyDialog } from "@/components/share-invite";
 import { ConfettiCelebration } from "@/components/ui/confetti-celebration";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -28,7 +29,20 @@ function greeting() {
 type Dialogs =
   | { kind: "add" } | { kind: "edit"; kid: ChildProfile } | { kind: "stats"; kid: ChildProfile }
   | { kind: "password"; kid: ChildProfile } | { kind: "badday"; kid: ChildProfile } | { kind: "remove"; kid: ChildProfile }
-  | { kind: "undo"; kid: ChildProfile; day: string } | null;
+  | { kind: "undo"; kid: ChildProfile; day: string } | { kind: "photo"; kid: ChildProfile } | { kind: "invite" } | null;
+
+type MenuKind = "edit" | "stats" | "password" | "badday" | "remove";
+
+/** The same choices as a kid card's ••• menu, so the photo pop-up can offer them too. */
+function kidActions(kid: ChildProfile, onMenu: (kind: MenuKind) => void): KidAction[] {
+  return [
+    { label: "Edit name or photo", icon: Pencil, onClick: () => onMenu("edit"), testId: "photo-action-edit" },
+    { label: "Adjust counts", icon: SlidersHorizontal, onClick: () => onMenu("stats") },
+    ...(kid.childUserId ? [{ label: "Reset PIN or password", icon: KeyRound, onClick: () => onMenu("password") }] : []),
+    { label: "Bad day: start count over", icon: CloudRain, onClick: () => onMenu("badday") },
+    { label: "Remove", icon: Trash2, onClick: () => onMenu("remove"), destructive: true },
+  ];
+}
 
 export default function ParentHome({ me }: { me: Me }) {
   const { data: kids = [], isLoading } = useChildren();
@@ -121,7 +135,10 @@ export default function ParentHome({ me }: { me: Me }) {
 
   return (
     <div>
-      <PageHeader eyebrow={format(new Date(), "EEEE, MMMM d")} title={`${greeting()}, ${firstName(me)}`}>
+      <PageHeader
+        eyebrow={format(new Date(), "EEEE, MMMM d")} title={`${greeting()}, ${firstName(me)}`}
+        action={<Button variant="outline" onClick={() => setDialog({ kind: "invite" })} data-testid="button-invite-family"><Share2 /> Invite family</Button>}
+      >
         {kids.length > 0 ? "Tap Good day when someone earns it." : "Let's set up your family."}
       </PageHeader>
 
@@ -177,6 +194,12 @@ export default function ParentHome({ me }: { me: Me }) {
 
       <ConfettiCelebration active={celebrate} duration={4000} onComplete={() => setCelebrate(false)} />
 
+      <KidPhotoDialog
+        open={dialog?.kind === "photo"} onOpenChange={(o) => !o && close()}
+        kid={dialog?.kind === "photo" ? dialog.kid : null}
+        actions={dialog?.kind === "photo" ? kidActions(dialog.kid, (kind) => setDialog({ kind, kid: dialog.kid } as Dialogs)) : []}
+      />
+      <InviteFamilyDialog open={dialog?.kind === "invite"} onOpenChange={(o) => !o && close()} kidCode={me.joinCode} />
       <KidFormDialog
         open={dialog?.kind === "add" || dialog?.kind === "edit"}
         onOpenChange={(o) => !o && close()}
@@ -224,7 +247,7 @@ function KidCard({
 }: {
   kid: ChildProfile; goal: number; busy: boolean;
   onLog: (day: string) => void; onUndo: (day: string) => void;
-  onMenu: (kind: "edit" | "stats" | "password" | "badday" | "remove") => void;
+  onMenu: (kind: MenuKind | "photo") => void;
 }) {
   const [, setLocation] = useLocation();
   const { data: logs = [] } = useQuery<GoodDayLog[]>({
@@ -239,8 +262,13 @@ function KidCard({
 
   return (
     <article className="surface flex min-w-0 flex-col p-5" data-testid={`card-child-${kid.id}`}>
-      <div className="flex items-start gap-3">
-        <KidAvatar name={kid.name} avatar={kid.avatar} />
+      <div className="flex items-center gap-4">
+        <button
+          type="button" onClick={() => onMenu("photo")} aria-label={`Open ${kid.name}'s profile`} data-testid={`button-kid-photo-${kid.id}`}
+          className="shrink-0 rounded-full transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+        >
+          <KidAvatar name={kid.name} avatar={kid.avatar} className="h-16 w-16 text-2xl shadow-md md:h-20 md:w-20 md:text-3xl" />
+        </button>
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-lg font-bold" data-testid={`text-child-name-${kid.id}`}>{kid.name}</h3>
           <p className="flex items-center gap-1 text-xs text-muted-foreground">

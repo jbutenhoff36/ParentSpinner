@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Brush, CalendarCheck, Check, Flame, Gift, Plus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { KidAvatar } from "@/components/kid-avatar";
 import { KidFormDialog } from "@/components/kid-dialogs";
 import { InviteCard } from "@/components/invite-card";
 import { FamilyCard } from "@/components/family-card";
+import { ShareInviteButton } from "@/components/share-invite";
 import { useWheelBalance } from "@/components/wheel-balance";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { GoalCard, WheelsEditor } from "@/pages/setup";
@@ -256,12 +257,24 @@ function InviteStep({ me }: { me: Me }) {
   return (
     <div>
       <StepHeader title="Bring in the family">
-        Share these codes when you're ready. This step is optional, and you can always find the codes in Setup.
+        Send an invite by text, email, Messenger or anything else on your phone. This step is optional, and you can always
+        do it later from Home or Setup.
       </StepHeader>
+      <InviteShareButtons me={me} />
       <div className="space-y-4">
         <InviteCard me={me} />
         <FamilyCard />
       </div>
+    </div>
+  );
+}
+
+function InviteShareButtons({ me }: { me: Me }) {
+  const { data } = useQuery<{ guardianCode: string }>({ queryKey: ["/api/family"] });
+  return (
+    <div className="mb-6 grid gap-3 sm:grid-cols-2" data-testid="guide-share">
+      <ShareInviteButton kind="kid" code={me.joinCode || ""} label="Invite my kids" size="lg" className="h-14" />
+      <ShareInviteButton kind="parent" code={data?.guardianCode || ""} label="Invite a parent" size="lg" variant="outline" className="h-14" />
     </div>
   );
 }

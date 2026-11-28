@@ -5,7 +5,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AuthLayout, KidJoinFields, ParentJoinFields, RolePicker, type ParentJoin, type Role } from "@/components/auth-parts";
+import { AuthLayout, KidJoinFields, ParentJoinFields, RolePicker, readInvite, type ParentJoin, type Role } from "@/components/auth-parts";
 import { apiRequest } from "@/lib/queryClient";
 import { errorMessage, type Me } from "@/lib/api";
 
@@ -15,7 +15,8 @@ type Pending = { name: string | null; email: string | null; suggestedUsername: s
 export default function WelcomePage() {
   const [, setLocation] = useLocation();
   const qc = useQueryClient();
-  const [role, setRole] = useState<Role>("parent");
+  const [invite] = useState(readInvite);
+  const [role, setRole] = useState<Role>(invite?.kind === "kid" ? "child" : "parent");
   const [username, setUsername] = useState<string | null>(null);
   const [join, setJoin] = useState<{ code: string; profileId: number | null }>({ code: "", profileId: null });
   const [pjoin, setPjoin] = useState<ParentJoin>({ mode: "new", code: "", valid: true });
@@ -66,8 +67,8 @@ export default function WelcomePage() {
       )}
       <form className="mt-6 grid gap-4" onSubmit={(e) => { e.preventDefault(); setError(""); if (ok) finish.mutate(); }}>
         <RolePicker role={role} onChange={setRole} />
-        {role === "child" && <KidJoinFields onChange={setJoin} />}
-          {role === "parent" && <ParentJoinFields onChange={setPjoin} />}
+        {role === "child" && <KidJoinFields onChange={setJoin} initialCode={invite?.kind === "kid" ? invite.code : ""} />}
+          {role === "parent" && <ParentJoinFields onChange={setPjoin} initialCode={invite?.kind === "parent" ? invite.code : ""} />}
         <div className="grid gap-1.5">
           <Label htmlFor="welcome-username">Pick a username</Label>
           <Input id="welcome-username" value={name} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" data-testid="input-welcome-username" />

@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Sparkles, Hourglass, ChevronRight, Gift, Brush, Flame, Star } from "lucide-react";
 import type { PendingConsequence, SpinRequest } from "@shared/schema";
 import { ProgressRing } from "@/components/progress-ring";
 import { KidAvatar } from "@/components/kid-avatar";
+import { KidPhotoDialog } from "@/components/kid-dialogs";
 import { Button } from "@/components/ui/button";
 import { NotificationsPrompt } from "@/components/notifications-card";
 import { InstallBanner } from "@/components/install-app";
@@ -18,6 +20,7 @@ export default function KidHome({ me }: { me: Me }) {
   const { data: mine = [] } = useQuery<SpinRequest[]>({ queryKey: ["/api/spinrequests/mine"], refetchInterval: 15000 });
   const { data: items = [] } = useQuery<PendingConsequence[]>({ queryKey: ["/api/pending"] });
   const kid = kids[0];
+  const [photo, setPhoto] = useState(false);
 
   if (isLoading) return <div className="surface h-80 animate-pulse" />;
   if (!kid) {
@@ -39,10 +42,12 @@ export default function KidHome({ me }: { me: Me }) {
       <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#6D4AFF] via-[#8B5CF6] to-[#EC4899] p-6 text-white shadow-xl shadow-primary/20 md:p-8">
         <Star className="absolute -right-6 -top-6 h-40 w-40 rotate-12 text-white/10" aria-hidden="true" />
         <div className="relative flex items-center gap-3">
-          <KidAvatar name={kid.name} avatar={kid.avatar} className="h-12 w-12 ring-white/40" />
+          <button type="button" onClick={() => setPhoto(true)} aria-label="See my picture" data-testid="button-my-photo" className="shrink-0 rounded-full transition-transform hover:scale-105">
+            <KidAvatar name={kid.name} avatar={kid.avatar} className="h-20 w-20 text-3xl shadow-lg ring-4 ring-white/50" />
+          </button>
           <div>
             <p className="text-sm text-white/80">Hi</p>
-            <h1 className="text-2xl font-extrabold">{firstName(me) || kid.name}!</h1>
+            <h1 className="text-3xl font-extrabold">{firstName(me) || kid.name}!</h1>
           </div>
         </div>
 
@@ -100,6 +105,7 @@ export default function KidHome({ me }: { me: Me }) {
           </ul>
         )}
       </section>
+      <KidPhotoDialog open={photo} onOpenChange={setPhoto} kid={kid} note="Want a new picture? Ask a parent to change it." />
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Crown, RefreshCw, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/kid-dialogs";
+import { ShareInviteButton } from "@/components/share-invite";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { errorMessage } from "@/lib/api";
@@ -65,7 +66,7 @@ export function FamilyCard() {
         <p className="mt-1 text-sm text-muted-foreground">
           They sign up, choose "I'm a parent", then "Join a family", and enter this code. Don't share it with kids, since it gives full parent access.
         </p>
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="rounded-xl bg-card px-4 py-2 font-mono text-lg font-bold tracking-[0.2em]" data-testid="text-guardian-code">{pretty}</span>
           <Button variant="outline" size="icon" aria-label="Copy invite code" onClick={() => { navigator.clipboard?.writeText(code); toast({ title: "Invite code copied" }); }}>
             <Copy />
@@ -73,6 +74,7 @@ export function FamilyCard() {
           <Button variant="ghost" size="icon" aria-label="Make a new invite code" onClick={() => setConfirm({ kind: "rotate" })}>
             <RefreshCw />
           </Button>
+          <ShareInviteButton kind="parent" code={code} />
         </div>
       </div>
 

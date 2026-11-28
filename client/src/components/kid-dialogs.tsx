@@ -201,3 +201,41 @@ export function ConfirmDialog({
     </AlertDialog>
   );
 }
+
+export type KidAction = { label: string; icon: typeof X; onClick: () => void; destructive?: boolean; testId?: string };
+
+/** Tap a kid's picture: show it big, with whatever this viewer can do (parents get the full menu). */
+export function KidPhotoDialog({
+  open, onOpenChange, kid, actions = [], note,
+}: {
+  open: boolean; onOpenChange: (o: boolean) => void; kid: ChildProfile | null; actions?: KidAction[]; note?: string;
+}) {
+  if (!kid) return null;
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-sm" data-testid="dialog-kid-photo">
+        <DialogHeader className="items-center text-center">
+          <KidAvatar name={kid.name} avatar={kid.avatar} className="mb-2 h-48 w-48 text-6xl ring-4 sm:h-56 sm:w-56" />
+          <DialogTitle className="text-center text-2xl">{kid.name}</DialogTitle>
+          <DialogDescription className="text-center">
+            {kid.goodDayCount} good day{kid.goodDayCount === 1 ? "" : "s"} · {kid.earnedSpins} spin{kid.earnedSpins === 1 ? "" : "s"} ready
+          </DialogDescription>
+        </DialogHeader>
+        {actions.length > 0 && (
+          <div className="grid gap-2">
+            {actions.map((a) => (
+              <Button
+                key={a.label} variant={a.destructive ? "ghost" : "outline"} data-testid={a.testId}
+                className={a.destructive ? "justify-start text-destructive hover:text-destructive" : "justify-start"}
+                onClick={a.onClick}
+              >
+                <a.icon /> {a.label}
+              </Button>
+            ))}
+          </div>
+        )}
+        {note && <p className="text-center text-sm text-muted-foreground">{note}</p>}
+      </DialogContent>
+    </Dialog>
+  );
+}

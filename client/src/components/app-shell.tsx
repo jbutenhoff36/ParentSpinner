@@ -1,9 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { Home, Disc3, ListChecks, Settings2, LogOut, Copy, ChevronDown, Download } from "lucide-react";
+import { Home, Disc3, ListChecks, Settings2, LogOut, Copy, ChevronDown, Download, Share2 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { InviteFamilyDialog } from "@/components/share-invite";
 import { useInstallAction } from "@/components/install-app";
 import { APP_NAME } from "@/lib/brand";
 import { useMe, useChildren, type Me } from "@/lib/api";
@@ -84,6 +85,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
   };
 
   const installer = useInstallAction();
+  const [inviting, setInviting] = useState(false);
   const isActive = (href: string) => (href === "/" ? location === "/" : location.startsWith(href));
   const name = me.displayName || me.username;
 
@@ -134,6 +136,11 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
                   <div className="text-xs text-muted-foreground">{me.role === "parent" ? "Parent" : "Kid"} · @{me.username}</div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                {me.role === "parent" && (
+                  <DropdownMenuItem onClick={() => setInviting(true)} data-testid="button-invite-menu">
+                    <Share2 /> Invite family
+                  </DropdownMenuItem>
+                )}
                 {me.role === "parent" && me.joinCode && (
                   <DropdownMenuItem
                     onClick={() => {
@@ -165,6 +172,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
       </header>
 
       {installer.dialog}
+      {me.role === "parent" && <InviteFamilyDialog open={inviting} onOpenChange={setInviting} kidCode={me.joinCode} />}
       <main className="mx-auto max-w-5xl px-4 pb-28 pt-5 md:pb-12 md:pt-8 xl:max-w-6xl">{children}</main>
 
       {/* Phone tab bar */}
