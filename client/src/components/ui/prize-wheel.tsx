@@ -120,7 +120,7 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
 
   const geometry = useCallback(() => {
     const c = size / 2;
-    const R = c - 2; // outer edge of the dark rim
+    const R = c - 4; // outer edge of the dark rim (room outside for the dark-mode edge line)
     const rimW = Math.max(12, Math.round(size * 0.05));
     const r = R - rimW - 2; // slices
     return { c, R, rimW, r };
@@ -154,6 +154,15 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
     ctx.arc(c, c, R, 0, TWO_PI);
     ctx.fillStyle = rimGrad;
     ctx.fill();
+
+    // Dark mode: a thin white edge so the dark rim doesn't melt into the dark page
+    if (document.documentElement.classList.contains('dark')) {
+      ctx.beginPath();
+      ctx.arc(c, c, R + 1.25, 0, TWO_PI);
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
 
     ctx.save();
     ctx.translate(c, c);
@@ -356,6 +365,13 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
     paintWheel();
     draw();
   }, [paintWheel, draw, sliceKey]);
+
+  // Repaint when light/dark mode changes (the edge line depends on it)
+  useEffect(() => {
+    const mo = new MutationObserver(() => { paintWheel(); draw(); });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => mo.disconnect();
+  }, [paintWheel, draw]);
 
   // Repaint once the web font has loaded so labels use it
   useEffect(() => {
@@ -577,7 +593,7 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
           touchAction: 'none',
           cursor: canSpin ? (dragging ? 'grabbing' : 'grab') : 'not-allowed',
         }}
-        className="block mx-auto rounded-full shadow-[0_22px_45px_-16px_rgba(12,10,35,0.6)]"
+        className="block mx-auto rounded-full shadow-[0_22px_45px_-16px_rgba(12,10,35,0.6)] dark:shadow-[0_0_60px_-10px_rgba(167,139,250,0.45)]"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={(e) => endDrag(e)}
