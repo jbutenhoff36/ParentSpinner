@@ -42,8 +42,8 @@ export default function KidHome({ me }: { me: Me }) {
       <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#6D4AFF] via-[#8B5CF6] to-[#EC4899] p-6 text-white shadow-xl shadow-primary/20 md:p-8">
         <Star className="absolute -right-6 -top-6 h-40 w-40 rotate-12 text-white/10" aria-hidden="true" />
         <div className="relative flex items-center gap-3">
-          <button type="button" onClick={() => setPhoto(true)} aria-label="See my picture" data-testid="button-my-photo" className="shrink-0 rounded-full transition-transform hover:scale-105">
-            <KidAvatar name={kid.name} avatar={kid.avatar} className="h-20 w-20 text-3xl shadow-lg ring-4 ring-white/50" />
+          <button type="button" onClick={() => setPhoto(true)} aria-label="See my picture" data-testid="button-my-photo" className="shrink-0 rounded-3xl transition-transform hover:scale-[1.03]">
+            <KidAvatar name={kid.name} avatar={kid.avatar} className="h-24 w-24 rounded-3xl text-4xl shadow-lg ring-4 ring-white/50" />
           </button>
           <div>
             <p className="text-sm text-white/80">Hi</p>
@@ -105,7 +105,7 @@ export default function KidHome({ me }: { me: Me }) {
           </ul>
         )}
       </section>
-      <KidPhotoDialog open={photo} onOpenChange={setPhoto} kid={kid} note="Want a new picture? Ask a parent to change it." />
+      <KidPhotoDialog open={photo} onOpenChange={setPhoto} kid={kid} square note="Want a new picture? Ask a parent to change it." />
     </div>
   );
 }

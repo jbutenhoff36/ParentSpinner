@@ -206,16 +206,16 @@ export type KidAction = { label: string; icon: typeof X; onClick: () => void; de
 
 /** Tap a kid's picture: show it big, with whatever this viewer can do (parents get the full menu). */
 export function KidPhotoDialog({
-  open, onOpenChange, kid, actions = [], note,
+  open, onOpenChange, kid, actions = [], note, square,
 }: {
-  open: boolean; onOpenChange: (o: boolean) => void; kid: ChildProfile | null; actions?: KidAction[]; note?: string;
+  open: boolean; onOpenChange: (o: boolean) => void; kid: ChildProfile | null; actions?: KidAction[]; note?: string; square?: boolean;
 }) {
   if (!kid) return null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm" data-testid="dialog-kid-photo">
         <DialogHeader className="items-center text-center">
-          <KidAvatar name={kid.name} avatar={kid.avatar} className="mb-2 h-48 w-48 text-6xl ring-4 sm:h-56 sm:w-56" />
+          <KidAvatar name={kid.name} avatar={kid.avatar} className={`mb-2 h-56 w-56 text-7xl ring-4 sm:h-64 sm:w-64 ${square ? "rounded-[2rem]" : ""}`} />
           <DialogTitle className="text-center text-2xl">{kid.name}</DialogTitle>
           <DialogDescription className="text-center">
             {kid.goodDayCount} good day{kid.goodDayCount === 1 ? "" : "s"} · {kid.earnedSpins} spin{kid.earnedSpins === 1 ? "" : "s"} ready

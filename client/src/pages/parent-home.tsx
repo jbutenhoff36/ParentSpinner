@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Disc3, MoreHorizontal, Plus, Sparkles, Pencil, SlidersHorizontal, KeyRound, CloudRain, Trash2, Link2, Share2 } from "lucide-react";
+import { Check, Disc3, Plus, Sparkles, Pencil, SlidersHorizontal, KeyRound, CloudRain, Trash2, Link2, Share2 } from "lucide-react";
 import { format, subDays } from "date-fns";
 import type { ChildProfile, GoodDayLog } from "@shared/schema";
 import { PageHeader } from "@/components/app-shell";
@@ -15,7 +15,6 @@ import { KidFormDialog, StatsDialog, PasswordDialog, ConfirmDialog, KidPhotoDial
 import { InviteFamilyDialog } from "@/components/share-invite";
 import { ConfettiCelebration } from "@/components/ui/confetti-celebration";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { errorMessage, firstName, useChildren, useConfig, dayKey, type Me } from "@/lib/api";
@@ -196,7 +195,7 @@ export default function ParentHome({ me }: { me: Me }) {
 
       <KidPhotoDialog
         open={dialog?.kind === "photo"} onOpenChange={(o) => !o && close()}
-        kid={dialog?.kind === "photo" ? dialog.kid : null}
+        kid={dialog?.kind === "photo" ? dialog.kid : null} square
         actions={dialog?.kind === "photo" ? kidActions(dialog.kid, (kind) => setDialog({ kind, kid: dialog.kid } as Dialogs)) : []}
       />
       <InviteFamilyDialog open={dialog?.kind === "invite"} onOpenChange={(o) => !o && close()} kidCode={me.joinCode} />
@@ -265,31 +264,20 @@ function KidCard({
       <div className="flex items-center gap-4">
         <button
           type="button" onClick={() => onMenu("photo")} aria-label={`Open ${kid.name}'s profile`} data-testid={`button-kid-photo-${kid.id}`}
-          className="shrink-0 rounded-full transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          className="group relative shrink-0 rounded-3xl transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
-          <KidAvatar name={kid.name} avatar={kid.avatar} className="h-16 w-16 text-2xl shadow-md md:h-20 md:w-20 md:text-3xl" />
+          <KidAvatar name={kid.name} avatar={kid.avatar} className="h-24 w-24 rounded-3xl text-4xl shadow-md md:h-28 md:w-28" />
+          <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow" aria-hidden="true">
+            <Pencil className="h-3.5 w-3.5" />
+          </span>
         </button>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-lg font-bold" data-testid={`text-child-name-${kid.id}`}>{kid.name}</h3>
+          <h3 className="truncate text-xl font-bold" data-testid={`text-child-name-${kid.id}`}>{kid.name}</h3>
           <p className="flex items-center gap-1 text-xs text-muted-foreground">
             {kid.childUserId ? <><Link2 className="h-3 w-3" /> Has a login</> : "No login yet"}
           </p>
+          <p className="mt-1 text-xs font-medium text-primary">Tap the photo for options</p>
         </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label={`More for ${kid.name}`} data-testid={`button-child-menu-${kid.id}`}>
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuItem onClick={() => onMenu("edit")}><Pencil /> Edit name or photo</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onMenu("stats")} data-testid={`button-edit-stats-${kid.id}`}><SlidersHorizontal /> Adjust counts</DropdownMenuItem>
-            {kid.childUserId && <DropdownMenuItem onClick={() => onMenu("password")} data-testid={`button-set-password-${kid.id}`}><KeyRound /> Reset PIN or password</DropdownMenuItem>}
-            <DropdownMenuItem onClick={() => onMenu("badday")} data-testid={`button-bad-day-${kid.id}`}><CloudRain /> Bad day: start count over</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => onMenu("remove")} className="text-destructive focus:text-destructive"><Trash2 /> Remove</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
       </div>
 
       <div className="mt-5 flex items-center gap-4">
