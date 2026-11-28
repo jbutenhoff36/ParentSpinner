@@ -1,0 +1,267 @@
+import { useState } from "react";
+import { useLocation } from "wouter";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, ArrowRight, Brush, CalendarCheck, Check, Flame, Gift, Plus, Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { KidAvatar } from "@/components/kid-avatar";
+import { KidFormDialog } from "@/components/kid-dialogs";
+import { InviteCard } from "@/components/invite-card";
+import { FamilyCard } from "@/components/family-card";
+import { useWheelBalance } from "@/components/wheel-balance";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { GoalCard, WheelsEditor } from "@/pages/setup";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { APP_NAME } from "@/lib/brand";
+import { errorMessage, firstName, useChildren, useConfig, TYPE_META, TYPE_HELP, type ConsequenceType, type Me } from "@/lib/api";
+import { cn } from "@/lib/utils";
+
+const WHEEL_ICON: Record<ConsequenceType, typeof Gift> = { good: Gift, bad: Brush, fighting: Flame };
+const WHEEL_TILE: Record<ConsequenceType, string> = {
+  good: "bg-reward-soft text-amber-700 dark:text-amber-300",
+  bad: "bg-chore-soft text-sky-700 dark:text-sky-300",
+  fighting: "bg-fight-soft text-rose-700 dark:text-rose-300",
+};
+
+type Step = { id: string; title: string };
+
+/** First-time walkthrough for parents: how it works, kids, good days, wheels, invites. */
+export default function GetStartedPage({ me }: { me: Me }) {
+  const [, setLocation] = useLocation();
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const starter = me.familyStarter !== false;
+  const steps: Step[] = starter
+    ? [
+        { id: "how", title: "How it works" },
+        { id: "kids", title: "Add your kids" },
+        { id: "goal", title: "Good days" },
+        { id: "wheels", title: "Your wheels" },
+        { id: "invite", title: "Invite your family" },
+      ]
+    : [
+        { id: "how", title: "How it works" },
+        { id: "wheels", title: "Your wheels" },
+      ];
+  const [i, setI] = useState(0);
+  const [warn, setWarn] = useState(false);
+  const balance = useWheelBalance();
+  const step = steps[i];
+  const last = i === steps.length - 1;
+
+  const finish = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/auth/onboarding", { done: true }),
+    onSuccess: (r: { onboardedAt: string | null }) => {
+      qc.setQueryData(["/api/auth/me"], { ...me, onboardedAt: r.onboardedAt });
+      setLocation("/");
+    },
+    onError: (e) => toast({ title: "Couldn't save", description: errorMessage(e), variant: "destructive" }),
+  });
+
+  const next = () => {
+    if (!last) {
+      setI(i + 1);
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    // Recommend, don't require: a heads-up if Good and Bad don't match.
+    if (balance.ready && !balance.balanced) setWarn(true);
+    else finish.mutate();
+  };
+
+  return (
+    <div className="mx-auto max-w-2xl" data-testid="page-get-started">
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <p className="eyebrow">Setup guide · Step {i + 1} of {steps.length}</p>
+        <Button variant="ghost" size="sm" onClick={() => finish.mutate()} disabled={finish.isPending} data-testid="button-skip-guide">
+          Skip for now
+        </Button>
+      </div>
+      <ol className="mb-8 flex gap-1.5" aria-label="Steps">
+        {steps.map((s, n) => (
+          <li key={s.id} className="flex-1">
+            <button
+              onClick={() => setI(n)} aria-current={n === i ? "step" : undefined} aria-label={s.title}
+              className={cn("block h-1.5 w-full rounded-full transition-colors", n <= i ? "bg-primary" : "bg-muted")}
+            />
+          </li>
+        ))}
+      </ol>
+
+      {step.id === "how" && <HowItWorks me={me} />}
+      {step.id === "kids" && <KidsStep />}
+      {step.id === "goal" && <GoalStep />}
+      {step.id === "wheels" && <WheelsStep />}
+      {step.id === "invite" && <InviteStep me={me} />}
+
+      <div className="mt-8 flex items-center gap-3">
+        {i > 0 && (
+          <Button variant="outline" size="lg" onClick={() => setI(i - 1)} data-testid="button-guide-back">
+            <ArrowLeft /> Back
+          </Button>
+        )}
+        <Button size="lg" className="ml-auto" onClick={next} disabled={finish.isPending} data-testid="button-guide-next">
+          {last ? <>Finish setup <Check /></> : <>Next: {steps[i + 1].title} <ArrowRight /></>}
+        </Button>
+      </div>
+
+      <AlertDialog open={warn} onOpenChange={setWarn}>
+        <AlertDialogContent className="sm:max-w-sm" data-testid="dialog-balance-warning">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Your wheels aren't even</AlertDialogTitle>
+            <AlertDialogDescription>
+              You have {balance.good} Good and {balance.bad} Bad. We recommend the same number of each so kids see the system as fair.
+              You can finish now and even them out later in Setup.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              className="rounded-full"
+              onClick={() => setI(steps.findIndex((s) => s.id === "wheels"))}
+              data-testid="button-even-out"
+            >
+              Even them out
+            </AlertDialogCancel>
+            <AlertDialogAction className="rounded-full" onClick={() => finish.mutate()} data-testid="button-finish-anyway">
+              Finish anyway
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+function StepHeader({ title, children }: { title: string; children?: React.ReactNode }) {
+  return (
+    <div className="mb-6">
+      <h1 className="text-[28px] font-extrabold leading-tight md:text-3xl">{title}</h1>
+      {children && <div className="mt-2 text-muted-foreground">{children}</div>}
+    </div>
+  );
+}
+
+function HowItWorks({ me }: { me: Me }) {
+  const { goodDaysRequired } = useConfig();
+  return (
+    <div>
+      <StepHeader title={`Welcome to ${APP_NAME}, ${firstName(me)}!`}>
+        {APP_NAME} turns your family's rules into wheels, for good behavior and for bad. Kids always know what to expect,
+        and the wheel makes the call so it feels fair, not personal.
+      </StepHeader>
+      <div className="grid gap-3" data-testid="how-it-works">
+        {(["good", "bad", "fighting"] as ConsequenceType[]).map((t) => {
+          const Icon = WHEEL_ICON[t];
+          return (
+            <div key={t} className="surface flex items-start gap-4 p-4">
+              <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl", WHEEL_TILE[t])}>
+                <Icon className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="font-bold">{TYPE_META[t].long}</p>
+                <p className="text-sm text-muted-foreground">{TYPE_HELP[t]}</p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+        <Tip icon={CalendarCheck} title="Good days earn spins">
+          Tap Good day when a kid earns it. Every {goodDaysRequired} good days gives them a spin on the Good wheel.
+        </Tip>
+        <Tip icon={Sparkles} title="You're always in charge">
+          Only parents can spin the Bad and Big Bad wheels, and nothing counts until you keep it.
+        </Tip>
+      </div>
+    </div>
+  );
+}
+
+function Tip({ icon: Icon, title, children }: { icon: typeof Gift; title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl bg-secondary/60 p-4">
+      <p className="flex items-center gap-2 font-bold"><Icon className="h-4 w-4 text-primary" aria-hidden="true" /> {title}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{children}</p>
+    </div>
+  );
+}
+
+function KidsStep() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { data: kids = [] } = useChildren();
+  const [open, setOpen] = useState(false);
+  const save = useMutation({
+    mutationFn: (data: { name: string; avatar: string | null }) => apiRequest("POST", "/api/children", data),
+    onSuccess: (_r, data) => {
+      qc.invalidateQueries({ queryKey: ["/api/children"] });
+      setOpen(false);
+      toast({ title: `${data.name} added` });
+    },
+    onError: (e) => toast({ title: "Couldn't add", description: errorMessage(e), variant: "destructive" }),
+  });
+  return (
+    <div>
+      <StepHeader title="Add your kids">
+        Each kid gets their own good-day progress and spins. One kid or five, it works the same way.
+      </StepHeader>
+      <div className="surface p-5">
+        {kids.length > 0 ? (
+          <ul className="grid gap-2" data-testid="guide-kids">
+            {kids.map((k) => (
+              <li key={k.id} className="flex items-center gap-3 rounded-2xl border px-3 py-2">
+                <KidAvatar name={k.name} avatar={k.avatar} className="h-10 w-10" />
+                <span className="font-semibold">{k.name}</span>
+                <Check className="ml-auto h-5 w-5 text-primary" aria-label="Added" />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="py-4 text-center text-muted-foreground">No kids yet. Add the first one.</p>
+        )}
+        <Button className="mt-4 w-full" variant={kids.length ? "outline" : "default"} size="lg" onClick={() => setOpen(true)} data-testid="button-guide-add-kid">
+          <Plus /> {kids.length ? "Add another kid" : "Add a kid"}
+        </Button>
+      </div>
+      <p className="mt-3 text-sm text-muted-foreground">Kids can make their own login later with your kid code. You'll see it in the last step.</p>
+      <KidFormDialog open={open} onOpenChange={setOpen} onSave={(d) => save.mutate(d)} saving={save.isPending} />
+    </div>
+  );
+}
+
+function GoalStep() {
+  return (
+    <div>
+      <StepHeader title="How many good days earn a spin?">
+        Start small so kids get an early win. Most families like 3 to 7. You can change it any time.
+      </StepHeader>
+      <GoalCard />
+    </div>
+  );
+}
+
+function WheelsStep() {
+  return (
+    <div>
+      <StepHeader title="Make the wheels yours">
+        We filled each wheel with ideas to start. Swap in rewards your kids love and consequences that fit your house.
+        <span className="mt-2 block font-semibold text-foreground">Tip: keep the same number on the Good and Bad wheels so it feels fair.</span>
+      </StepHeader>
+      <WheelsEditor />
+    </div>
+  );
+}
+
+function InviteStep({ me }: { me: Me }) {
+  return (
+    <div>
+      <StepHeader title="Bring in the family">
+        Share these codes when you're ready. This step is optional, and you can always find the codes in Setup.
+      </StepHeader>
+      <div className="space-y-4">
+        <InviteCard me={me} />
+        <FamilyCard />
+      </div>
+    </div>
+  );
+}

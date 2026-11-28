@@ -38,7 +38,7 @@ function LegalLayout({ title, children }: { title: string; children: React.React
 export function PrivacyPage() {
   return (
     <LegalLayout title="Privacy Policy">
-      <p>{APP_NAME} helps a family track good days, earn spins, and keep a list of rewards and chores. This page explains what we store and why. We keep it simple: we only store what the app needs to work, and we never sell or share it for advertising.</p>
+      <p>{APP_NAME} helps a family track good days, earn spins, and keep a list of rewards and consequences. This page explains what we store and why. We keep it simple: we only store what the app needs to work, and we never sell or share it for advertising.</p>
       <h2>What we store</h2>
       <ul>
         <li>Account details: username, a securely hashed password (if you set one), and an optional email.</li>
@@ -66,7 +66,7 @@ export function TermsPage() {
     <LegalLayout title="Terms of Service">
       <p>By using {APP_NAME}, you agree to these terms.</p>
       <h2>The service</h2>
-      <p>{APP_NAME} is a free family tool for logging good days, spinning for rewards, and sharing chores. It's provided as is, without warranties, and may change or be unavailable at times.</p>
+      <p>{APP_NAME} is a free family tool for logging good days, spinning for rewards and consequences, and sharing chores. It's provided as is, without warranties, and may change or be unavailable at times.</p>
       <h2>Your account</h2>
       <ul>
         <li>Parents and guardians are responsible for their family's accounts, including the kids they add.</li>

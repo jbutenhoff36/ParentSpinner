@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Sparkles, Hourglass, ChevronRight, Gift, Brush, Swords, Star } from "lucide-react";
+import { Sparkles, Hourglass, ChevronRight, Gift, Brush, Flame, Star } from "lucide-react";
 import type { PendingConsequence, SpinRequest } from "@shared/schema";
 import { ProgressRing } from "@/components/progress-ring";
 import { KidAvatar } from "@/components/kid-avatar";
@@ -10,7 +10,7 @@ import { InstallBanner } from "@/components/install-app";
 import { useChildren, useConfig, firstName, type Me } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const ICON: Record<string, typeof Gift> = { good: Gift, bad: Brush, fighting: Swords };
+const ICON: Record<string, typeof Gift> = { good: Gift, bad: Brush, fighting: Flame };
 
 export default function KidHome({ me }: { me: Me }) {
   const { data: kids = [], isLoading } = useChildren();

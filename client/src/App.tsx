@@ -12,6 +12,7 @@ import KidHome from "@/pages/kid-home";
 import SpinPage from "@/pages/spin";
 import TodosPage from "@/pages/todos";
 import SetupPage from "@/pages/setup";
+import GetStartedPage from "@/pages/get-started";
 import { PrivacyPage, TermsPage } from "@/pages/legal";
 import { AppShell } from "@/components/app-shell";
 import { NotificationProvider, useNotificationContext } from "./context/notification-context";
@@ -37,10 +38,13 @@ function SignedIn() {
     );
   }
   const isParent = me.role === "parent";
+  // New parents land on the setup guide the first time (until they finish or skip it).
+  const needsGuide = isParent && !me.onboardedAt;
   return (
     <AppShell me={me}>
       <Switch>
-        <Route path="/">{isParent ? <ParentHome me={me} /> : <KidHome me={me} />}</Route>
+        <Route path="/">{needsGuide ? <Redirect to="/get-started" /> : isParent ? <ParentHome me={me} /> : <KidHome me={me} />}</Route>
+        <Route path="/get-started">{isParent ? <GetStartedPage me={me} /> : <Redirect to="/" />}</Route>
         <Route path="/spin"><SpinPage me={me} /></Route>
         <Route path="/todos"><TodosPage me={me} /></Route>
         <Route path="/setup">{isParent ? <SetupPage me={me} /> : <Redirect to="/" />}</Route>

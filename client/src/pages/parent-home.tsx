@@ -51,7 +51,7 @@ export default function ParentHome({ me }: { me: Me }) {
       refresh(kid.id);
       if (r.isSpinAvailable) {
         setCelebrate(true);
-        toast({ title: `${kid.name} earned a spin! 🎉`, description: "They can spin the reward wheel now." });
+        toast({ title: `${kid.name} earned a spin! 🎉`, description: "They can spin the Good wheel now." });
       } else {
         const left = goal - r.child.goodDayCount;
         toast({
@@ -149,7 +149,7 @@ export default function ParentHome({ me }: { me: Me }) {
               {["A", "M", "J"].map((l, i) => <KidAvatar key={l} name={l + i} className="h-14 w-14" />)}
             </div>
             <h3 className="text-xl font-bold">Add your first kid</h3>
-            <p className="mt-1 max-w-sm text-muted-foreground">Each kid gets their own progress. Every {goal} good days earns a spin on the reward wheel.</p>
+            <p className="mt-1 max-w-sm text-muted-foreground">Each kid gets their own progress. Every {goal} good days earns a spin on the Good wheel.</p>
             <Button className="mt-6" size="lg" onClick={() => setDialog({ kind: "add" })} data-testid="button-add-child">
               <Plus /> Add a kid
             </Button>

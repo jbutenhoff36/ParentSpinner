@@ -327,10 +327,10 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
       <aside className="relative hidden overflow-hidden bg-gradient-to-br from-[#5B3DF0] via-[#8B5CF6] to-[#EC4899] p-12 text-white lg:flex lg:flex-col">
         <div className="flex items-center gap-3 text-xl font-extrabold"><BrandMark className="h-10 w-10" /> {APP_NAME}</div>
         <div className="my-auto max-w-md">
-          <h1 className="text-5xl font-extrabold leading-[1.05] tracking-tight">Make good days worth celebrating.</h1>
-          <p className="mt-5 text-lg text-white/85">Log good days, let kids spin for rewards, and keep chores fair with a spin of the wheel.</p>
+          <h1 className="text-5xl font-extrabold leading-[1.05] tracking-tight">Good choices get rewards. Bad choices get consequences.</h1>
+          <p className="mt-5 text-lg text-white/85">Turn your family's rules into wheels. Good days earn kids a spin for a reward, and misbehavior gets a fair spin for a consequence. Clear, consistent, and even a little fun.</p>
           <ul className="mt-8 space-y-3 text-white/90">
-            {["One tap to log a good day", "Kids spin when they've earned it", "You approve every prize"].map((t) => (
+            {["Good days earn a spin on the Good wheel", "Misbehavior gets a spin on the Bad wheel", "The Big Bad wheel handles the serious stuff", "You approve every result"].map((t) => (
               <li key={t} className="flex items-center gap-3"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20"><Check className="h-4 w-4" /></span>{t}</li>
             ))}
           </ul>
@@ -342,7 +342,8 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
         <div className="mb-8 flex flex-col items-center text-center lg:hidden">
           <BrandMark className="h-16 w-16" />
           <p className="mt-3 text-2xl font-extrabold">{APP_NAME}</p>
-          <p className="text-sm text-muted-foreground">{APP_TAGLINE}</p>
+          <p className="max-w-xs text-sm text-muted-foreground">{APP_TAGLINE}</p>
+          <WheelChips />
         </div>
         <div className="w-full max-w-sm">{children}</div>
         <nav className="mt-10 flex gap-4 text-xs text-muted-foreground" aria-label="Legal">
@@ -351,5 +352,16 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
         </nav>
       </main>
     </div>
+  );
+}
+
+/** Three little chips that say there's a wheel for good and for bad (small screens). */
+function WheelChips() {
+  return (
+    <ul className="mt-3 flex flex-wrap justify-center gap-1.5 text-xs font-bold" aria-label="The three wheels" data-testid="wheel-chips">
+      <li className="rounded-full bg-reward-soft px-2.5 py-1 text-amber-700 dark:text-amber-300">Good wheel</li>
+      <li className="rounded-full bg-chore-soft px-2.5 py-1 text-sky-700 dark:text-sky-300">Bad wheel</li>
+      <li className="rounded-full bg-fight-soft px-2.5 py-1 text-rose-700 dark:text-rose-300">Big Bad wheel</li>
+    </ul>
   );
 }

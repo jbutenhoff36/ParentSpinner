@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearch } from "wouter";
-import { Sparkles, Hourglass, Lock, Gift, Brush, Swords } from "lucide-react";
+import { Sparkles, Hourglass, Lock, Gift, Brush, Flame } from "lucide-react";
 import type { Consequence, ChildProfile, SpinRequest } from "@shared/schema";
 import { PrizeWheel, type PrizeWheelHandle, type WheelSlice } from "@/components/ui/prize-wheel";
 import { PageHeader } from "@/components/app-shell";
@@ -26,7 +26,7 @@ const PALETTES: Record<ConsequenceType, { colors: string[]; text: string }> = {
   bad: { colors: ["#7FC6F5", "#7EDCC6", "#A4B5F8", "#68D2E3", "#B3C4E6", "#8FB2F7"], text: "#0F2238" },
   fighting: { colors: ["#FF8FA9", "#D99CF7", "#FFAA85", "#BFA0FA", "#FF9DC8", "#FF9B9B"], text: "#35121F" },
 };
-const ICONS: Record<ConsequenceType, typeof Gift> = { good: Gift, bad: Brush, fighting: Swords };
+const ICONS: Record<ConsequenceType, typeof Gift> = { good: Gift, bad: Brush, fighting: Flame };
 
 export default function SpinPage({ me }: { me: Me }) {
   const isChild = me.role === "child";
@@ -62,7 +62,7 @@ export default function SpinPage({ me }: { me: Me }) {
   const kid: ChildProfile | undefined = kids.find((k) => k.id === childId);
   const options = consequences.filter((c) => c.type === type).sort((a, b) => a.section - b.section);
   const palette = PALETTES[type];
-  const slices: WheelSlice[] = (options.length ? options.map((o) => o.text) : ["Add prizes in Setup"]).map((label, i, arr) => ({
+  const slices: WheelSlice[] = (options.length ? options.map((o) => o.text) : ["Add some in Setup"]).map((label, i, arr) => ({
     label,
     color: palette.colors[(i === arr.length - 1 && arr.length % palette.colors.length === 1 ? i + 1 : i) % palette.colors.length],
     textColor: palette.text,
@@ -108,7 +108,7 @@ export default function SpinPage({ me }: { me: Me }) {
   const explainBlocked = useCallback(() => {
     if (spinning || result) return;
     if (!kid) toast({ title: "Pick who this spin is for" });
-    else if (!options.length) toast({ title: "This wheel is empty", description: "Add prizes to it in Setup." });
+    else if (!options.length) toast({ title: "This wheel is empty", description: "Add some to it in Setup." });
     else if (needsSpin && spinsLeft <= 0) {
       toast({
         title: "No spins yet",
@@ -163,7 +163,7 @@ export default function SpinPage({ me }: { me: Me }) {
   return (
     <div>
       <div aria-live="polite" className="sr-only">{announcement}</div>
-      <PageHeader eyebrow={isChild ? "Your reward wheel" : "Spin"} title={isChild ? "Spin to win" : `${meta.long}`} />
+      <PageHeader eyebrow={isChild ? "Your Good wheel" : "Spin"} title={isChild ? "Spin to win" : `${meta.long}`} />
 
       <div className="grid items-start gap-8 md:grid-cols-[1fr_minmax(0,380px)]">
         {/* Controls */}
@@ -245,7 +245,7 @@ export default function SpinPage({ me }: { me: Me }) {
                 </div>
               ) : (
                 <p className="text-sm">
-                  <span className="font-bold">{type === "bad" ? "Chore wheel" : "Fighting wheel"}.</span>{" "}
+                  <span className="font-bold">{meta.long}.</span>{" "}
                   Parents can spin this any time. Nothing gets added until you choose to keep it.
                 </p>
               )}
@@ -285,11 +285,11 @@ export default function SpinPage({ me }: { me: Me }) {
         <DialogContent className="overflow-hidden p-0 sm:max-w-sm" data-testid="spin-result">
           <div className={cn("px-6 pb-6 pt-8 text-center", isGood ? "bg-gradient-to-b from-reward-soft to-card" : `bg-gradient-to-b from-muted to-card`)}>
             <div className={cn("mx-auto mb-4 flex h-16 w-16 animate-pop-in items-center justify-center rounded-3xl", isGood ? "bg-reward text-white" : "bg-card text-foreground shadow-sm")}>
-              {isGood ? <Gift className="h-8 w-8" /> : type === "fighting" ? <Swords className="h-8 w-8" /> : <Brush className="h-8 w-8" />}
+              {isGood ? <Gift className="h-8 w-8" /> : type === "fighting" ? <Flame className="h-8 w-8" /> : <Brush className="h-8 w-8" />}
             </div>
             <DialogHeader className="space-y-1 text-center">
               <DialogTitle className="text-center text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                {isGood ? (isChild ? "You won" : `${kid?.name} won`) : type === "fighting" ? "Fighting consequence" : "Chore"}
+                {isGood ? (isChild ? "You won" : `${kid?.name} won`) : type === "fighting" ? "Big Bad consequence" : "Bad consequence"}
               </DialogTitle>
               <DialogDescription className="sr-only">The result of this spin</DialogDescription>
             </DialogHeader>

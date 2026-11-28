@@ -16,6 +16,7 @@ export const users = pgTable("users", {
   displayName: text("display_name"),
   notifyOnSpin: boolean("notify_on_spin").default(true),
   notifyOnPending: boolean("notify_on_pending").default(true),
+  onboardedAt: timestamp("onboarded_at"), // Parents: when they finished (or skipped) the first-time setup guide
   lastLogin: timestamp("last_login").defaultNow(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [
