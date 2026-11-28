@@ -60,8 +60,9 @@ export function playWheelTick(volume: number = 0.3, pitch = 1): void {
 }
 
 /**
- * Big Bad spins: a heartbeat that keeps beating until the wheel stops. It races while the
- * wheel is fast and slows down as the wheel does (read from how far apart the ticks are).
+ * Big Bad spins: a heartbeat that keeps beating until the wheel stops. It starts slow and
+ * calm while the wheel is fast, then speeds up as the wheel slows, so the tension builds
+ * toward the stop (wheel speed is read from how far apart the ticks are).
  */
 let heartTimer: ReturnType<typeof setTimeout> | null = null;
 export function startHeartbeat(volume = 0.35): void {
@@ -70,10 +71,10 @@ export function startHeartbeat(volume = 0.35): void {
   tickGap = 40;
   const beat = () => {
     playHeartbeat(volume);
-    // Fast wheel (ticks ~40ms apart) about 130 bpm; nearly stopped (~400ms) about 55 bpm
+    // Fast wheel (ticks ~40ms apart) about 55 bpm; nearly stopped (~400ms+) about 160 bpm
     const sinceTick = lastTickAt ? performance.now() - lastTickAt : 0;
     const gap = Math.max(tickGap, sinceTick);
-    const next = Math.min(1100, Math.max(460, 400 + gap * 1.8));
+    const next = Math.min(1100, Math.max(380, 1100 - (gap - 40) * 2));
     heartTimer = setTimeout(beat, next);
   };
   beat();
