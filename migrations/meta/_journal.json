@@ -36,6 +36,13 @@
       "when": 1795884276013,
       "tag": "0004_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795889805577,
+      "tag": "0005_bonus_requests",
+      "breakpoints": true
     }
   ]
 }

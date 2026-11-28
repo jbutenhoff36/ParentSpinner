@@ -14,9 +14,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { playSuccessSound, initAudioSystem, playSpinnerStartSound, playWheelTick } from "@/lib/sound-utils";
+import { initAudioSystem, playWheelStart, playWheelLand, playWheelTick, tickPitch } from "@/lib/sound-utils";
 import { errorMessage, useChildren, useConfig, TYPE_META, type ConsequenceType, type Me } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { AskBonusSpin, BonusSpinDialog } from "@/components/bonus-spin";
 
 type SpinResult = { id: number | null; text: string; type: string; section: number };
 type ServerSpin = { spinId: string; type: string; section: number; consequence: SpinResult };
@@ -51,6 +52,7 @@ export default function SpinPage({ me }: { me: Me }) {
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState("");
   const [celebrate, setCelebrate] = useState(false);
+  const [bonusOpen, setBonusOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
 
   const { data: kids = [] } = useChildren();
@@ -133,14 +135,14 @@ export default function SpinPage({ me }: { me: Me }) {
     setResult(spin);
     setAnnouncement(`The wheel landed on ${spin.consequence.text}`);
     if (spin.type === "good") setCelebrate(true);
-    else playSuccessSound(0.4);
+    else playWheelLand(spin.type, 0.5);
   }, []);
 
   const handleSpinStart = useCallback(async (): Promise<number | null> => {
     initAudioSystem();
     setSpinning(true);
     setAnnouncement("Spinning…");
-    playSpinnerStartSound(0.3);
+    playWheelStart(type, 0.3);
     try {
       const spin = await apiRequest<ServerSpin>("POST", "/api/spins", { type, childId: isChild ? undefined : childId });
       spinRef.current = spin;
@@ -250,7 +252,17 @@ export default function SpinPage({ me }: { me: Me }) {
                     </p>
                   </div>
                 </div>
-              ) : (
+              ) : null}
+              {needsSpin && spinsLeft <= 0 && waiting === 0 && (
+                isChild
+                  ? <AskBonusSpin className="mt-4 h-auto w-full whitespace-normal py-3" />
+                  : (
+                    <Button variant="outline" className="mt-4 w-full" onClick={() => setBonusOpen(true)} data-testid="button-spin-give-bonus">
+                      <Sparkles /> Give {kid.name} a bonus spin
+                    </Button>
+                  )
+              )}
+              {!needsSpin && (
                 <p className="text-sm">
                   <span className="font-bold">{meta.long}.</span>{" "}
                   Parents can spin this any time. Nothing gets added until you choose to keep it.
@@ -274,7 +286,7 @@ export default function SpinPage({ me }: { me: Me }) {
               onBlocked={explainBlocked}
               onSpinStart={handleSpinStart}
               onSpinEnd={handleSpinEnd}
-              onTick={playWheelTick}
+              onTick={() => playWheelTick(0.3, tickPitch(type))}
               onWeakSwipe={() => toast({ title: "Give it a bigger swipe! 💨", description: "Grab the arrow and flick it around to spin." })}
               ariaLabel={`${meta.long} with ${options.length} choices: ${options.map((o) => o.text).join(", ")}`}
             />
@@ -286,6 +298,7 @@ export default function SpinPage({ me }: { me: Me }) {
         </div>
       </div>
 
+      {!isChild && <BonusSpinDialog open={bonusOpen} onOpenChange={setBonusOpen} kid={kid ?? null} />}
       <ConfettiCelebration active={celebrate} duration={4000} onComplete={() => setCelebrate(false)} />
 
       <Dialog open={!!result} onOpenChange={(o) => { if (!o && !busy) closeReveal(); }}>

@@ -180,6 +180,19 @@ export const spinRequests = pgTable("spin_requests", {
   consequenceText: text("consequence_text"), // Snapshot of the result text at request time
 });
 
+// Bonus Good spins a kid asks for ("I cleaned the garage without being asked!"). A parent says yes or no.
+export const bonusRequests = pgTable("bonus_requests", {
+  id: serial("id").primaryKey(),
+  childId: integer("child_id").references(() => childProfiles.id, { onDelete: "cascade" }).notNull(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "set null" }), // kid who asked
+  reason: text("reason").notNull(),
+  status: text("status").notNull().default("pending"), // pending | approved | rejected
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  decidedAt: timestamp("decided_at"),
+  decidedBy: integer("decided_by").references(() => users.id, { onDelete: "set null" }),
+}, (t) => [index("bonus_requests_child_idx").on(t.childId)]);
+export type BonusRequest = typeof bonusRequests.$inferSelect;
+
 export const insertSpinRequestSchema = createInsertSchema(spinRequests).pick({
   childId: true,
   userId: true,
