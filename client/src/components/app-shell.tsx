@@ -115,7 +115,8 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
             ))}
           </nav>
 
-          <div className="ml-auto shrink-0">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <ThemeToggle compact className="w-auto" />
             <DropdownMenu>
               <DropdownMenuTrigger
                 className="flex items-center gap-2 rounded-full border border-border bg-card p-1 text-sm font-semibold hover:bg-muted sm:pr-3"
@@ -153,10 +154,6 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
                     <Download /> Install app
                   </DropdownMenuItem>
                 )}
-                <div className="px-2 pb-1.5 pt-1">
-                  <p className="mb-1.5 text-xs font-medium text-muted-foreground">Appearance</p>
-                  <ThemeToggle />
-                </div>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={logout} data-testid="button-logout">
                   <LogOut /> Log out
