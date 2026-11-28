@@ -2,7 +2,9 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { spinRequestService } from "@/lib/spin-request-service";
-import { Check, Gift } from "lucide-react";
+import { Check, Gift, Sparkles } from "lucide-react";
+import { apiRequest } from "@/lib/queryClient";
+import type { BonusRequest } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
 import { errorMessage } from "@/lib/api";
 
@@ -15,17 +17,38 @@ export function usePendingApprovals(enabled: boolean) {
   });
 }
 
+export type BonusAsk = BonusRequest & { childName: string | null };
+
+/** Kids' requests for a bonus Good spin, waiting on a parent. */
+export function useBonusRequests(enabled: boolean) {
+  return useQuery<BonusAsk[]>({ queryKey: ["/api/bonus-requests/pending"], enabled, refetchInterval: 15000 });
+}
+
 /** Parent's inbox of prizes their kids asked to keep. Hidden when there's nothing to do. */
 export default function ApprovalsInbox() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { data: requests = [] } = usePendingApprovals(true);
+  const { data: asks = [] } = useBonusRequests(true);
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["pendingSpinRequests"] });
     queryClient.invalidateQueries({ queryKey: ["/api/pending"] });
     queryClient.invalidateQueries({ queryKey: ["/api/children"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/bonus-requests/pending"] });
   };
+
+  const decide = useMutation({
+    mutationFn: ({ id, yes }: { id: number; yes: boolean }) => apiRequest("POST", `/api/bonus-requests/${id}/${yes ? "approve" : "reject"}`),
+    onSuccess: (_r, { yes }) => {
+      refresh();
+      toast({ title: yes ? "Bonus spin given 🎉" : "Not this time", description: yes ? "They can spin the Good wheel now." : "We'll let them know." });
+    },
+    onError: (error) => {
+      refresh();
+      toast({ title: "Couldn't update", description: errorMessage(error), variant: "destructive" });
+    },
+  });
 
   const approve = useMutation({
     mutationFn: (id: number) => spinRequestService.approveRequest(id),
@@ -51,8 +74,8 @@ export default function ApprovalsInbox() {
     },
   });
 
-  if (requests.length === 0) return null;
-  const busy = approve.isPending || reject.isPending;
+  if (requests.length === 0 && asks.length === 0) return null;
+  const busy = approve.isPending || reject.isPending || decide.isPending;
 
   return (
     <section aria-labelledby="approvals-heading" className="mb-8 animate-rise">
@@ -62,10 +85,34 @@ export default function ApprovalsInbox() {
           <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
         </span>
         <h2 id="approvals-heading" className="text-lg font-bold">
-          Needs your OK <span className="text-muted-foreground font-semibold" data-testid="badge-approvals-inline">({requests.length})</span>
+          Needs your OK <span className="text-muted-foreground font-semibold" data-testid="badge-approvals-inline">({requests.length + asks.length})</span>
         </h2>
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {asks.map((a) => (
+          <article key={`bonus-${a.id}`} className="surface p-5" data-testid={`card-bonus-${a.id}`}>
+            <div className="flex items-start gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-reward-soft text-amber-600">
+                <Sparkles className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm text-muted-foreground">
+                  <span className="font-semibold text-foreground">{a.childName || "Your child"}</span> is asking for a bonus spin
+                  <span className="ml-1">· {formatDistanceToNow(new Date(a.createdAt), { addSuffix: true })}</span>
+                </p>
+                <p className="mt-2 rounded-xl bg-muted px-3 py-2 text-base font-semibold">"{a.reason}"</p>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <Button variant="outline" onClick={() => decide.mutate({ id: a.id, yes: false })} disabled={busy} data-testid={`button-bonus-no-${a.id}`}>
+                Not now
+              </Button>
+              <Button className="bg-success hover:bg-success/90 shadow-success/30" onClick={() => decide.mutate({ id: a.id, yes: true })} disabled={busy} data-testid={`button-bonus-yes-${a.id}`}>
+                <Sparkles aria-hidden="true" /> Give a spin
+              </Button>
+            </div>
+          </article>
+        ))}
         {requests.map((r: any) => (
           <article key={r.id} className="surface p-5" data-testid={`card-request-${r.id}`}>
             <div className="flex items-start gap-3">

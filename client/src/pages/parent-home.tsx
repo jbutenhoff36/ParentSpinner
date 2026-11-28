@@ -13,6 +13,7 @@ import { KidAvatar } from "@/components/kid-avatar";
 import { ProgressRing } from "@/components/progress-ring";
 import { KidFormDialog, StatsDialog, PasswordDialog, ConfirmDialog, KidPhotoDialog, type KidAction } from "@/components/kid-dialogs";
 import { InviteFamilyDialog } from "@/components/share-invite";
+import { BonusSpinDialog } from "@/components/bonus-spin";
 import { ConfettiCelebration } from "@/components/ui/confetti-celebration";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/queryClient";
@@ -28,13 +29,14 @@ function greeting() {
 type Dialogs =
   | { kind: "add" } | { kind: "edit"; kid: ChildProfile } | { kind: "stats"; kid: ChildProfile }
   | { kind: "password"; kid: ChildProfile } | { kind: "badday"; kid: ChildProfile } | { kind: "remove"; kid: ChildProfile }
-  | { kind: "undo"; kid: ChildProfile; day: string } | { kind: "photo"; kid: ChildProfile } | { kind: "invite" } | null;
+  | { kind: "undo"; kid: ChildProfile; day: string } | { kind: "photo"; kid: ChildProfile } | { kind: "invite" } | { kind: "bonus"; kid: ChildProfile } | null;
 
-type MenuKind = "edit" | "stats" | "password" | "badday" | "remove";
+type MenuKind = "edit" | "stats" | "password" | "badday" | "remove" | "bonus";
 
 /** The same choices as a kid card's ••• menu, so the photo pop-up can offer them too. */
 function kidActions(kid: ChildProfile, onMenu: (kind: MenuKind) => void): KidAction[] {
   return [
+    { label: "Give a bonus Good spin", icon: Sparkles, onClick: () => onMenu("bonus"), testId: "photo-action-bonus" },
     { label: "Edit name or photo", icon: Pencil, onClick: () => onMenu("edit"), testId: "photo-action-edit" },
     { label: "Adjust counts", icon: SlidersHorizontal, onClick: () => onMenu("stats") },
     ...(kid.childUserId ? [{ label: "Reset PIN or password", icon: KeyRound, onClick: () => onMenu("password") }] : []),
@@ -198,6 +200,7 @@ export default function ParentHome({ me }: { me: Me }) {
         kid={dialog?.kind === "photo" ? dialog.kid : null} square
         actions={dialog?.kind === "photo" ? kidActions(dialog.kid, (kind) => setDialog({ kind, kid: dialog.kid } as Dialogs)) : []}
       />
+      <BonusSpinDialog open={dialog?.kind === "bonus"} onOpenChange={(o) => !o && close()} kid={dialog?.kind === "bonus" ? dialog.kid : null} />
       <InviteFamilyDialog open={dialog?.kind === "invite"} onOpenChange={(o) => !o && close()} kidCode={me.joinCode} />
       <KidFormDialog
         open={dialog?.kind === "add" || dialog?.kind === "edit"}
@@ -349,6 +352,9 @@ function KidCard({
           <Disc3 /> Spin
         </Button>
       </div>
+      <Button variant="ghost" size="sm" className="mt-2 self-start text-amber-700 dark:text-amber-300" onClick={() => onMenu("bonus")} data-testid={`button-bonus-${kid.id}`}>
+        <Sparkles /> Give a bonus spin
+      </Button>
     </article>
   );
 }

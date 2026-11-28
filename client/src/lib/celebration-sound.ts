@@ -180,6 +180,121 @@ export function playMotivationalSuccessSound(volume: number = 0.5): void {
   bell(c, out, 1174.66, t + 0.11, volume * 0.22, 0.5, 3); // D6
 }
 
+/** Brassy synth note (detuned saws through a closing low-pass), for the "dun dun dunnn" stingers. */
+function brass(c: Ctx, out: AudioNode, freq: number, t: number, vol: number, dur: number, opts: { vibrato?: number; bright?: number } = {}) {
+  const g = c.createGain();
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.Q.value = 2;
+  const bright = opts.bright ?? 6;
+  lp.frequency.setValueAtTime(freq * bright, t);
+  lp.frequency.exponentialRampToValueAtTime(Math.max(120, freq * 1.5), t + dur);
+  lp.connect(g).connect(out);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.025);
+  g.gain.setValueAtTime(vol, t + Math.max(0.03, dur * 0.55));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  let lfo: OscillatorNode | null = null;
+  if (opts.vibrato) {
+    lfo = c.createOscillator();
+    const depth = c.createGain();
+    lfo.frequency.value = 5.5;
+    depth.gain.value = freq * opts.vibrato;
+    lfo.connect(depth);
+    lfo.start(t + 0.25);
+    lfo.stop(t + dur + 0.05);
+    (lfo as any)._depth = depth;
+  }
+  for (const [type, detune] of [['sawtooth', -8], ['sawtooth', 8], ['square', 0]] as const) {
+    const o = c.createOscillator();
+    o.type = type;
+    o.frequency.value = freq;
+    o.detune.value = detune;
+    if (lfo) (lfo as any)._depth.connect(o.frequency);
+    const og = c.createGain();
+    og.gain.value = type === 'square' ? 0.35 : 0.5;
+    o.connect(og).connect(lp);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+}
+
+/** Deep timpani-style boom. */
+function boom(c: Ctx, out: AudioNode, freq: number, t: number, vol: number, decay = 1.2) {
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(freq * 1.8, t);
+  o.frequency.exponentialRampToValueAtTime(freq, t + 0.08);
+  o.connect(g).connect(out);
+  env(g, t, vol, 0.004, decay);
+  o.start(t);
+  o.stop(t + decay + 0.05);
+}
+
+/** Low rumble (filtered noise), like distant thunder. */
+function rumble(c: Ctx, out: AudioNode, t: number, dur: number, vol: number) {
+  const src = c.createBufferSource();
+  src.buffer = noiseBuffer(c);
+  src.loop = true;
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 180;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.15);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(lp).connect(g).connect(out);
+  src.start(t);
+  src.stop(t + dur + 0.05);
+}
+
+/** Bad wheel landed: "dun dun dunnn" (two short notes, then a long minor one that sags). */
+export function playBadLandSound(volume: number = 0.5): void {
+  const a = getAudio();
+  if (!a) return;
+  const { ctx: c, out } = a;
+  const t = c.currentTime + 0.02;
+  const v = volume * 0.32;
+  brass(c, out, 220.0, t, v, 0.2); // A3
+  brass(c, out, 220.0, t + 0.3, v, 0.2); // A3
+  // F3 minor chord, held, with a little vibrato
+  [174.61, 207.65, 87.31].forEach((f, i) => brass(c, out, f, t + 0.62, v * (i === 2 ? 0.8 : 0.7), 1.5, { vibrato: 0.012, bright: 5 }));
+  boom(c, out, 55, t + 0.62, volume * 0.6, 0.9);
+}
+
+/** Big Bad wheel landed: a lower, heavier "DUN DUN DUNNNN" with timpani and thunder. */
+export function playBigBadLandSound(volume: number = 0.5): void {
+  const a = getAudio();
+  if (!a) return;
+  const { ctx: c, out } = a;
+  const t = c.currentTime + 0.02;
+  const v = volume * 0.34;
+  boom(c, out, 49, t, volume * 0.7, 0.4);
+  brass(c, out, 146.83, t, v, 0.26, { bright: 4 }); // D3
+  brass(c, out, 73.42, t, v * 0.8, 0.26, { bright: 4 }); // D2
+  boom(c, out, 49, t + 0.36, volume * 0.7, 0.4);
+  brass(c, out, 146.83, t + 0.36, v, 0.26, { bright: 4 });
+  brass(c, out, 73.42, t + 0.36, v * 0.8, 0.26, { bright: 4 });
+  // Bb minor, low and long: Bb1 Bb2 Db3 F3
+  const hit = t + 0.78;
+  [58.27, 116.54, 138.59, 174.61].forEach((f) => brass(c, out, f, hit, v * 0.7, 2.2, { vibrato: 0.016, bright: 4 }));
+  boom(c, out, 41, hit, volume * 0.9, 1.8);
+  rumble(c, out, hit, 2.2, volume * 0.5);
+}
+
+/** Start of a Bad or Big Bad spin: a falling whoosh and two low, sinking notes ("uh-oh"). */
+export function playOminousStartSound(volume: number = 0.4, heavy = false): void {
+  const a = getAudio();
+  if (!a) return;
+  const { ctx: c, out } = a;
+  const t = c.currentTime + 0.01;
+  swoosh(c, out, t, 0.5, 2400, heavy ? 220 : 380, volume * 0.8);
+  const base = heavy ? 0.5 : 1;
+  pop(c, out, 311.13 * base, t, volume * 0.8, 0.2); // Eb4
+  pop(c, out, 233.08 * base, t + 0.16, volume * 0.8, 0.35); // Bb3
+}
+
 /** Bright sparkle arpeggio, layered under the "Yay" clip. */
 export function playSparkle(volume: number = 0.4): void {
   const a = getAudio();

@@ -6,6 +6,7 @@ import type { PendingConsequence, SpinRequest } from "@shared/schema";
 import { ProgressRing } from "@/components/progress-ring";
 import { KidAvatar } from "@/components/kid-avatar";
 import { KidPhotoDialog } from "@/components/kid-dialogs";
+import { AskBonusSpin } from "@/components/bonus-spin";
 import { Button } from "@/components/ui/button";
 import { NotificationsPrompt } from "@/components/notifications-card";
 import { InstallBanner } from "@/components/install-app";
@@ -76,6 +77,7 @@ export default function KidHome({ me }: { me: Me }) {
           ) : (
             <p className="rounded-2xl bg-white/15 px-4 py-3 font-semibold" data-testid="text-no-spins">Keep going! Good days earn spins.</p>
           )}
+          <AskBonusSpin tone="onColor" variant="ghost" className="mt-3 h-auto min-h-12 w-full whitespace-normal py-3 bg-white/15 text-white hover:bg-white/25 hover:text-white" />
         </div>
       </section>
 

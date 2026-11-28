@@ -4,12 +4,12 @@ import { randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual } from "cry
 import { promisify } from "util";
 import { WebSocketServer, WebSocket } from "ws";
 import { nanoid } from "nanoid";
-import { and, eq, gt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { sendPush, pushPublicKey } from "./push";
 import { z } from "zod";
 import { storage, db } from "./storage";
 import {
-  childProfiles, goodDayLog, spinRequests, spins, pendingConsequences, users, pushSubscriptions,
+  childProfiles, goodDayLog, spinRequests, spins, pendingConsequences, users, pushSubscriptions, bonusRequests,
   type ChildProfile, type User,
 } from "@shared/schema";
 
@@ -1231,6 +1231,73 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     notifyUser(child.childUserId, "Not approved this time", `"${r.consequenceText}" wasn't approved, but your spin is still yours.`, "warning", "/spin");
     res.json(updated);
   }));
+
+  // ----- bonus Good spins: a parent gives one any time, or a kid asks and a parent says yes -----
+
+  async function addBonusSpin(childId: number) {
+    const [kid] = await db.update(childProfiles)
+      .set({ earnedSpins: sql`${childProfiles.earnedSpins} + 1` })
+      .where(eq(childProfiles.id, childId)).returning();
+    return kid;
+  }
+
+  app.post("/api/children/:id/bonus-spin", requireParent, wrap(async (req, res) => {
+    const child = await loadChild(req.user!, parseId(req.params.id));
+    const { reason } = body(z.object({ reason: z.string().trim().max(200).optional() }), req.body ?? {});
+    const kid = await addBonusSpin(child.id);
+    notifyUser(child.childUserId, "You got a bonus spin! 🎉", reason ? `For: ${reason}. Open KidSpin to spin the Good wheel.` : "Open KidSpin to spin the Good wheel.", "goodDay", "/spin");
+    res.json(kid);
+  }));
+
+  app.post("/api/bonus-requests", requireChild, wrap(async (req, res) => {
+    const user = req.user!;
+    const child = await storage.getChildProfileByUserId(user.id);
+    if (!child) throw new HttpError(404, "Your profile isn't linked");
+    const { reason } = body(z.object({ reason: z.string().trim().min(1, "Tell your parent what you did").max(300) }), req.body);
+    const [open] = await db.select().from(bonusRequests)
+      .where(and(eq(bonusRequests.childId, child.id), eq(bonusRequests.status, "pending")));
+    if (open) throw new HttpError(409, "You already asked. Wait for your parent to answer.");
+    const [r] = await db.insert(bonusRequests).values({ childId: child.id, userId: user.id, reason }).returning();
+    void notifyParents(child.userId, `${child.name} is asking for a bonus spin`, `"${reason}" Tap to say yes or no.`, "spin", "/");
+    res.status(201).json(r);
+  }));
+
+  app.get("/api/bonus-requests/mine", requireChild, wrap(async (req, res) => {
+    const child = await storage.getChildProfileByUserId(req.user!.id);
+    if (!child) return res.json([]);
+    res.json(await db.select().from(bonusRequests).where(eq(bonusRequests.childId, child.id)).orderBy(desc(bonusRequests.createdAt)).limit(10));
+  }));
+
+  app.get("/api/bonus-requests/pending", requireParent, wrap(async (req, res) => {
+    const children = await storage.getChildProfiles(familyIdOf(req.user!));
+    if (children.length === 0) return res.json([]);
+    const names = new Map(children.map((c) => [c.id, c.name]));
+    const rows = await db.select().from(bonusRequests)
+      .where(and(inArray(bonusRequests.childId, children.map((c) => c.id)), eq(bonusRequests.status, "pending")))
+      .orderBy(desc(bonusRequests.createdAt));
+    res.json(rows.map((r) => ({ ...r, childName: names.get(r.childId) ?? null })));
+  }));
+
+  async function decideBonus(req: Request, approve: boolean) {
+    const user = req.user!;
+    const [r] = await db.select().from(bonusRequests).where(eq(bonusRequests.id, parseId(req.params.id)));
+    if (!r) throw new HttpError(404, "Request not found");
+    const child = await loadChild(user, r.childId);
+    const [updated] = await db.update(bonusRequests)
+      .set({ status: approve ? "approved" : "rejected", decidedAt: new Date(), decidedBy: user.id })
+      .where(and(eq(bonusRequests.id, r.id), eq(bonusRequests.status, "pending"))).returning();
+    if (!updated) throw new HttpError(409, "This request was already handled");
+    if (approve) {
+      await addBonusSpin(child.id);
+      notifyUser(child.childUserId, "Bonus spin granted! 🎉", "Open KidSpin to spin the Good wheel.", "goodDay", "/spin");
+    } else {
+      notifyUser(child.childUserId, "Not this time", "Your parent said no to the bonus spin. Keep it up!", "warning", "/");
+    }
+    return updated;
+  }
+
+  app.post("/api/bonus-requests/:id/approve", requireParent, wrap(async (req, res) => res.json(await decideBonus(req, true))));
+  app.post("/api/bonus-requests/:id/reject", requireParent, wrap(async (req, res) => res.json(await decideBonus(req, false))));
 
   // Unknown API routes
   app.use("/api", (_req, res) => {
