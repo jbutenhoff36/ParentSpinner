@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { initAudioSystem, playWheelStart, playWheelLand, playWheelTick, tickPitch } from "@/lib/sound-utils";
+import { initAudioSystem, playWheelStart, playWheelLand, playWheelTick, stopHeartbeat, tickPitch } from "@/lib/sound-utils";
 import { errorMessage, useChildren, useConfig, TYPE_META, type ConsequenceType, type Me } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { AskBonusSpin, BonusSpinDialog } from "@/components/bonus-spin";
@@ -155,6 +155,7 @@ export default function SpinPage({ me }: { me: Me }) {
       }
       return index;
     } catch (e) {
+      stopHeartbeat();
       setSpinning(false);
       setAnnouncement("");
       toast({ title: "Can't spin right now", description: errorMessage(e), variant: "destructive" });
@@ -164,6 +165,7 @@ export default function SpinPage({ me }: { me: Me }) {
   }, [type, isChild, childId, options.map((o) => o.id).join(","), toast, handleSpinEnd]);
 
   useEffect(closeReveal, [type, childId]);
+  useEffect(() => stopHeartbeat, []);
 
   const isGood = result?.type === "good";
   const busy = accept.isPending || request.isPending;

@@ -7,6 +7,7 @@ import {
   playNotificationSound,
   playBadLandSound,
   playBigBadLandSound,
+  playHeartbeat,
   playOminousStartSound,
   playSparkle,
   playSpinStartSound,
@@ -49,16 +50,47 @@ export function playSuccessSound(volume: number = 0.5): void {
   playMotivationalSuccessSound(volume);
 }
 
+let lastTickAt = 0;
+let tickGap = 40;
 export function playWheelTick(volume: number = 0.3, pitch = 1): void {
   playTick(volume, pitch);
+  const now = performance.now();
+  if (lastTickAt) tickGap = tickGap * 0.6 + Math.min(1000, now - lastTickAt) * 0.4;
+  lastTickAt = now;
+}
+
+/**
+ * Big Bad spins: a heartbeat that keeps beating until the wheel stops. It races while the
+ * wheel is fast and slows down as the wheel does (read from how far apart the ticks are).
+ */
+let heartTimer: ReturnType<typeof setTimeout> | null = null;
+export function startHeartbeat(volume = 0.35): void {
+  stopHeartbeat();
+  lastTickAt = 0;
+  tickGap = 40;
+  const beat = () => {
+    playHeartbeat(volume);
+    // Fast wheel (ticks ~40ms apart) about 130 bpm; nearly stopped (~400ms) about 55 bpm
+    const sinceTick = lastTickAt ? performance.now() - lastTickAt : 0;
+    const gap = Math.max(tickGap, sinceTick);
+    const next = Math.min(1100, Math.max(460, 400 + gap * 1.8));
+    heartTimer = setTimeout(beat, next);
+  };
+  beat();
+}
+export function stopHeartbeat(): void {
+  if (heartTimer) clearTimeout(heartTimer);
+  heartTimer = null;
 }
 
 /** Wheel sounds per wheel: Good stays bright and happy, Bad and Big Bad sound gloomy. */
 export function playWheelStart(type: string, volume = 0.3): void {
   if (type === 'good') playSpinStartSound(volume);
   else playOminousStartSound(volume, type === 'fighting');
+  if (type === 'fighting') startHeartbeat(volume * 1.2);
 }
 export function playWheelLand(type: string, volume = 0.5): void {
+  stopHeartbeat();
   if (type === 'fighting') playBigBadLandSound(volume);
   else if (type === 'bad') playBadLandSound(volume);
   else playMotivationalSuccessSound(volume);
