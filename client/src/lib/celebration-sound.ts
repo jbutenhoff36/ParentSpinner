@@ -180,45 +180,6 @@ export function playMotivationalSuccessSound(volume: number = 0.5): void {
   bell(c, out, 1174.66, t + 0.11, volume * 0.22, 0.5, 3); // D6
 }
 
-/** Brassy synth note (detuned saws through a closing low-pass), for the "dun dun dunnn" stingers. */
-function brass(c: Ctx, out: AudioNode, freq: number, t: number, vol: number, dur: number, opts: { vibrato?: number; bright?: number } = {}) {
-  const g = c.createGain();
-  const lp = c.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.Q.value = 2;
-  const bright = opts.bright ?? 6;
-  lp.frequency.setValueAtTime(freq * bright, t);
-  lp.frequency.exponentialRampToValueAtTime(Math.max(120, freq * 1.5), t + dur);
-  lp.connect(g).connect(out);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.025);
-  g.gain.setValueAtTime(vol, t + Math.max(0.03, dur * 0.55));
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  let lfo: OscillatorNode | null = null;
-  if (opts.vibrato) {
-    lfo = c.createOscillator();
-    const depth = c.createGain();
-    lfo.frequency.value = 5.5;
-    depth.gain.value = freq * opts.vibrato;
-    lfo.connect(depth);
-    lfo.start(t + 0.25);
-    lfo.stop(t + dur + 0.05);
-    (lfo as any)._depth = depth;
-  }
-  for (const [type, detune] of [['sawtooth', -8], ['sawtooth', 8], ['square', 0]] as const) {
-    const o = c.createOscillator();
-    o.type = type;
-    o.frequency.value = freq;
-    o.detune.value = detune;
-    if (lfo) (lfo as any)._depth.connect(o.frequency);
-    const og = c.createGain();
-    og.gain.value = type === 'square' ? 0.35 : 0.5;
-    o.connect(og).connect(lp);
-    o.start(t);
-    o.stop(t + dur + 0.05);
-  }
-}
-
 /** Deep timpani-style boom. */
 function boom(c: Ctx, out: AudioNode, freq: number, t: number, vol: number, decay = 1.2) {
   const o = c.createOscillator();
@@ -249,50 +210,179 @@ function rumble(c: Ctx, out: AudioNode, t: number, dur: number, vol: number) {
   src.stop(t + dur + 0.05);
 }
 
-/** Bad wheel landed: "dun dun dunnn" (two short notes, then a long minor one that sags). */
+/** Soft-clip curve for gritty, distorted sounds. */
+let fuzzCurve: Float32Array | null = null;
+function fuzz(c: Ctx, amount = 8): WaveShaperNode {
+  const ws = c.createWaveShaper();
+  if (!fuzzCurve) {
+    const n = 1024;
+    fuzzCurve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i / (n - 1)) * 2 - 1;
+      fuzzCurve[i] = Math.tanh(x * amount) / Math.tanh(amount);
+    }
+  }
+  ws.curve = fuzzCurve as any;
+  return ws;
+}
+
+/**
+ * Muted "wah" trombone note: scoops up into the pitch, the filter opens and closes like a
+ * plunger mute, and long notes sag flat with a slow, wobbly vibrato.
+ */
+function wahNote(c: Ctx, out: AudioNode, freq: number, t: number, vol: number, dur: number, opts: { sag?: number; wobble?: number } = {}) {
+  const g = c.createGain();
+  const bp = c.createBiquadFilter();
+  bp.type = 'lowpass';
+  bp.Q.value = 7;
+  // "Wah": filter opens fast, then closes as the note ends
+  bp.frequency.setValueAtTime(freq * 1.2, t);
+  bp.frequency.exponentialRampToValueAtTime(freq * 5, t + Math.min(0.12, dur * 0.3));
+  bp.frequency.exponentialRampToValueAtTime(freq * 1.1, t + dur);
+  bp.connect(g).connect(out);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.04);
+  g.gain.setValueAtTime(vol, t + dur * 0.7);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  let depth: GainNode | null = null;
+  if (opts.wobble) {
+    const lfo = c.createOscillator();
+    depth = c.createGain();
+    lfo.frequency.setValueAtTime(4, t);
+    lfo.frequency.linearRampToValueAtTime(6.5, t + dur);
+    depth.gain.setValueAtTime(0, t);
+    depth.gain.linearRampToValueAtTime(freq * opts.wobble, t + dur * 0.6);
+    lfo.connect(depth);
+    lfo.start(t);
+    lfo.stop(t + dur + 0.05);
+  }
+  for (const [type, detune, level] of [['sawtooth', -6, 0.5], ['sawtooth', 6, 0.5], ['triangle', 0, 0.6]] as const) {
+    const o = c.createOscillator();
+    o.type = type;
+    o.detune.value = detune;
+    o.frequency.setValueAtTime(freq * 0.94, t); // scoop up into the note
+    o.frequency.exponentialRampToValueAtTime(freq, t + 0.06);
+    if (opts.sag) o.frequency.exponentialRampToValueAtTime(freq * (1 - opts.sag), t + dur);
+    if (depth) depth.connect(o.frequency);
+    const og = c.createGain();
+    og.gain.value = level;
+    o.connect(og).connect(bp);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+}
+
+/** Harsh "wrong answer" buzzer: two clashing square waves pushed through distortion. */
+function buzzer(c: Ctx, out: AudioNode, freq: number, t: number, vol: number, dur: number) {
+  const g = c.createGain();
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 2400;
+  const drive = fuzz(c);
+  drive.connect(lp).connect(g).connect(out);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+  g.gain.setValueAtTime(vol, t + dur - 0.04);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  for (const f of [freq, freq * 1.06]) {
+    const o = c.createOscillator();
+    o.type = 'square';
+    o.frequency.value = f;
+    const og = c.createGain();
+    og.gain.value = 0.5;
+    o.connect(og).connect(drive);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+}
+
+/**
+ * Bad wheel landed: a "sad trombone" (wah, wah, wah, waaah). Four muted notes slide down
+ * by half steps, and the last one sags and wobbles. Disappointing, a little silly, not scary.
+ */
 export function playBadLandSound(volume: number = 0.5): void {
   const a = getAudio();
   if (!a) return;
   const { ctx: c, out } = a;
   const t = c.currentTime + 0.02;
-  const v = volume * 0.32;
-  brass(c, out, 220.0, t, v, 0.2); // A3
-  brass(c, out, 220.0, t + 0.3, v, 0.2); // A3
-  // F3 minor chord, held, with a little vibrato
-  [174.61, 207.65, 87.31].forEach((f, i) => brass(c, out, f, t + 0.62, v * (i === 2 ? 0.8 : 0.7), 1.5, { vibrato: 0.012, bright: 5 }));
-  boom(c, out, 55, t + 0.62, volume * 0.6, 0.9);
+  const v = volume * 0.5;
+  const notes = [233.08, 220.0, 207.65]; // Bb3, A3, Ab3
+  notes.forEach((f, i) => wahNote(c, out, f, t + i * 0.42, v, 0.36));
+  wahNote(c, out, 196.0, t + 1.26, v * 1.05, 1.5, { sag: 0.045, wobble: 0.035 }); // G3, sagging
 }
 
-/** Big Bad wheel landed: a lower, heavier "DUN DUN DUNNNN" with timpani and thunder. */
+/**
+ * Big Bad wheel landed: an alarm, then everything collapses. Two harsh buzzes, then a
+ * distorted low clash (a tritone plus a half step) that drops in pitch like a machine
+ * powering down, with a timpani hit and thunder underneath.
+ */
 export function playBigBadLandSound(volume: number = 0.5): void {
   const a = getAudio();
   if (!a) return;
   const { ctx: c, out } = a;
   const t = c.currentTime + 0.02;
-  const v = volume * 0.34;
-  boom(c, out, 49, t, volume * 0.7, 0.4);
-  brass(c, out, 146.83, t, v, 0.26, { bright: 4 }); // D3
-  brass(c, out, 73.42, t, v * 0.8, 0.26, { bright: 4 }); // D2
-  boom(c, out, 49, t + 0.36, volume * 0.7, 0.4);
-  brass(c, out, 146.83, t + 0.36, v, 0.26, { bright: 4 });
-  brass(c, out, 73.42, t + 0.36, v * 0.8, 0.26, { bright: 4 });
-  // Bb minor, low and long: Bb1 Bb2 Db3 F3
-  const hit = t + 0.78;
-  [58.27, 116.54, 138.59, 174.61].forEach((f) => brass(c, out, f, hit, v * 0.7, 2.2, { vibrato: 0.016, bright: 4 }));
-  boom(c, out, 41, hit, volume * 0.9, 1.8);
-  rumble(c, out, hit, 2.2, volume * 0.5);
+  buzzer(c, out, 98, t, volume * 0.32, 0.3);
+  buzzer(c, out, 98, t + 0.4, volume * 0.32, 0.3);
+  const hit = t + 0.85;
+  const g = c.createGain();
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(2200, hit);
+  lp.frequency.exponentialRampToValueAtTime(140, hit + 2.2);
+  const drive = fuzz(c);
+  drive.connect(lp).connect(g).connect(out);
+  env(g, hit, volume * 0.4, 0.01, 2.3);
+  // C2, F#2 (tritone), C3, C#3 (half step): the ugliest chord we can make
+  for (const f of [65.41, 92.5, 130.81, 138.59]) {
+    const o = c.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f, hit);
+    o.frequency.setValueAtTime(f, hit + 0.35);
+    o.frequency.exponentialRampToValueAtTime(f * 0.4, hit + 2.2); // power-down droop
+    const og = c.createGain();
+    og.gain.value = 0.3;
+    o.connect(og).connect(drive);
+    o.start(hit);
+    o.stop(hit + 2.4);
+  }
+  boom(c, out, 41, hit, volume * 0.9, 1.6);
+  rumble(c, out, hit, 2.4, volume * 0.55);
 }
 
-/** Start of a Bad or Big Bad spin: a falling whoosh and two low, sinking notes ("uh-oh"). */
+/**
+ * Start of a Bad or Big Bad spin. Bad: a muted trombone "uh-oh" (two notes dropping a
+ * minor third). Big Bad: two heartbeat thumps under a low, clashing drone that swells.
+ */
 export function playOminousStartSound(volume: number = 0.4, heavy = false): void {
   const a = getAudio();
   if (!a) return;
   const { ctx: c, out } = a;
   const t = c.currentTime + 0.01;
-  swoosh(c, out, t, 0.5, 2400, heavy ? 220 : 380, volume * 0.8);
-  const base = heavy ? 0.5 : 1;
-  pop(c, out, 311.13 * base, t, volume * 0.8, 0.2); // Eb4
-  pop(c, out, 233.08 * base, t + 0.16, volume * 0.8, 0.35); // Bb3
+  if (!heavy) {
+    wahNote(c, out, 293.66, t, volume * 0.45, 0.22); // D4 "uh"
+    wahNote(c, out, 246.94, t + 0.24, volume * 0.45, 0.5, { sag: 0.03 }); // B3 "oh"
+    return;
+  }
+  boom(c, out, 55, t, volume * 1.1, 0.25);
+  boom(c, out, 50, t + 0.22, volume * 0.9, 0.35);
+  const g = c.createGain();
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 420;
+  lp.connect(g).connect(out);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(volume * 0.35, t + 0.7);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+  for (const f of [73.42, 103.83, 110.0]) { // D2, G#2 (tritone), A2: slow, uneasy beating
+    const o = c.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.value = f;
+    const og = c.createGain();
+    og.gain.value = 0.4;
+    o.connect(og).connect(lp);
+    o.start(t);
+    o.stop(t + 1.15);
+  }
 }
 
 /** Bright sparkle arpeggio, layered under the "Yay" clip. */
