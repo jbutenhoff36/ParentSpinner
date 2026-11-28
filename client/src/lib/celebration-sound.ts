@@ -272,30 +272,6 @@ function wahNote(c: Ctx, out: AudioNode, freq: number, t: number, vol: number, d
   }
 }
 
-/** Harsh "wrong answer" buzzer: two clashing square waves pushed through distortion. */
-function buzzer(c: Ctx, out: AudioNode, freq: number, t: number, vol: number, dur: number) {
-  const g = c.createGain();
-  const lp = c.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.frequency.value = 2400;
-  const drive = fuzz(c);
-  drive.connect(lp).connect(g).connect(out);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
-  g.gain.setValueAtTime(vol, t + dur - 0.04);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  for (const f of [freq, freq * 1.06]) {
-    const o = c.createOscillator();
-    o.type = 'square';
-    o.frequency.value = f;
-    const og = c.createGain();
-    og.gain.value = 0.5;
-    o.connect(og).connect(drive);
-    o.start(t);
-    o.stop(t + dur + 0.05);
-  }
-}
-
 /**
  * Bad wheel landed: a "sad trombone" (wah, wah, wah, waaah). Four muted notes slide down
  * by half steps, and the last one sags and wobbles. Disappointing, a little silly, not scary.
@@ -311,47 +287,118 @@ export function playBadLandSound(volume: number = 0.5): void {
   wahNote(c, out, 196.0, t + 1.26, v * 1.05, 1.5, { sag: 0.045, wobble: 0.035 }); // G3, sagging
 }
 
+/** A big, dark room: a generated reverb tail so the Big Bad landing echoes. */
+let hall: { ctx: Ctx; node: ConvolverNode } | null = null;
+function hallReverb(c: Ctx, out: AudioNode): AudioNode {
+  if (!hall || hall.ctx !== c) {
+    const secs = 3.2;
+    const len = Math.floor(c.sampleRate * secs);
+    const ir = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    }
+    const node = c.createConvolver();
+    node.buffer = ir;
+    hall = { ctx: c, node };
+    const wet = c.createGain();
+    wet.gain.value = 0.55;
+    node.connect(wet).connect(out);
+  }
+  return hall.node;
+}
+
+/** One heartbeat: a low "lub" then a softer "dub". */
+export function playHeartbeat(volume: number = 0.4): void {
+  const a = getAudio();
+  if (!a) return;
+  const { ctx: c, out } = a;
+  const t = c.currentTime + 0.01;
+  boom(c, out, 55, t, volume * 1.1, 0.22);
+  boom(c, out, 48, t + 0.19, volume * 0.85, 0.3);
+}
+
+/** Dark "aah" choir voice: detuned saws through two vowel formants. */
+function choir(c: Ctx, out: AudioNode, freq: number, t: number, vol: number, dur: number) {
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.35);
+  g.gain.setValueAtTime(vol, t + dur * 0.6);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  g.connect(out);
+  for (const [f, q, level] of [[700, 6, 1], [1150, 8, 0.6], [300, 3, 0.5]] as const) {
+    const bp = c.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = f;
+    bp.Q.value = q;
+    const bg = c.createGain();
+    bg.gain.value = level;
+    bp.connect(bg).connect(g);
+    for (const det of [-12, 0, 11]) {
+      const o = c.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = freq;
+      o.detune.value = det;
+      o.connect(bp);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+    }
+  }
+}
+
 /**
- * Big Bad wheel landed: an alarm, then everything collapses. Two harsh buzzes, then a
- * distorted low clash (a tritone plus a half step) that drops in pitch like a machine
- * powering down, with a timpani hit and thunder underneath.
+ * Big Bad wheel landed. The heartbeat stops dead, then three timpani hits get closer
+ * and louder ("dun... dun.. DUNN"), then a huge dark chord: a distorted low clash that
+ * sinks, a doom choir on a diminished chord, a tolling funeral bell, and thunder, all
+ * echoing in a big empty hall.
  */
 export function playBigBadLandSound(volume: number = 0.5): void {
   const a = getAudio();
   if (!a) return;
   const { ctx: c, out } = a;
-  const t = c.currentTime + 0.02;
-  buzzer(c, out, 98, t, volume * 0.32, 0.3);
-  buzzer(c, out, 98, t + 0.4, volume * 0.32, 0.3);
-  const hit = t + 0.85;
+  const room = hallReverb(c, out);
+  const both = c.createGain();
+  both.connect(out);
+  both.connect(room);
+  const t = c.currentTime + 0.35; // a beat of silence after the heartbeat stops
+  boom(c, both, 46, t, volume * 0.55, 0.5);
+  boom(c, both, 44, t + 0.42, volume * 0.75, 0.5);
+  const hit = t + 0.72;
+  boom(c, both, 36, hit, volume * 1.1, 2.2);
+
+  // Distorted low clash (C, F#, C#) that sinks like something powering down
   const g = c.createGain();
   const lp = c.createBiquadFilter();
   lp.type = 'lowpass';
-  lp.frequency.setValueAtTime(2200, hit);
-  lp.frequency.exponentialRampToValueAtTime(140, hit + 2.2);
+  lp.frequency.setValueAtTime(1800, hit);
+  lp.frequency.exponentialRampToValueAtTime(110, hit + 3);
   const drive = fuzz(c);
-  drive.connect(lp).connect(g).connect(out);
-  env(g, hit, volume * 0.4, 0.01, 2.3);
-  // C2, F#2 (tritone), C3, C#3 (half step): the ugliest chord we can make
-  for (const f of [65.41, 92.5, 130.81, 138.59]) {
+  drive.connect(lp).connect(g).connect(both);
+  env(g, hit, volume * 0.34, 0.01, 3);
+  for (const f of [32.7, 46.25, 65.41, 69.3]) {
     const o = c.createOscillator();
     o.type = 'sawtooth';
     o.frequency.setValueAtTime(f, hit);
-    o.frequency.setValueAtTime(f, hit + 0.35);
-    o.frequency.exponentialRampToValueAtTime(f * 0.4, hit + 2.2); // power-down droop
+    o.frequency.setValueAtTime(f, hit + 0.8);
+    o.frequency.exponentialRampToValueAtTime(f * 0.5, hit + 3);
     const og = c.createGain();
     og.gain.value = 0.3;
     o.connect(og).connect(drive);
     o.start(hit);
-    o.stop(hit + 2.4);
+    o.stop(hit + 3.1);
   }
-  boom(c, out, 41, hit, volume * 0.9, 1.6);
-  rumble(c, out, hit, 2.4, volume * 0.55);
+
+  // Doom choir: C diminished (C3, Eb3, Gb3) with a low C2
+  for (const f of [130.81, 155.56, 185.0, 65.41]) choir(c, room, f, hit, volume * 0.07, 3);
+  // Funeral bell, tolled twice, low and out of tune
+  bell(c, both, 98, hit, volume * 0.32, 3, 2.76);
+  bell(c, both, 92.5, hit + 1.5, volume * 0.26, 2.6, 2.76);
+  rumble(c, out, hit, 3.2, volume * 0.55);
 }
 
 /**
  * Start of a Bad or Big Bad spin. Bad: a muted trombone "uh-oh" (two notes dropping a
- * minor third). Big Bad: two heartbeat thumps under a low, clashing drone that swells.
+ * minor third). Big Bad: a low, clashing drone swells in (the heartbeat loop runs on top).
  */
 export function playOminousStartSound(volume: number = 0.4, heavy = false): void {
   const a = getAudio();
@@ -363,8 +410,6 @@ export function playOminousStartSound(volume: number = 0.4, heavy = false): void
     wahNote(c, out, 246.94, t + 0.24, volume * 0.45, 0.5, { sag: 0.03 }); // B3 "oh"
     return;
   }
-  boom(c, out, 55, t, volume * 1.1, 0.25);
-  boom(c, out, 50, t + 0.22, volume * 0.9, 0.35);
   const g = c.createGain();
   const lp = c.createBiquadFilter();
   lp.type = 'lowpass';
@@ -372,7 +417,7 @@ export function playOminousStartSound(volume: number = 0.4, heavy = false): void
   lp.connect(g).connect(out);
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(volume * 0.35, t + 0.7);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
   for (const f of [73.42, 103.83, 110.0]) { // D2, G#2 (tritone), A2: slow, uneasy beating
     const o = c.createOscillator();
     o.type = 'sawtooth';
@@ -381,7 +426,7 @@ export function playOminousStartSound(volume: number = 0.4, heavy = false): void
     og.gain.value = 0.4;
     o.connect(og).connect(lp);
     o.start(t);
-    o.stop(t + 1.15);
+    o.stop(t + 1.45);
   }
 }
 
