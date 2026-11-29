@@ -18,6 +18,12 @@ import {
 export const SOUNDS = {
   /** John's recorded "Yay!" (public/sounds/yay.mp3), the reward sound */
   YAY: '/sounds/yay.mp3',
+  /**
+   * Bad wheel landing: a real violin recording (violin solo from Holst's St Paul's Suite,
+   * 1913, public domain). Recording by Cunningar0807, released CC0 on Freesound:
+   * https://freesound.org/s/377258/
+   */
+  SAD_VIOLIN: '/sounds/sad-violin.mp3',
 };
 
 let ready = false;
@@ -28,6 +34,7 @@ export function initAudioSystem(): void {
   if (ready) return;
   ready = true;
   loadClip(SOUNDS.YAY);
+  loadClip(SOUNDS.SAD_VIOLIN);
 }
 
 /** The reward sound: the "Yay!" clip over a sparkle. Falls back to a synth fanfare. */
@@ -87,13 +94,14 @@ export function stopHeartbeat(): void {
 /** Wheel sounds per wheel: Good stays bright and happy, Bad and Big Bad sound gloomy. */
 export function playWheelStart(type: string, volume = 0.3): void {
   if (type === 'good') playSpinStartSound(volume);
-  else playOminousStartSound(volume, type === 'fighting');
+  else if (type === 'fighting') playOminousStartSound(volume, true);
+  // Bad: no start sound, just the ticks (the old "wah wah" was removed)
   if (type === 'fighting') startHeartbeat(volume * 1.2);
 }
 export function playWheelLand(type: string, volume = 0.5): void {
   stopHeartbeat();
   if (type === 'fighting') playBigBadLandSound(volume);
-  else if (type === 'bad') playBadLandSound(volume);
+  else if (type === 'bad') playClip(SOUNDS.SAD_VIOLIN, Math.min(1, volume * 1.4)).catch(() => playBadLandSound(volume));
   else playMotivationalSuccessSound(volume);
 }
 export const tickPitch = (type: string) => (type === 'fighting' ? 0.55 : type === 'bad' ? 0.75 : 1);

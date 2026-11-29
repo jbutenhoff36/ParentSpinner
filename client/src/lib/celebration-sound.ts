@@ -211,52 +211,6 @@ function rumble(c: Ctx, out: AudioNode, t: number, dur: number, vol: number) {
 }
 
 /**
- * Muted "wah" trombone note: scoops up into the pitch, the filter opens and closes like a
- * plunger mute, and long notes sag flat with a slow, wobbly vibrato.
- */
-function wahNote(c: Ctx, out: AudioNode, freq: number, t: number, vol: number, dur: number, opts: { sag?: number; wobble?: number } = {}) {
-  const g = c.createGain();
-  const bp = c.createBiquadFilter();
-  bp.type = 'lowpass';
-  bp.Q.value = 7;
-  // "Wah": filter opens fast, then closes as the note ends
-  bp.frequency.setValueAtTime(freq * 1.2, t);
-  bp.frequency.exponentialRampToValueAtTime(freq * 5, t + Math.min(0.12, dur * 0.3));
-  bp.frequency.exponentialRampToValueAtTime(freq * 1.1, t + dur);
-  bp.connect(g).connect(out);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.04);
-  g.gain.setValueAtTime(vol, t + dur * 0.7);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  let depth: GainNode | null = null;
-  if (opts.wobble) {
-    const lfo = c.createOscillator();
-    depth = c.createGain();
-    lfo.frequency.setValueAtTime(4, t);
-    lfo.frequency.linearRampToValueAtTime(6.5, t + dur);
-    depth.gain.setValueAtTime(0, t);
-    depth.gain.linearRampToValueAtTime(freq * opts.wobble, t + dur * 0.6);
-    lfo.connect(depth);
-    lfo.start(t);
-    lfo.stop(t + dur + 0.05);
-  }
-  for (const [type, detune, level] of [['sawtooth', -6, 0.5], ['sawtooth', 6, 0.5], ['triangle', 0, 0.6]] as const) {
-    const o = c.createOscillator();
-    o.type = type;
-    o.detune.value = detune;
-    o.frequency.setValueAtTime(freq * 0.94, t); // scoop up into the note
-    o.frequency.exponentialRampToValueAtTime(freq, t + 0.06);
-    if (opts.sag) o.frequency.exponentialRampToValueAtTime(freq * (1 - opts.sag), t + dur);
-    if (depth) depth.connect(o.frequency);
-    const og = c.createGain();
-    og.gain.value = level;
-    o.connect(og).connect(bp);
-    o.start(t);
-    o.stop(t + dur + 0.05);
-  }
-}
-
-/**
  * Bowed violin line: one bow sliding between notes, with a slow swell, a vibrato that
  * widens as each note is held, and a small dip at every bow change.
  */
@@ -313,7 +267,7 @@ function violin(c: Ctx, out: AudioNode, notes: [number, number][], t: number, vo
 }
 
 /**
- * Bad wheel landed: a melodramatic "sad violin". A slow, weepy line that sinks down a
+ * Fallback for the Bad wheel landing if the violin recording can't load: a synth "sad violin". A slow, weepy line that sinks down a
  * D minor scale and ends on a long, wobbly low note, with a soft low string underneath.
  * (An original phrase, synthesized here.)
  */
@@ -453,19 +407,14 @@ export function playBigBadLandSound(volume: number = 0.5): void {
 }
 
 /**
- * Start of a Bad or Big Bad spin. Bad: a muted trombone "uh-oh" (two notes dropping a
- * minor third). Big Bad: a low, clashing drone swells in (the heartbeat loop runs on top).
+ * Start of a Big Bad spin: a low, clashing drone swells in (the heartbeat loop runs on top).
  */
 export function playOminousStartSound(volume: number = 0.4, heavy = false): void {
   const a = getAudio();
   if (!a) return;
   const { ctx: c, out } = a;
   const t = c.currentTime + 0.01;
-  if (!heavy) {
-    wahNote(c, out, 293.66, t, volume * 0.45, 0.22); // D4 "uh"
-    wahNote(c, out, 246.94, t + 0.24, volume * 0.45, 0.5, { sag: 0.03 }); // B3 "oh"
-    return;
-  }
+  if (!heavy) return; // the Bad wheel starts silently
   const g = c.createGain();
   const lp = c.createBiquadFilter();
   lp.type = 'lowpass';
