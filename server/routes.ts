@@ -808,6 +808,21 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     res.json(profile);
   }));
 
+  // A kid can change (or clear) their own picture. Only uploaded photos are allowed
+  // here, never links, and only on the profile tied to this login.
+  app.put("/api/auth/me/avatar", requireChild, wrap(async (req, res) => {
+    const data = body(z.object({
+      avatar: z.string().max(400_000, "That picture is too large")
+        .refine((v) => v.startsWith("data:image/"), "Please pick a picture file")
+        .nullable(),
+    }), req.body);
+    const profile = await storage.getChildProfileByUserId(req.user!.id);
+    if (!profile) throw new HttpError(404, "No child profile linked to this account");
+    const updated = await storage.updateChildProfile(profile.id, { avatar: data.avatar });
+    void notifyParents(profile.userId, "New picture", `${profile.name} ${data.avatar ? "changed" : "removed"} their picture.`, "info");
+    res.json(updated);
+  }));
+
   // ----- children -----
 
   app.get("/api/children", wrap(async (req, res) => {

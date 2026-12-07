@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "wouter";
-import { useQuery } from "@tanstack/react-query";
-import { Sparkles, Hourglass, ChevronRight, Gift, Brush, Flame, Star } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Sparkles, Hourglass, ChevronRight, Gift, Brush, Flame, Star, Camera, Trash2 } from "lucide-react";
 import type { PendingConsequence, SpinRequest } from "@shared/schema";
 import { ProgressRing } from "@/components/progress-ring";
 import { KidAvatar } from "@/components/kid-avatar";
@@ -11,7 +11,10 @@ import { KidBadSpinsCard } from "@/components/assigned-spins";
 import { Button } from "@/components/ui/button";
 import { NotificationsPrompt } from "@/components/notifications-card";
 import { InstallBanner } from "@/components/install-app";
-import { useChildren, useConfig, firstName, type Me } from "@/lib/api";
+import { useChildren, useConfig, firstName, errorMessage, type Me } from "@/lib/api";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { shrinkPhoto } from "@/lib/avatar";
+import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
 const ICON: Record<string, typeof Gift> = { good: Gift, bad: Brush, fighting: Flame };
@@ -23,6 +26,16 @@ export default function KidHome({ me }: { me: Me }) {
   const { data: items = [] } = useQuery<PendingConsequence[]>({ queryKey: ["/api/pending"] });
   const kid = kids[0];
   const [photo, setPhoto] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
+  const savePhoto = useMutation({
+    mutationFn: (avatar: string | null) => apiRequest("PUT", "/api/auth/me/avatar", { avatar }),
+    onSuccess: (_r, avatar) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/children"] });
+      toast({ title: avatar ? "New picture saved!" : "Picture removed" });
+    },
+    onError: (e) => toast({ title: "Couldn't change your picture", description: errorMessage(e), variant: "destructive" }),
+  });
 
   if (isLoading) return <div className="surface h-80 animate-pulse" />;
   if (!kid) {
@@ -44,7 +57,7 @@ export default function KidHome({ me }: { me: Me }) {
       <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#6D4AFF] via-[#8B5CF6] to-[#EC4899] p-6 text-white shadow-xl shadow-primary/20 md:p-8">
         <Star className="absolute -right-6 -top-6 h-40 w-40 rotate-12 text-white/10" aria-hidden="true" />
         <div className="relative flex items-center gap-3">
-          <button type="button" onClick={() => setPhoto(true)} aria-label="See my picture" data-testid="button-my-photo" className="shrink-0 rounded-3xl transition-transform hover:scale-[1.03]">
+          <button type="button" onClick={() => setPhoto(true)} aria-label="See or change my picture" data-testid="button-my-photo" className="shrink-0 rounded-3xl transition-transform hover:scale-[1.03]">
             <KidAvatar name={kid.name} avatar={kid.avatar} className="h-24 w-24 rounded-3xl text-4xl shadow-lg ring-4 ring-white/50" />
           </button>
           <div>
@@ -109,7 +122,26 @@ export default function KidHome({ me }: { me: Me }) {
           </ul>
         )}
       </section>
-      <KidPhotoDialog open={photo} onOpenChange={setPhoto} kid={kid} square note="Want a new picture? Ask a parent to change it." />
+      <KidPhotoDialog
+        open={photo} onOpenChange={setPhoto} kid={kid} square
+        actions={[
+          { label: savePhoto.isPending ? "Saving…" : kid.avatar ? "Change my picture" : "Add a picture", icon: Camera, onClick: () => fileRef.current?.click(), testId: "button-change-my-photo" },
+          ...(kid.avatar ? [{ label: "Remove my picture", icon: Trash2, destructive: true, onClick: () => savePhoto.mutate(null), testId: "button-remove-my-photo" }] : []),
+        ]}
+      />
+      <input
+        ref={fileRef} type="file" accept="image/*" className="hidden" data-testid="input-my-photo"
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (!f) return;
+          try {
+            savePhoto.mutate(await shrinkPhoto(f));
+          } catch (err) {
+            toast({ title: "Couldn't use that picture", description: (err as Error).message, variant: "destructive" });
+          }
+        }}
+      />
     </div>
   );
 }
