@@ -2,7 +2,8 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { spinRequestService } from "@/lib/spin-request-service";
-import { Check, Gift, RotateCcw, Sparkles } from "lucide-react";
+import { Check, Gift, Repeat, RotateCcw, Sparkles } from "lucide-react";
+import { useTradeRequests } from "@/components/trade-spin";
 import { apiRequest } from "@/lib/queryClient";
 import type { BonusRequest } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
@@ -38,6 +39,7 @@ export default function ApprovalsInbox() {
   const { data: requests = [] } = usePendingApprovals(true);
   const { data: asks = [] } = useBonusRequests(true);
   const { data: respins = [] } = useRespinRequests(true);
+  const { data: trades = [] } = useTradeRequests(true);
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["pendingSpinRequests"] });
@@ -45,7 +47,20 @@ export default function ApprovalsInbox() {
     queryClient.invalidateQueries({ queryKey: ["/api/children"] });
     queryClient.invalidateQueries({ queryKey: ["/api/bonus-requests/pending"] });
     queryClient.invalidateQueries({ queryKey: ["/api/respin-requests/pending"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/trade-requests/pending"] });
   };
+
+  const decideTrade = useMutation({
+    mutationFn: ({ id, yes }: { id: number; yes: boolean }) => apiRequest("POST", `/api/trade-requests/${id}/${yes ? "approve" : "reject"}`),
+    onSuccess: (_r, { yes }) => {
+      refresh();
+      toast({ title: yes ? "Trade done 🎉" : "Not this time", description: yes ? "Those prizes are off their list, and they have a new spin." : "Their prizes stay on their list." });
+    },
+    onError: (error) => {
+      refresh();
+      toast({ title: "Couldn't update", description: errorMessage(error), variant: "destructive" });
+    },
+  });
 
   const decideRespin = useMutation({
     mutationFn: ({ id, yes }: { id: string; yes: boolean }) => apiRequest("POST", `/api/spins/${id}/respin/${yes ? "approve" : "reject"}`),
@@ -95,8 +110,8 @@ export default function ApprovalsInbox() {
     },
   });
 
-  if (requests.length === 0 && asks.length === 0 && respins.length === 0) return null;
-  const busy = approve.isPending || reject.isPending || decide.isPending || decideRespin.isPending;
+  if (requests.length === 0 && asks.length === 0 && respins.length === 0 && trades.length === 0) return null;
+  const busy = approve.isPending || reject.isPending || decide.isPending || decideRespin.isPending || decideTrade.isPending;
 
   return (
     <section aria-labelledby="approvals-heading" className="mb-8 animate-rise">
@@ -106,10 +121,38 @@ export default function ApprovalsInbox() {
           <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
         </span>
         <h2 id="approvals-heading" className="text-lg font-bold">
-          Needs your OK <span className="text-muted-foreground font-semibold" data-testid="badge-approvals-inline">({requests.length + asks.length + respins.length})</span>
+          Needs your OK <span className="text-muted-foreground font-semibold" data-testid="badge-approvals-inline">({requests.length + asks.length + respins.length + trades.length})</span>
         </h2>
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {trades.map((t) => (
+          <article key={`trade-${t.id}`} className="surface p-5" data-testid={`card-trade-${t.id}`}>
+            <div className="flex items-start gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-reward-soft text-amber-600">
+                <Repeat className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm text-muted-foreground">
+                  <span className="font-semibold text-foreground">{t.childName || "Your child"}</span> wants to trade {t.itemTexts.length} prize{t.itemTexts.length === 1 ? "" : "s"} for a new spin
+                  <span className="ml-1">· {formatDistanceToNow(new Date(t.createdAt), { addSuffix: true })}</span>
+                </p>
+                <ul className="mt-2 space-y-1">
+                  {t.itemTexts.map((text, i) => (
+                    <li key={i} className="flex items-center gap-2 rounded-xl bg-muted px-3 py-1.5 text-sm font-semibold"><Gift className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />{text}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <Button variant="outline" onClick={() => decideTrade.mutate({ id: t.id, yes: false })} disabled={busy} data-testid={`button-trade-no-${t.id}`}>
+                Not now
+              </Button>
+              <Button className="bg-success hover:bg-success/90 shadow-success/30" onClick={() => decideTrade.mutate({ id: t.id, yes: true })} disabled={busy} data-testid={`button-trade-yes-${t.id}`}>
+                <Repeat aria-hidden="true" /> Trade
+              </Button>
+            </div>
+          </article>
+        ))}
         {respins.map((r) => (
           <article key={`respin-${r.spinId}`} className="surface p-5" data-testid={`card-respin-${r.spinId}`}>
             <div className="flex items-start gap-3">

@@ -133,6 +133,7 @@ export const configurations = pgTable("configurations", {
   wheelSettings: jsonb("wheel_settings").notNull(),
   notificationTime: time("notification_time").default('20:00:00').notNull(),
   goodDaysRequired: integer("good_days_required").default(7).notNull(),
+  tradeSpinsRequired: integer("trade_spins_required").default(3).notNull(), // Good prizes a kid trades in for a new Good spin
   notificationsEnabled: boolean("notifications_enabled").default(true).notNull(),
 });
 
@@ -141,6 +142,7 @@ export const insertConfigurationSchema = createInsertSchema(configurations).pick
   wheelSettings: true,
   notificationTime: true,
   goodDaysRequired: true,
+  tradeSpinsRequired: true,
   notificationsEnabled: true,
 });
 
@@ -193,6 +195,20 @@ export const bonusRequests = pgTable("bonus_requests", {
   decidedBy: integer("decided_by").references(() => users.id, { onDelete: "set null" }),
 }, (t) => [index("bonus_requests_child_idx").on(t.childId)]);
 export type BonusRequest = typeof bonusRequests.$inferSelect;
+
+// A kid trades some unused Good prizes from their list for one new Good spin. A parent says yes or no.
+export const tradeRequests = pgTable("trade_requests", {
+  id: serial("id").primaryKey(),
+  childId: integer("child_id").references(() => childProfiles.id, { onDelete: "cascade" }).notNull(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "set null" }), // kid who asked
+  itemIds: jsonb("item_ids").$type<number[]>().notNull(), // pending_consequences being traded
+  itemTexts: jsonb("item_texts").$type<string[]>().notNull(), // snapshot, so the parent sees what was traded
+  status: text("status").notNull().default("pending"), // pending | approved | rejected | cancelled
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  decidedAt: timestamp("decided_at"),
+  decidedBy: integer("decided_by").references(() => users.id, { onDelete: "set null" }),
+}, (t) => [index("trade_requests_child_idx").on(t.childId)]);
+export type TradeRequest = typeof tradeRequests.$inferSelect;
 
 // Bad or Big Bad spins a parent hands a kid to spin themselves. The result goes straight on their list.
 export const assignedSpins = pgTable("assigned_spins", {

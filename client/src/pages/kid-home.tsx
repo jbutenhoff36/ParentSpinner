@@ -7,6 +7,7 @@ import { ProgressRing } from "@/components/progress-ring";
 import { KidAvatar } from "@/components/kid-avatar";
 import { KidPhotoDialog } from "@/components/kid-dialogs";
 import { AskBonusSpin } from "@/components/bonus-spin";
+import { TradeForSpin } from "@/components/trade-spin";
 import { KidBadSpinsCard } from "@/components/assigned-spins";
 import { Button } from "@/components/ui/button";
 import { NotificationsPrompt } from "@/components/notifications-card";
@@ -121,6 +122,7 @@ export default function KidHome({ me }: { me: Me }) {
             })}
           </ul>
         )}
+        <TradeForSpin className="mt-3 h-auto min-h-12 w-full whitespace-normal py-3" />
       </section>
       <KidPhotoDialog
         open={photo} onOpenChange={setPhoto} kid={kid} square

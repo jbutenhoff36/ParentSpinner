@@ -11,6 +11,7 @@ import { useInstallAction } from "@/components/install-app";
 import { APP_NAME } from "@/lib/brand";
 import { useMe, useChildren, type Me } from "@/lib/api";
 import { usePendingApprovals, useBonusRequests, useRespinRequests } from "@/components/ApprovalsInbox";
+import { useTradeRequests } from "@/components/trade-spin";
 import { useQuery } from "@tanstack/react-query";
 import type { PendingConsequence, SpinRequest } from "@shared/schema";
 import { authService } from "@/lib/auth-service";
@@ -27,6 +28,7 @@ function useNav(me: Me): NavItem[] {
   const { data: approvals = [] } = usePendingApprovals(isParent);
   const { data: bonusAsks = [] } = useBonusRequests(isParent);
   const { data: respinAsks = [] } = useRespinRequests(isParent);
+  const { data: tradeAsks = [] } = useTradeRequests(isParent);
   const { data: children = [] } = useChildren();
   const { data: pending = [] } = useQuery<PendingConsequence[]>({ queryKey: ["/api/pending"] });
   const { data: mine = [] } = useQuery<SpinRequest[]>({ queryKey: ["/api/spinrequests/mine"], enabled: !isParent, refetchInterval: 15000 });
@@ -34,7 +36,7 @@ function useNav(me: Me): NavItem[] {
   const todos = pending.filter((p) => !p.completed).length;
   if (isParent) {
     return [
-      { href: "/", label: "Home", icon: Home, badge: approvals.length + bonusAsks.length + respinAsks.length, badgeTone: "bg-rose-500", testId: "nav-home" },
+      { href: "/", label: "Home", icon: Home, badge: approvals.length + bonusAsks.length + respinAsks.length + tradeAsks.length, badgeTone: "bg-rose-500", testId: "nav-home" },
       { href: "/spin", label: "Spin", icon: Disc3, testId: "nav-spin" },
       { href: "/todos", label: "To-dos", icon: ListChecks, badge: todos, badgeTone: "bg-primary", testId: "nav-todos" },
       { href: "/setup", label: "Setup", icon: Settings2, testId: "nav-setup" },

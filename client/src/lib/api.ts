@@ -65,7 +65,7 @@ export function useChildren(enabled = true) {
 
 export function useConfig(enabled = true) {
   const q = useQuery<Configuration>({ queryKey: ["/api/config"], enabled });
-  return { ...q, goodDaysRequired: q.data?.goodDaysRequired || 7 };
+  return { ...q, goodDaysRequired: q.data?.goodDaysRequired || 7, tradeSpinsRequired: q.data?.tradeSpinsRequired || 3 };
 }
 
 export function firstName(me: Me | null | undefined) {
