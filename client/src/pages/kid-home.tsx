@@ -7,6 +7,7 @@ import { ProgressRing } from "@/components/progress-ring";
 import { KidAvatar } from "@/components/kid-avatar";
 import { KidPhotoDialog } from "@/components/kid-dialogs";
 import { AskBonusSpin } from "@/components/bonus-spin";
+import { KidBadSpinsCard } from "@/components/assigned-spins";
 import { Button } from "@/components/ui/button";
 import { NotificationsPrompt } from "@/components/notifications-card";
 import { InstallBanner } from "@/components/install-app";
@@ -81,6 +82,7 @@ export default function KidHome({ me }: { me: Me }) {
         </div>
       </section>
 
+      <KidBadSpinsCard />
       <InstallBanner />
       <NotificationsPrompt role="child" />
 

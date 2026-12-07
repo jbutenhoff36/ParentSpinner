@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { Home, Disc3, ListChecks, Settings2, LogOut, Copy, ChevronDown, Download, Share2 } from "lucide-react";
+import { Home, Disc3, ListChecks, Settings2, LogOut, Copy, ChevronDown, Download, Share2, Bell } from "lucide-react";
+import { NotificationsDialog } from "@/components/notifications-card";
+import { useAssignedSpins } from "@/components/assigned-spins";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { InviteFamilyDialog } from "@/components/share-invite";
@@ -27,6 +29,7 @@ function useNav(me: Me): NavItem[] {
   const { data: children = [] } = useChildren();
   const { data: pending = [] } = useQuery<PendingConsequence[]>({ queryKey: ["/api/pending"] });
   const { data: mine = [] } = useQuery<SpinRequest[]>({ queryKey: ["/api/spinrequests/mine"], enabled: !isParent, refetchInterval: 15000 });
+  const { data: owed = [] } = useAssignedSpins(!isParent);
   const todos = pending.filter((p) => !p.completed).length;
   if (isParent) {
     return [
@@ -37,7 +40,7 @@ function useNav(me: Me): NavItem[] {
     ];
   }
   const waiting = mine.filter((r) => r.status === "pending" && r.type === "good").length;
-  const spins = Math.max(0, (children[0]?.earnedSpins || 0) - waiting);
+  const spins = Math.max(0, (children[0]?.earnedSpins || 0) - waiting) + owed.length;
   return [
     { href: "/", label: "Home", icon: Home, testId: "nav-home" },
     { href: "/spin", label: "Spin", icon: Disc3, badge: spins, badgeTone: "bg-amber-500", testId: "nav-spin" },
@@ -87,6 +90,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
 
   const installer = useInstallAction();
   const [inviting, setInviting] = useState(false);
+  const [notifying, setNotifying] = useState(false);
   const isActive = (href: string) => (href === "/" ? location === "/" : location.startsWith(href));
   const name = me.displayName || me.username;
 
@@ -157,6 +161,11 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
                     <Settings2 /> Setup and account
                   </DropdownMenuItem>
                 )}
+                {me.role === "child" && (
+                  <DropdownMenuItem onClick={() => setNotifying(true)} data-testid="button-notifications-menu">
+                    <Bell /> Notifications
+                  </DropdownMenuItem>
+                )}
                 {installer.mode !== "installed" && (
                   <DropdownMenuItem onClick={installer.start} data-testid="button-install-menu">
                     <Download /> Install app
@@ -173,6 +182,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
       </header>
 
       {installer.dialog}
+      <NotificationsDialog open={notifying} onOpenChange={setNotifying} me={me} />
       {me.role === "parent" && <InviteFamilyDialog open={inviting} onOpenChange={setInviting} kidCode={me.joinCode} />}
       <main className="mx-auto max-w-5xl px-4 pb-28 pt-5 md:pb-12 md:pt-8 xl:max-w-6xl">{children}</main>
 

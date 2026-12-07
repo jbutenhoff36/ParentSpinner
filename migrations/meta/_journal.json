@@ -43,6 +43,13 @@
       "when": 1795889805577,
       "tag": "0005_bonus_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796686965515,
+      "tag": "0006_assigned_spins",
+      "breakpoints": true
     }
   ]
 }

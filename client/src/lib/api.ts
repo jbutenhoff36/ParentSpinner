@@ -16,6 +16,8 @@ export type Me = {
   onboardedAt?: string | null;
   /** Parents: true for the account that started the family. */
   familyStarter?: boolean;
+  /** Kinds of phone notification this person turned off (false). */
+  notifyPrefs?: Record<string, boolean>;
 };
 
 /** "fighting" is the stored name of the Big Bad wheel (kept so existing data keeps working). */
