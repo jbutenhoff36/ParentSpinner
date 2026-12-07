@@ -1176,7 +1176,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       const [next] = await tx.select().from(assignedSpins)
         .where(and(eq(assignedSpins.childId, child.id), eq(assignedSpins.type, type), eq(assignedSpins.status, "waiting")))
         .orderBy(assignedSpins.createdAt).limit(1);
-      if (!next) throw new HttpError(403, "Only a parent can start a Bad or Big Bad spin");
+      if (!next) throw new HttpError(403, `You don't have a ${type === "bad" ? "Bad" : "Big Bad"} spin to do`);
       const [claimed] = await tx.update(assignedSpins).set({ status: "spun", spinId, doneAt: new Date() })
         .where(and(eq(assignedSpins.id, next.id), eq(assignedSpins.status, "waiting"))).returning();
       if (!claimed) throw new HttpError(409, "This spin was already used");
