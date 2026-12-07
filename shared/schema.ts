@@ -16,6 +16,7 @@ export const users = pgTable("users", {
   displayName: text("display_name"),
   notifyOnSpin: boolean("notify_on_spin").default(true),
   notifyOnPending: boolean("notify_on_pending").default(true),
+  notifyPrefs: jsonb("notify_prefs").$type<Record<string, boolean>>().default({}).notNull(), // phone notification types this user turned off (false)
   onboardedAt: timestamp("onboarded_at"), // Parents: when they finished (or skipped) the first-time setup guide
   lastLogin: timestamp("last_login").defaultNow(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -192,6 +193,20 @@ export const bonusRequests = pgTable("bonus_requests", {
   decidedBy: integer("decided_by").references(() => users.id, { onDelete: "set null" }),
 }, (t) => [index("bonus_requests_child_idx").on(t.childId)]);
 export type BonusRequest = typeof bonusRequests.$inferSelect;
+
+// Bad or Big Bad spins a parent hands a kid to spin themselves. The result goes straight on their list.
+export const assignedSpins = pgTable("assigned_spins", {
+  id: serial("id").primaryKey(),
+  childId: integer("child_id").references(() => childProfiles.id, { onDelete: "cascade" }).notNull(),
+  type: text("type").notNull(), // bad | fighting
+  reason: text("reason"),
+  status: text("status").notNull().default("waiting"), // waiting | spun | cancelled
+  assignedBy: integer("assigned_by").references(() => users.id, { onDelete: "set null" }),
+  spinId: varchar("spin_id", { length: 32 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  doneAt: timestamp("done_at"),
+}, (t) => [index("assigned_spins_child_idx").on(t.childId)]);
+export type AssignedSpin = typeof assignedSpins.$inferSelect;
 
 export const insertSpinRequestSchema = createInsertSchema(spinRequests).pick({
   childId: true,

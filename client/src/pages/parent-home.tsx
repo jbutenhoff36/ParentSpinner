@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Disc3, Plus, Sparkles, Pencil, SlidersHorizontal, KeyRound, CloudRain, Trash2, Link2, Share2 } from "lucide-react";
+import { Check, Disc3, Plus, Sparkles, Pencil, SlidersHorizontal, KeyRound, CloudRain, Trash2, Link2, Share2, Brush, Flame } from "lucide-react";
 import { format, subDays } from "date-fns";
 import type { ChildProfile, GoodDayLog } from "@shared/schema";
 import { PageHeader } from "@/components/app-shell";
@@ -14,6 +14,7 @@ import { ProgressRing } from "@/components/progress-ring";
 import { KidFormDialog, StatsDialog, PasswordDialog, ConfirmDialog, KidPhotoDialog, type KidAction } from "@/components/kid-dialogs";
 import { InviteFamilyDialog } from "@/components/share-invite";
 import { BonusSpinDialog } from "@/components/bonus-spin";
+import { AssignSpinDialog, WaitingBadSpins } from "@/components/assigned-spins";
 import { ConfettiCelebration } from "@/components/ui/confetti-celebration";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/queryClient";
@@ -29,16 +30,19 @@ function greeting() {
 type Dialogs =
   | { kind: "add" } | { kind: "edit"; kid: ChildProfile } | { kind: "stats"; kid: ChildProfile }
   | { kind: "password"; kid: ChildProfile } | { kind: "badday"; kid: ChildProfile } | { kind: "remove"; kid: ChildProfile }
-  | { kind: "undo"; kid: ChildProfile; day: string } | { kind: "photo"; kid: ChildProfile } | { kind: "invite" } | { kind: "bonus"; kid: ChildProfile } | null;
+  | { kind: "undo"; kid: ChildProfile; day: string } | { kind: "photo"; kid: ChildProfile } | { kind: "invite" } | { kind: "bonus"; kid: ChildProfile }
+  | { kind: "assignBad"; kid: ChildProfile } | { kind: "assignBigBad"; kid: ChildProfile } | null;
 
-type MenuKind = "edit" | "stats" | "password" | "badday" | "remove" | "bonus";
+type MenuKind = "edit" | "stats" | "password" | "badday" | "remove" | "bonus" | "assignBad" | "assignBigBad";
 
 /** The same choices as a kid card's ••• menu, so the photo pop-up can offer them too. */
 function kidActions(kid: ChildProfile, onMenu: (kind: MenuKind) => void): KidAction[] {
   return [
     { label: "Give a bonus Good spin", icon: Sparkles, onClick: () => onMenu("bonus"), testId: "photo-action-bonus" },
+    { label: "Give a Bad spin", icon: Brush, onClick: () => onMenu("assignBad"), testId: "photo-action-assign-bad" },
+    { label: "Give a Big Bad spin", icon: Flame, onClick: () => onMenu("assignBigBad"), testId: "photo-action-assign-bigbad" },
     { label: "Edit name or photo", icon: Pencil, onClick: () => onMenu("edit"), testId: "photo-action-edit" },
-    { label: "Adjust counts", icon: SlidersHorizontal, onClick: () => onMenu("stats") },
+    { label: "Edit spins and good days", icon: SlidersHorizontal, onClick: () => onMenu("stats"), testId: "photo-action-stats" },
     ...(kid.childUserId ? [{ label: "Reset PIN or password", icon: KeyRound, onClick: () => onMenu("password") }] : []),
     { label: "Bad day: start count over", icon: CloudRain, onClick: () => onMenu("badday") },
     { label: "Remove", icon: Trash2, onClick: () => onMenu("remove"), destructive: true },
@@ -200,6 +204,12 @@ export default function ParentHome({ me }: { me: Me }) {
         kid={dialog?.kind === "photo" ? dialog.kid : null} square
         actions={dialog?.kind === "photo" ? kidActions(dialog.kid, (kind) => setDialog({ kind, kid: dialog.kid } as Dialogs)) : []}
       />
+      <AssignSpinDialog
+        key={dialog?.kind === "assignBad" || dialog?.kind === "assignBigBad" ? `${dialog.kind}-${dialog.kid.id}` : "assign"}
+        open={dialog?.kind === "assignBad" || dialog?.kind === "assignBigBad"} onOpenChange={(o) => !o && close()}
+        kid={dialog?.kind === "assignBad" || dialog?.kind === "assignBigBad" ? dialog.kid : null}
+        initialType={dialog?.kind === "assignBigBad" ? "fighting" : "bad"}
+      />
       <BonusSpinDialog open={dialog?.kind === "bonus"} onOpenChange={(o) => !o && close()} kid={dialog?.kind === "bonus" ? dialog.kid : null} />
       <InviteFamilyDialog open={dialog?.kind === "invite"} onOpenChange={(o) => !o && close()} kidCode={me.joinCode} />
       <KidFormDialog
@@ -352,9 +362,21 @@ function KidCard({
           <Disc3 /> Spin
         </Button>
       </div>
-      <Button variant="ghost" size="sm" className="mt-2 self-start text-amber-700 dark:text-amber-300" onClick={() => onMenu("bonus")} data-testid={`button-bonus-${kid.id}`}>
-        <Sparkles /> Give a bonus spin
-      </Button>
+      <WaitingBadSpins kid={kid} />
+      <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+        <Button variant="ghost" size="sm" className="h-auto flex-col gap-1 bg-reward-soft py-2 text-xs text-amber-800 hover:bg-reward-soft/70 dark:text-amber-300" onClick={() => onMenu("bonus")} data-testid={`button-bonus-${kid.id}`}>
+          <Sparkles /> Bonus spin
+        </Button>
+        <Button variant="ghost" size="sm" className="h-auto flex-col gap-1 bg-chore-soft py-2 text-xs text-sky-800 hover:bg-chore-soft/70 dark:text-sky-300" onClick={() => onMenu("assignBad")} data-testid={`button-assign-bad-${kid.id}`}>
+          <Brush /> Give Bad
+        </Button>
+        <Button variant="ghost" size="sm" className="h-auto flex-col gap-1 bg-fight-soft py-2 text-xs text-rose-800 hover:bg-fight-soft/70 dark:text-rose-300" onClick={() => onMenu("assignBigBad")} data-testid={`button-assign-bigbad-${kid.id}`}>
+          <Flame /> Give Big Bad
+        </Button>
+        <Button variant="ghost" size="sm" className="h-auto flex-col gap-1 bg-muted py-2 text-xs hover:bg-muted/70" onClick={() => onMenu("stats")} data-testid={`button-edit-spins-${kid.id}`}>
+          <SlidersHorizontal /> Edit spins
+        </Button>
+      </div>
     </article>
   );
 }
