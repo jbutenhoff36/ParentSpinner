@@ -1065,17 +1065,9 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       throw new HttpError(403, "No earned spins available");
     }
 
-    // A child gets one result per earned spin: spinning again before sending
-    // the request lands on the same slice, so there's no re-rolling.
-    if (user.role === "child") {
-      const open = await storage.getOpenGoodSpin(child.id, user.id);
-      if (open) {
-        return res.json({
-          spinId: open.id, type: open.type, section: open.section,
-          consequence: { id: open.consequenceId, text: open.text, type: open.type, section: open.section },
-        });
-      }
-    }
+    // Every spin is a fresh random pick. A kid's earlier unsent Good spin is
+    // replaced by this one, so only the latest result can be sent to a parent.
+    if (user.role === "child") await storage.voidOpenGoodSpins(child.id, user.id);
 
     const options = await storage.getConsequences(familyIdOf(user), data.type);
     if (options.length === 0) throw new HttpError(400, `There are no ${data.type} consequences on this wheel yet`);

@@ -184,11 +184,10 @@ export const storage = {
     const [s] = await db.select().from(spins).where(eq(spins.id, id));
     return s;
   },
-  async getOpenGoodSpin(childId: number, createdBy: number): Promise<Spin | undefined> {
-    const [s] = await db.select().from(spins)
-      .where(and(eq(spins.childId, childId), eq(spins.createdBy, createdBy), eq(spins.type, "good"), eq(spins.status, "open")))
-      .orderBy(desc(spins.createdAt)).limit(1);
-    return s;
+  /** Retire a kid's unsent Good spins so they can't be sent once a newer spin exists. */
+  async voidOpenGoodSpins(childId: number, createdBy: number): Promise<void> {
+    await db.update(spins).set({ status: "replaced" })
+      .where(and(eq(spins.childId, childId), eq(spins.createdBy, createdBy), eq(spins.type, "good"), eq(spins.status, "open")));
   },
 
   // ---- spin requests ----

@@ -346,7 +346,7 @@ export default function SpinPage({ me }: { me: Me }) {
               </div>
             )}
             <p className="text-center text-xs text-muted-foreground">
-              {isChild ? "You can close this and send it later. Spinning again shows the same prize." : `Keep it adds it to ${kid?.name}'s to-dos.`}
+              {isChild ? "If you spin again instead, this prize goes away and you get a new pick." : `Keep it adds it to ${kid?.name}'s to-dos.`}
             </p>
           </div>
         </DialogContent>
