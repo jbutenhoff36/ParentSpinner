@@ -1105,16 +1105,10 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       throw new HttpError(403, "No earned spins available");
     }
 
-    // A child gets one result per earned spin: spinning again before sending
-    // the request lands on the same slice, so there's no re-rolling.
-    if (user.role === "child") {
-      const open = await storage.getOpenGoodSpin(child.id, user.id);
-      if (open) {
-        return res.json({
-          spinId: open.id, type: open.type, section: open.section,
-          consequence: { id: open.consequenceId, text: open.text, type: open.type, section: open.section },
-        });
-      }
+    // Every spin is a fresh random pick, and a kid's result locks in when the wheel
+    // stops: they send it to a parent, or ask a parent for a respin. No re-rolling.
+    if (user.role === "child" && (await storage.getLockedGoodSpin(child.id, user.id))) {
+      throw new HttpError(409, "Your last spin is locked in. Send it to your parent, or ask for a respin.");
     }
 
     const options = await storage.getConsequences(familyIdOf(user), data.type);
@@ -1264,6 +1258,54 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     if (!updated) throw new HttpError(409, "That spin was already used");
     notifyUser(child.childUserId, "You're off the hook", `Your parent took back a ${a.type === "bad" ? "Bad" : "Big Bad"} spin.`, "success", "/", "badSpins");
     res.json(updated);
+  }));
+
+  // ----- respins: a kid's Good spin is locked in; a parent can let them spin again -----
+
+  /** The kid's locked-in Good spin that hasn't been sent yet (or is waiting on a respin answer). */
+  app.get("/api/spins/locked", requireChild, wrap(async (req, res) => {
+    const own = await storage.getChildProfileByUserId(req.user!.id);
+    const s = own ? await storage.getLockedGoodSpin(own.id, req.user!.id) : undefined;
+    res.json(s ? {
+      spinId: s.id, type: s.type, section: s.section, status: s.status,
+      consequence: { id: s.consequenceId, text: s.text, type: s.type, section: s.section },
+    } : null);
+  }));
+
+  app.post("/api/spins/:id/respin-request", requireChild, wrap(async (req, res) => {
+    const user = req.user!;
+    const spin = await storage.getSpin(req.params.id);
+    if (!spin || spin.createdBy !== user.id || spin.type !== "good") throw new HttpError(404, "Spin not found");
+    const child = await loadChild(user, spin.childId);
+    const [updated] = await db.update(spins).set({ status: "respin_asked" })
+      .where(and(eq(spins.id, spin.id), eq(spins.status, "open"))).returning();
+    if (!updated) throw new HttpError(409, "You already asked, or this spin was sent");
+    void notifyParents(child.userId, `${child.name} wants to respin`, `They landed on "${spin.text}" and are asking to spin again. Tap to answer.`, "spin", "/", "requests");
+    res.json({ status: updated.status });
+  }));
+
+  app.get("/api/respin-requests/pending", requireParent, wrap(async (req, res) => {
+    const children = await storage.getChildProfiles(familyIdOf(req.user!));
+    if (children.length === 0) return res.json([]);
+    const names = new Map(children.map((c) => [c.id, c.name]));
+    const rows = await db.select().from(spins)
+      .where(and(inArray(spins.childId, children.map((c) => c.id)), eq(spins.status, "respin_asked")))
+      .orderBy(desc(spins.createdAt));
+    res.json(rows.map((r) => ({ spinId: r.id, childId: r.childId, text: r.text, createdAt: r.createdAt, childName: names.get(r.childId) ?? null })));
+  }));
+
+  /** Yes: the locked result is dropped and the kid spins again (their earned spin isn't used). No: it stays locked. */
+  app.post("/api/spins/:id/respin/:answer(approve|reject)", requireParent, wrap(async (req, res) => {
+    const spin = await storage.getSpin(req.params.id);
+    if (!spin || spin.familyId !== familyIdOf(req.user!)) throw new HttpError(404, "Spin not found");
+    const child = await loadChild(req.user!, spin.childId);
+    const yes = req.params.answer === "approve";
+    const [updated] = await db.update(spins).set({ status: yes ? "replaced" : "open" })
+      .where(and(eq(spins.id, spin.id), eq(spins.status, "respin_asked"))).returning();
+    if (!updated) throw new HttpError(409, "This request was already handled");
+    if (yes) notifyUser(child.childUserId, "Respin approved! 🎡", "Open KidSpin and spin the Good wheel again.", "goodDay", "/spin", "prizes");
+    else notifyUser(child.childUserId, "No respin this time", `Your spin stays "${spin.text}". You can still send it to your parent.`, "warning", "/spin", "prizes");
+    res.json({ status: updated.status });
   }));
 
   // ----- spin requests (child asks, parent approves) -----

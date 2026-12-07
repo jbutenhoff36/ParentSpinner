@@ -155,7 +155,7 @@ export const spins = pgTable("spins", {
   section: integer("section").notNull(),
   consequenceId: integer("consequence_id").references(() => consequences.id, { onDelete: "set null" }),
   text: text("text").notNull(),
-  status: text("status").notNull().default("open"), // open | accepted | requested
+  status: text("status").notNull().default("open"), // open | respin_asked | accepted | requested | replaced (respin approved)
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

@@ -184,9 +184,10 @@ export const storage = {
     const [s] = await db.select().from(spins).where(eq(spins.id, id));
     return s;
   },
-  async getOpenGoodSpin(childId: number, createdBy: number): Promise<Spin | undefined> {
+  /** A kid's Good spin that landed but hasn't been sent: open, or waiting on a respin answer. */
+  async getLockedGoodSpin(childId: number, createdBy: number): Promise<Spin | undefined> {
     const [s] = await db.select().from(spins)
-      .where(and(eq(spins.childId, childId), eq(spins.createdBy, createdBy), eq(spins.type, "good"), eq(spins.status, "open")))
+      .where(and(eq(spins.childId, childId), eq(spins.createdBy, createdBy), eq(spins.type, "good"), inArray(spins.status, ["open", "respin_asked"])))
       .orderBy(desc(spins.createdAt)).limit(1);
     return s;
   },
