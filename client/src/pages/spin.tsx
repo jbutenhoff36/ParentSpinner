@@ -18,9 +18,10 @@ import { initAudioSystem, playWheelStart, playWheelLand, playWheelTick, stopHear
 import { errorMessage, useChildren, useConfig, TYPE_META, type ConsequenceType, type Me } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { AskBonusSpin, BonusSpinDialog } from "@/components/bonus-spin";
+import { useAssignedSpins, spinWord } from "@/components/assigned-spins";
 
 type SpinResult = { id: number | null; text: string; type: string; section: number };
-type ServerSpin = { spinId: string; type: string; section: number; consequence: SpinResult };
+type ServerSpin = { spinId: string; type: string; section: number; consequence: SpinResult; locked?: boolean };
 
 /**
  * Wheel colors say what kind of spin it is: Good is bright candy colors,
@@ -44,7 +45,7 @@ export default function SpinPage({ me }: { me: Me }) {
 
   const [type, setType] = useState<ConsequenceType>(() => {
     const t = search.get("type");
-    return !isChild && (t === "bad" || t === "fighting") ? t : "good";
+    return t === "bad" || t === "fighting" ? t : "good";
   });
   const [childId, setChildId] = useState<number | null>(() => Number(search.get("child")) || null);
   const [spinning, setSpinning] = useState(false);
@@ -59,6 +60,8 @@ export default function SpinPage({ me }: { me: Me }) {
   const { goodDaysRequired: goal } = useConfig();
   const { data: consequences = [] } = useQuery<Consequence[]>({ queryKey: ["/api/consequences"] });
   const { data: mine = [] } = useQuery<SpinRequest[]>({ queryKey: ["/api/spinrequests/mine"], enabled: isChild, refetchInterval: 15000 });
+  // Bad / Big Bad spins a parent gave: kids spin these themselves.
+  const { data: owedAll = [] } = useAssignedSpins();
 
   // Kids spin for themselves; with one kid a parent doesn't need to pick
   useEffect(() => {
@@ -80,10 +83,15 @@ export default function SpinPage({ me }: { me: Me }) {
   const waiting = isChild ? mine.filter((r) => r.status === "pending" && r.type === "good").length : 0;
   const spinsLeft = Math.max(0, (kid?.earnedSpins || 0) - waiting);
   const needsSpin = type === "good";
-  const canSpin = !!kid && options.length > 0 && !spinning && !result && (!needsSpin || spinsLeft > 0);
+  const owed = owedAll.filter((a) => a.childId === kid?.id && a.type === type);
+  const owedReasons = Array.from(new Set(owed.map((a) => a.reason).filter(Boolean)));
+  // A kid sees the Bad wheels only when a parent gave them one to spin (or one is open now).
+  const kidTypes = (["good", "bad", "fighting"] as ConsequenceType[]).filter((t) => t === "good" || t === type || owedAll.some((a) => a.type === t));
+  const kidOwesSpin = !isChild || needsSpin || owed.length > 0;
+  const canSpin = !!kid && options.length > 0 && !spinning && !result && (!needsSpin || spinsLeft > 0) && kidOwesSpin;
 
   const refreshAll = () => {
-    ["/api/pending", "/api/children", "/api/spinrequests/mine", "pendingSpinRequests"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    ["/api/pending", "/api/children", "/api/spinrequests/mine", "pendingSpinRequests", "/api/assigned-spins"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
   };
 
   const closeReveal = () => {
@@ -118,6 +126,7 @@ export default function SpinPage({ me }: { me: Me }) {
     if (spinning || result) return;
     if (!kid) toast({ title: "Pick who this spin is for" });
     else if (!options.length) toast({ title: "This wheel is empty", description: "Add some to it in Setup." });
+    else if (!kidOwesSpin) toast({ title: "Nothing to spin here", description: "You only spin this wheel when a parent gives you a spin." });
     else if (needsSpin && spinsLeft <= 0) {
       toast({
         title: "No spins yet",
@@ -126,7 +135,7 @@ export default function SpinPage({ me }: { me: Me }) {
           : `${kid.name} needs ${goal - kid.goodDayCount} more good day${goal - kid.goodDayCount === 1 ? "" : "s"} for a spin.`,
       });
     }
-  }, [spinning, result, kid, options.length, needsSpin, spinsLeft, isChild, waiting, goal, toast]);
+  }, [spinning, result, kid, options.length, needsSpin, spinsLeft, isChild, waiting, goal, toast, kidOwesSpin]);
 
   const handleSpinEnd = useCallback(() => {
     const spin = spinRef.current;
@@ -136,7 +145,9 @@ export default function SpinPage({ me }: { me: Me }) {
     setAnnouncement(`The wheel landed on ${spin.consequence.text}`);
     if (spin.type === "good") setCelebrate(true);
     else playWheelLand(spin.type, 0.5);
-  }, []);
+    // A kid's Bad spin is already on their list: refresh so the counts and list match.
+    if (spin.locked) ["/api/pending", "/api/assigned-spins", "/api/children"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+  }, [qc]);
 
   const handleSpinStart = useCallback(async (): Promise<number | null> => {
     initAudioSystem();
@@ -174,14 +185,14 @@ export default function SpinPage({ me }: { me: Me }) {
   return (
     <div>
       <div aria-live="polite" className="sr-only">{announcement}</div>
-      <PageHeader eyebrow={isChild ? "Your Good wheel" : "Spin"} title={isChild ? "Spin to win" : `${meta.long}`} />
+      <PageHeader eyebrow={isChild ? `Your ${meta.long}` : "Spin"} title={isChild ? (needsSpin ? "Spin to win" : "Uh-oh. Time to spin") : `${meta.long}`} />
 
       <div className="grid items-start gap-8 md:grid-cols-[1fr_minmax(0,360px)] xl:grid-cols-[1fr_minmax(0,400px)] xl:gap-12">
         {/* Controls */}
         <div className="order-1 space-y-5 md:order-2">
-          {!isChild && (
-            <div className="grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1" role="group" aria-label="Which wheel">
-              {(["good", "bad", "fighting"] as ConsequenceType[]).map((t) => {
+          {(!isChild || kidTypes.length > 1) && (
+            <div className={cn("grid gap-1 rounded-2xl bg-muted p-1", (isChild ? kidTypes.length : 3) === 2 ? "grid-cols-2" : "grid-cols-3")} role="group" aria-label="Which wheel">
+              {(isChild ? kidTypes : (["good", "bad", "fighting"] as ConsequenceType[])).map((t) => {
                 const Icon = ICONS[t];
                 return (
                   <button
@@ -264,7 +275,19 @@ export default function SpinPage({ me }: { me: Me }) {
                     </Button>
                   )
               )}
-              {!needsSpin && (
+              {!needsSpin && isChild && (
+                <p className="text-sm" data-testid="text-kid-owed">
+                  {owed.length > 0 ? (
+                    <><span className="font-bold">You have {spinWord(type as "bad" | "fighting", owed.length)} to do.</span>{owedReasons.length > 0 && <> For: {owedReasons.join(", ")}.</>} Whatever it lands on goes on your list.</>
+                  ) : (
+                    <span className="font-bold">All done. No {meta.label} spins left!</span>
+                  )}
+                </p>
+              )}
+              {!needsSpin && !isChild && owed.length > 0 && (
+                <p className="mb-2 text-sm font-bold">{kid.name} has {spinWord(type as "bad" | "fighting", owed.length)} from you waiting. Keeping this spin uses one up.</p>
+              )}
+              {!needsSpin && !isChild && (
                 <p className="text-sm">
                   <span className="font-bold">{meta.long}.</span>{" "}
                   Parents can spin this any time. Nothing gets added until you choose to keep it.
@@ -274,7 +297,7 @@ export default function SpinPage({ me }: { me: Me }) {
           )}
 
           <div className="hidden md:block">
-            <SpinButton canSpin={canSpin} spinning={spinning} label={!kid ? "Pick a kid" : needsSpin && spinsLeft <= 0 ? "No spins yet" : "Spin!"} onClick={() => wheelRef.current?.spin()} testId="button-spin" />
+            <SpinButton canSpin={canSpin} spinning={spinning} label={!kid ? "Pick a kid" : needsSpin && spinsLeft <= 0 ? "No spins yet" : !kidOwesSpin ? "No spins to do" : "Spin!"} onClick={() => wheelRef.current?.spin()} testId="button-spin" />
           </div>
         </div>
 
@@ -294,7 +317,7 @@ export default function SpinPage({ me }: { me: Me }) {
             />
           </div>
           <div className="mt-6 w-full max-w-xs md:hidden">
-            <SpinButton canSpin={canSpin} spinning={spinning} label={!kid ? "Pick a kid" : needsSpin && spinsLeft <= 0 ? "No spins yet" : "Spin!"} onClick={() => wheelRef.current?.spin()} testId="button-spin-mobile" />
+            <SpinButton canSpin={canSpin} spinning={spinning} label={!kid ? "Pick a kid" : needsSpin && spinsLeft <= 0 ? "No spins yet" : !kidOwesSpin ? "No spins to do" : "Spin!"} onClick={() => wheelRef.current?.spin()} testId="button-spin-mobile" />
           </div>
           <p className="mt-2 text-xs text-muted-foreground">or grab the arrow and swipe it around</p>
         </div>
@@ -318,6 +341,12 @@ export default function SpinPage({ me }: { me: Me }) {
             <p className="mt-1 text-3xl font-extrabold leading-tight" data-testid="text-spin-result">{result?.consequence.text}</p>
           </div>
 
+          {result?.locked ? (
+            <div className="grid gap-3 px-6 pb-6">
+              <Button size="lg" onClick={closeReveal} data-testid="button-close-locked">OK</Button>
+              <p className="text-center text-xs text-muted-foreground" data-testid="text-locked-note">It's on your list now.</p>
+            </div>
+          ) : (
           <div className="grid gap-3 px-6 pb-6">
             {isChild && asking && (
               <div className="grid gap-2">
@@ -349,6 +378,7 @@ export default function SpinPage({ me }: { me: Me }) {
               {isChild ? "You can close this and send it later. Spinning again shows the same prize." : `Keep it adds it to ${kid?.name}'s to-dos.`}
             </p>
           </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

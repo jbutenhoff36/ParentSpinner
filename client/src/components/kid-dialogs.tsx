@@ -108,7 +108,7 @@ export function StatsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Adjust {kid?.name}'s counts</DialogTitle>
+          <DialogTitle>Edit {kid?.name}'s spins and good days</DialogTitle>
           <DialogDescription>For fixing mistakes. Every {goal} good days turns into a spin.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">

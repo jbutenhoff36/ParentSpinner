@@ -6,6 +6,11 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { errorMessage } from "@/lib/api";
 import { disablePush, enablePush, getPushState, type PushState } from "@/lib/push";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Switch } from "@/components/ui/switch";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { NOTIFY_CATEGORIES } from "@shared/notify";
+import type { Me } from "@/lib/api";
 
 function usePushState() {
   const [state, setState] = useState<PushState | null>(null);
@@ -124,5 +129,55 @@ export function NotificationsSetting() {
       )}
       {state === "off" && <Button size="sm" disabled={busy} onClick={() => run(enablePush)} data-testid="button-enable-push-setting">Turn on</Button>}
     </div>
+  );
+}
+
+/** Which kinds of phone notification you get. Each person sets their own. */
+export function NotifyPrefs({ me }: { me: Me }) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const prefs = me.notifyPrefs ?? {};
+  const save = useMutation({
+    mutationFn: (change: Record<string, boolean>) => apiRequest<{ notifyPrefs: Record<string, boolean> }>("PUT", "/api/auth/notify-prefs", change),
+    onMutate: (change) => qc.setQueryData<Me | null>(["/api/auth/me"], (m) => (m ? { ...m, notifyPrefs: { ...(m.notifyPrefs ?? {}), ...change } } : m)),
+    onSuccess: (r) => qc.setQueryData<Me | null>(["/api/auth/me"], (m) => (m ? { ...m, notifyPrefs: r.notifyPrefs } : m)),
+    onError: (e) => {
+      qc.invalidateQueries({ queryKey: ["/api/auth/me"] });
+      toast({ title: "Couldn't save that", description: errorMessage(e), variant: "destructive" });
+    },
+  });
+  return (
+    <ul className="divide-y rounded-2xl border" data-testid="notify-prefs">
+      {NOTIFY_CATEGORIES.filter((c) => c.role === me.role).map((c) => (
+        <li key={c.key} className="flex items-center gap-3 p-4">
+          <label htmlFor={`notify-${c.key}`} className="min-w-0 flex-1 cursor-pointer">
+            <span className="block font-semibold">{c.label}</span>
+            <span className="block text-sm text-muted-foreground">{c.hint}</span>
+          </label>
+          <Switch
+            id={`notify-${c.key}`} checked={prefs[c.key] !== false} data-testid={`switch-notify-${c.key}`}
+            onCheckedChange={(on) => save.mutate({ [c.key]: on })}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Notification settings in a pop-up, from the account menu (kids have no Setup screen). */
+export function NotificationsDialog({ open, onOpenChange, me }: { open: boolean; onOpenChange: (o: boolean) => void; me: Me }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" data-testid="dialog-notifications">
+        <DialogHeader>
+          <DialogTitle>Notifications</DialogTitle>
+          <DialogDescription>Turn them on for this phone, then pick what you want to hear about.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4">
+          <NotificationsSetting />
+          <NotifyPrefs me={me} />
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

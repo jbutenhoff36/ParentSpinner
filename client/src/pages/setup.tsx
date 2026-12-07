@@ -6,7 +6,7 @@ import type { Consequence } from "@shared/schema";
 import { PageHeader } from "@/components/app-shell";
 import { InviteCard } from "@/components/invite-card";
 import { FamilyCard } from "@/components/family-card";
-import { NotificationsSetting } from "@/components/notifications-card";
+import { NotificationsSetting, NotifyPrefs } from "@/components/notifications-card";
 import { WheelBalanceNotice } from "@/components/wheel-balance";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -194,7 +194,7 @@ function AccountCard({ me }: { me: Me }) {
 
   return (
     <Section title="Your account" description={`Signed in as @${me.username}${me.email ? ` · ${me.email}` : ""}`}>
-      <div className="mb-4"><NotificationsSetting /></div>
+      <div className="mb-4 grid gap-3"><NotificationsSetting /><NotifyPrefs me={me} /></div>
       {providers?.google && (
         <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border p-4">
           <GoogleG />

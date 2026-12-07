@@ -6,10 +6,11 @@ import { WebSocketServer, WebSocket } from "ws";
 import { nanoid } from "nanoid";
 import { and, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { sendPush, pushPublicKey } from "./push";
+import { NOTIFY_CATEGORIES, type NotifyCategory } from "@shared/notify";
 import { z } from "zod";
 import { storage, db } from "./storage";
 import {
-  childProfiles, goodDayLog, spinRequests, spins, pendingConsequences, users, pushSubscriptions, bonusRequests,
+  childProfiles, goodDayLog, spinRequests, spins, pendingConsequences, users, pushSubscriptions, bonusRequests, assignedSpins,
   type ChildProfile, type User,
 } from "@shared/schema";
 
@@ -256,19 +257,33 @@ function notifyUser(
   message: string,
   notificationType: NoticeType = "info",
   url = "/",
+  category?: NotifyCategory,
 ) {
   if (!userId) return;
   const payload = JSON.stringify({ type: "notification", data: { title, message, notificationType } });
   sockets.get(userId)?.forEach((ws) => {
     if (ws.readyState === WebSocket.OPEN) ws.send(payload);
   });
-  void sendPush([userId], { title, body: message, url, tag: notificationType });
+  void pushUnlessMuted(userId, category, { title, body: message, url, tag: notificationType });
+}
+
+/** Phone notification, unless this person turned that kind off for themselves. */
+async function pushUnlessMuted(userId: number, category: NotifyCategory | undefined, msg: Parameters<typeof sendPush>[1]) {
+  try {
+    if (category) {
+      const [u] = await db.select({ prefs: users.notifyPrefs }).from(users).where(eq(users.id, userId));
+      if (u?.prefs?.[category] === false) return;
+    }
+    await sendPush([userId], msg);
+  } catch (err) {
+    console.error("Push error:", err);
+  }
 }
 
 /** Tells every parent and guardian in a family. */
-async function notifyParents(familyId: number | null | undefined, title: string, message: string, notificationType: NoticeType = "info", url = "/") {
+async function notifyParents(familyId: number | null | undefined, title: string, message: string, notificationType: NoticeType = "info", url = "/", category?: NotifyCategory) {
   if (!familyId) return;
-  for (const p of await familyParents(familyId)) notifyUser(p.id, title, message, notificationType, url);
+  for (const p of await familyParents(familyId)) notifyUser(p.id, title, message, notificationType, url, category);
 }
 
 async function familyParents(familyId: number) {
@@ -402,10 +417,10 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     }
 
     if (joinedFamily) {
-      void notifyParents(joinedFamily.id, "New parent in your family", `${user.displayName || user.username} joined and can now help run KidSpin.`, "info");
+      void notifyParents(joinedFamily.id, "New parent in your family", `${user.displayName || user.username} joined and can now help run KidSpin.`, "info", "/", "family");
     } else if (profile) {
       await storage.updateChildProfile(profile.id, { childUserId: user.id });
-      void notifyParents(parentId, "Account linked", `${profile.name} made their own account and can now sign in.`, "info");
+      void notifyParents(parentId, "Account linked", `${profile.name} made their own account and can now sign in.`, "info", "/", "family");
     } else {
       user = await ensureJoinCode(user);
       await storage.ensureFamilyDefaults(user.id);
@@ -731,6 +746,15 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
   }));
 
   // Send a test notification to your own devices
+  /** Turn kinds of phone notification on or off for yourself. */
+  app.put("/api/auth/notify-prefs", wrap(async (req, res) => {
+    const keys = NOTIFY_CATEGORIES.filter((c) => c.role === req.user!.role).map((c) => c.key) as [NotifyCategory, ...NotifyCategory[]];
+    const changes = body(z.record(z.enum(keys), z.boolean()), req.body ?? {});
+    const prefs = { ...(req.user!.notifyPrefs ?? {}), ...changes };
+    const user = await storage.updateUser(req.user!.id, { notifyPrefs: prefs });
+    res.json({ notifyPrefs: user?.notifyPrefs ?? prefs });
+  }));
+
   app.post("/api/push/test", wrap(async (req, res) => {
     await sendPush([req.user!.id], { title: "KidSpin notifications are on ✅", body: "You'll get a heads-up like this when something needs you.", url: "/" });
     res.json({ message: "Sent" });
@@ -868,6 +892,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
             : `${result.child.goodDayCount} of ${required} good days toward your next spin.`,
           "goodDay",
           result.isSpinAvailable ? "/spin" : "/",
+          "spins",
         );
       }
       res.status(201).json({
@@ -940,7 +965,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     await storage.updateChildProfile(child.id, updates);
     // Reaching the good-day goal by editing the count still earns the spin(s).
     const { child: updated, newSpins } = await settleSpins(db, child.id, await goodDaysRequiredFor(familyIdOf(req.user!)));
-    if (newSpins > 0) notifyUser(child.childUserId, "You earned a spin! 🎉", "Open KidSpin to spin the Good wheel.", "goodDay", "/spin");
+    if (newSpins > 0) notifyUser(child.childUserId, "You earned a spin! 🎉", "Open KidSpin to spin the Good wheel.", "goodDay", "/spin", "spins");
     res.json(updated);
   }));
 
@@ -1001,7 +1026,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     const child = await loadChild(req.user!, data.childId);
     if (data.consequenceId) await loadConsequence(req.user!, data.consequenceId);
     const p = await storage.addPending({ ...data, section: data.section ?? 0, consequenceId: data.consequenceId ?? null, childId: child.id, userId: req.user!.id });
-    notifyUser(child.childUserId, "Added to your list", p.text, "info", "/todos");
+    notifyUser(child.childUserId, "Added to your list", p.text, "info", "/todos", "list");
     res.status(201).json(p);
   }));
 
@@ -1048,7 +1073,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     if (data.goodDaysRequired) {
       for (const c of await storage.getChildProfiles(familyIdOf(req.user!))) {
         const { newSpins } = await settleSpins(db, c.id, saved.goodDaysRequired);
-        if (newSpins > 0) notifyUser(c.childUserId, "You earned a spin! 🎉", "Open KidSpin to spin the Good wheel.", "goodDay", "/spin");
+        if (newSpins > 0) notifyUser(c.childUserId, "You earned a spin! 🎉", "Open KidSpin to spin the Good wheel.", "goodDay", "/spin", "spins");
       }
     }
     res.json(saved);
@@ -1070,7 +1095,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       const own = await storage.getChildProfileByUserId(user.id);
       if (!own) throw new HttpError(404, "No child profile linked to this account");
       child = own;
-      if (data.type !== "good") throw new HttpError(403, "Only a parent can start a Bad or Big Bad spin");
+      if (data.type !== "good") return res.json(await spinAssigned(user, own, data.type));
     } else {
       if (!data.childId) throw new HttpError(400, "Pick a child first");
       child = await loadChild(user, data.childId);
@@ -1134,6 +1159,11 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
         if (!used) throw new HttpError(409, "No earned spins available");
       } else {
         await tx.update(childProfiles).set({ lastBadSpinDate: new Date() }).where(eq(childProfiles.id, child.id));
+        // Spinning it together with the kid uses up a Bad spin you gave them earlier.
+        const [owed] = await tx.select({ id: assignedSpins.id }).from(assignedSpins)
+          .where(and(eq(assignedSpins.childId, child.id), eq(assignedSpins.type, spin.type), eq(assignedSpins.status, "waiting")))
+          .orderBy(assignedSpins.createdAt).limit(1);
+        if (owed) await tx.update(assignedSpins).set({ status: "spun", spinId: spin.id, doneAt: new Date() }).where(eq(assignedSpins.id, owed.id));
       }
 
       const [p] = await tx.insert(pendingConsequences).values({
@@ -1143,8 +1173,97 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       return p;
     });
 
-    notifyUser(child.childUserId, spin.type === "good" ? "You won a prize!" : "Added to your list", pending.text, spin.type === "good" ? "success" : "warning", "/todos");
+    notifyUser(child.childUserId, spin.type === "good" ? "You won a prize!" : "Added to your list", pending.text, spin.type === "good" ? "success" : "warning", "/todos", "list");
     res.status(201).json(pending);
+  }));
+
+  /**
+   * A kid spins a Bad or Big Bad spin a parent gave them. The result is locked in as soon as
+   * the server picks it (no re-rolling, nothing to approve): it goes straight onto their list.
+   */
+  async function spinAssigned(user: User, child: ChildProfile, type: "bad" | "fighting") {
+    const options = await storage.getConsequences(familyIdOf(user), type);
+    if (options.length === 0) throw new HttpError(400, `There are no ${type === "bad" ? "Bad" : "Big Bad"} consequences on this wheel yet`);
+    const pick = options[randomInt(options.length)];
+    const spinId = nanoid(21);
+
+    const { pending, assigned } = await db.transaction(async (tx) => {
+      const [next] = await tx.select().from(assignedSpins)
+        .where(and(eq(assignedSpins.childId, child.id), eq(assignedSpins.type, type), eq(assignedSpins.status, "waiting")))
+        .orderBy(assignedSpins.createdAt).limit(1);
+      if (!next) throw new HttpError(403, `You don't have a ${type === "bad" ? "Bad" : "Big Bad"} spin to do`);
+      const [claimed] = await tx.update(assignedSpins).set({ status: "spun", spinId, doneAt: new Date() })
+        .where(and(eq(assignedSpins.id, next.id), eq(assignedSpins.status, "waiting"))).returning();
+      if (!claimed) throw new HttpError(409, "This spin was already used");
+      await tx.insert(spins).values({
+        id: spinId, familyId: familyIdOf(user), childId: child.id, createdBy: user.id,
+        type: pick.type, section: pick.section, consequenceId: pick.id, text: pick.text, status: "accepted",
+      });
+      await tx.update(childProfiles).set({ lastBadSpinDate: new Date() }).where(eq(childProfiles.id, child.id));
+      const [p] = await tx.insert(pendingConsequences).values({
+        consequenceId: pick.id, text: pick.text, type: pick.type, section: pick.section,
+        childId: child.id, userId: claimed.assignedBy,
+      }).returning();
+      return { pending: p, assigned: claimed };
+    });
+
+    const wheel = type === "bad" ? "Bad" : "Big Bad";
+    void notifyParents(child.userId, `${child.name} spun the ${wheel} wheel`, `Landed on "${pick.text}"${assigned.reason ? ` (for: ${assigned.reason})` : ""}. It's on their list.`, "info", "/todos", "kidSpins");
+    return {
+      spinId, type: pick.type, section: pick.section, locked: true, pendingId: pending.id,
+      consequence: { id: pick.id, text: pick.text, type: pick.type, section: pick.section },
+    };
+  }
+
+  // ----- Bad / Big Bad spins a parent gives a kid to spin themselves -----
+
+  /** Waiting spins: a kid sees their own, a parent sees the whole family's. */
+  app.get("/api/assigned-spins", wrap(async (req, res) => {
+    const ids = await myChildIds(req.user!);
+    if (ids.length === 0) return res.json([]);
+    res.json(await db.select().from(assignedSpins)
+      .where(and(inArray(assignedSpins.childId, ids), eq(assignedSpins.status, "waiting")))
+      .orderBy(assignedSpins.createdAt));
+  }));
+
+  app.post("/api/children/:id/assign-spin", requireParent, wrap(async (req, res) => {
+    const child = await loadChild(req.user!, parseId(req.params.id));
+    const data = body(z.object({
+      type: z.enum(["bad", "fighting"]),
+      reason: z.string().trim().max(200).optional(),
+      count: z.coerce.number().int().min(1).max(5).default(1),
+    }), req.body ?? {});
+    const options = await storage.getConsequences(familyIdOf(req.user!), data.type);
+    if (options.length === 0) throw new HttpError(400, `Add some ${data.type === "bad" ? "Bad" : "Big Bad"} consequences in Setup first`);
+    const waiting = await db.select({ id: assignedSpins.id }).from(assignedSpins)
+      .where(and(eq(assignedSpins.childId, child.id), eq(assignedSpins.status, "waiting")));
+    if (waiting.length + data.count > 10) throw new HttpError(409, `${child.name} already has ${waiting.length} spins waiting`);
+    const rows = await db.insert(assignedSpins).values(
+      Array.from({ length: data.count }, () => ({ childId: child.id, type: data.type, reason: data.reason || null, assignedBy: req.user!.id })),
+    ).returning();
+    const wheel = data.type === "bad" ? "Bad" : "Big Bad";
+    const what = data.count > 1 ? `${data.count} ${wheel} spins` : `a ${wheel} spin`;
+    notifyUser(
+      child.childUserId,
+      data.type === "bad" ? `Uh-oh. You got ${what}` : `Uh-oh. You got ${what} 😬`,
+      `${data.reason ? `For: ${data.reason}. ` : ""}Open KidSpin to spin it.`,
+      "warning",
+      `/spin?type=${data.type}`,
+      "badSpins",
+    );
+    res.status(201).json(rows);
+  }));
+
+  /** A parent takes back a spin that hasn't been spun yet. */
+  app.delete("/api/assigned-spins/:id", requireParent, wrap(async (req, res) => {
+    const [a] = await db.select().from(assignedSpins).where(eq(assignedSpins.id, parseId(req.params.id)));
+    if (!a) throw new HttpError(404, "Not found");
+    const child = await loadChild(req.user!, a.childId);
+    const [updated] = await db.update(assignedSpins).set({ status: "cancelled", doneAt: new Date() })
+      .where(and(eq(assignedSpins.id, a.id), eq(assignedSpins.status, "waiting"))).returning();
+    if (!updated) throw new HttpError(409, "That spin was already used");
+    notifyUser(child.childUserId, "You're off the hook", `Your parent took back a ${a.type === "bad" ? "Bad" : "Big Bad"} spin.`, "success", "/", "badSpins");
+    res.json(updated);
   }));
 
   // ----- spin requests (child asks, parent approves) -----
@@ -1181,7 +1300,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       return r;
     });
 
-    void notifyParents(child.userId, `${child.name} wants to keep a prize`, `They landed on "${spin.text}". Tap to approve.`, "spin", "/");
+    void notifyParents(child.userId, `${child.name} wants to keep a prize`, `They landed on "${spin.text}". Tap to approve.`, "spin", "/", "requests");
     res.status(201).json(request);
   }));
 
@@ -1232,7 +1351,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       return claimed;
     });
 
-    notifyUser(child.childUserId, "Prize approved! 🎉", `"${r.consequenceText}" is on your list.`, "success", "/todos");
+    notifyUser(child.childUserId, "Prize approved! 🎉", `"${r.consequenceText}" is on your list.`, "success", "/todos", "prizes");
     res.json(updated);
   }));
 
@@ -1243,7 +1362,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       .set({ status: "rejected", approvedAt: new Date(), approvedBy: user.id })
       .where(and(eq(spinRequests.id, r.id), eq(spinRequests.status, "pending"))).returning();
     if (!updated) throw new HttpError(409, "This request was already handled");
-    notifyUser(child.childUserId, "Not approved this time", `"${r.consequenceText}" wasn't approved, but your spin is still yours.`, "warning", "/spin");
+    notifyUser(child.childUserId, "Not approved this time", `"${r.consequenceText}" wasn't approved, but your spin is still yours.`, "warning", "/spin", "prizes");
     res.json(updated);
   }));
 
@@ -1260,7 +1379,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     const child = await loadChild(req.user!, parseId(req.params.id));
     const { reason } = body(z.object({ reason: z.string().trim().max(200).optional() }), req.body ?? {});
     const kid = await addBonusSpin(child.id);
-    notifyUser(child.childUserId, "You got a bonus spin! 🎉", reason ? `For: ${reason}. Open KidSpin to spin the Good wheel.` : "Open KidSpin to spin the Good wheel.", "goodDay", "/spin");
+    notifyUser(child.childUserId, "You got a bonus spin! 🎉", reason ? `For: ${reason}. Open KidSpin to spin the Good wheel.` : "Open KidSpin to spin the Good wheel.", "goodDay", "/spin", "spins");
     res.json(kid);
   }));
 
@@ -1273,7 +1392,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       .where(and(eq(bonusRequests.childId, child.id), eq(bonusRequests.status, "pending")));
     if (open) throw new HttpError(409, "You already asked. Wait for your parent to answer.");
     const [r] = await db.insert(bonusRequests).values({ childId: child.id, userId: user.id, reason }).returning();
-    void notifyParents(child.userId, `${child.name} is asking for a bonus spin`, `"${reason}" Tap to say yes or no.`, "spin", "/");
+    void notifyParents(child.userId, `${child.name} is asking for a bonus spin`, `"${reason}" Tap to say yes or no.`, "spin", "/", "requests");
     res.status(201).json(r);
   }));
 
@@ -1304,9 +1423,9 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     if (!updated) throw new HttpError(409, "This request was already handled");
     if (approve) {
       await addBonusSpin(child.id);
-      notifyUser(child.childUserId, "Bonus spin granted! 🎉", "Open KidSpin to spin the Good wheel.", "goodDay", "/spin");
+      notifyUser(child.childUserId, "Bonus spin granted! 🎉", "Open KidSpin to spin the Good wheel.", "goodDay", "/spin", "spins");
     } else {
-      notifyUser(child.childUserId, "Not this time", "Your parent said no to the bonus spin. Keep it up!", "warning", "/");
+      notifyUser(child.childUserId, "Not this time", "Your parent said no to the bonus spin. Keep it up!", "warning", "/", "prizes");
     }
     return updated;
   }
