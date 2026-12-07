@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { spinRequestService } from "@/lib/spin-request-service";
-import { Check, Gift, Sparkles } from "lucide-react";
+import { Check, Gift, RotateCcw, Sparkles } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import type { BonusRequest } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
@@ -24,19 +24,40 @@ export function useBonusRequests(enabled: boolean) {
   return useQuery<BonusAsk[]>({ queryKey: ["/api/bonus-requests/pending"], enabled, refetchInterval: 15000 });
 }
 
+export type RespinAsk = { spinId: string; childId: number; text: string; createdAt: string; childName: string | null };
+
+/** Kids asking to respin a locked-in Good spin. */
+export function useRespinRequests(enabled: boolean) {
+  return useQuery<RespinAsk[]>({ queryKey: ["/api/respin-requests/pending"], enabled, refetchInterval: 15000 });
+}
+
 /** Parent's inbox of prizes their kids asked to keep. Hidden when there's nothing to do. */
 export default function ApprovalsInbox() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { data: requests = [] } = usePendingApprovals(true);
   const { data: asks = [] } = useBonusRequests(true);
+  const { data: respins = [] } = useRespinRequests(true);
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["pendingSpinRequests"] });
     queryClient.invalidateQueries({ queryKey: ["/api/pending"] });
     queryClient.invalidateQueries({ queryKey: ["/api/children"] });
     queryClient.invalidateQueries({ queryKey: ["/api/bonus-requests/pending"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/respin-requests/pending"] });
   };
+
+  const decideRespin = useMutation({
+    mutationFn: ({ id, yes }: { id: string; yes: boolean }) => apiRequest("POST", `/api/spins/${id}/respin/${yes ? "approve" : "reject"}`),
+    onSuccess: (_r, { yes }) => {
+      refresh();
+      toast({ title: yes ? "Respin OK'd 🎡" : "Spin stays as is", description: yes ? "They can spin the Good wheel again." : "We'll let them know." });
+    },
+    onError: (error) => {
+      refresh();
+      toast({ title: "Couldn't update", description: errorMessage(error), variant: "destructive" });
+    },
+  });
 
   const decide = useMutation({
     mutationFn: ({ id, yes }: { id: number; yes: boolean }) => apiRequest("POST", `/api/bonus-requests/${id}/${yes ? "approve" : "reject"}`),
@@ -74,8 +95,8 @@ export default function ApprovalsInbox() {
     },
   });
 
-  if (requests.length === 0 && asks.length === 0) return null;
-  const busy = approve.isPending || reject.isPending || decide.isPending;
+  if (requests.length === 0 && asks.length === 0 && respins.length === 0) return null;
+  const busy = approve.isPending || reject.isPending || decide.isPending || decideRespin.isPending;
 
   return (
     <section aria-labelledby="approvals-heading" className="mb-8 animate-rise">
@@ -85,10 +106,34 @@ export default function ApprovalsInbox() {
           <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
         </span>
         <h2 id="approvals-heading" className="text-lg font-bold">
-          Needs your OK <span className="text-muted-foreground font-semibold" data-testid="badge-approvals-inline">({requests.length + asks.length})</span>
+          Needs your OK <span className="text-muted-foreground font-semibold" data-testid="badge-approvals-inline">({requests.length + asks.length + respins.length})</span>
         </h2>
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {respins.map((r) => (
+          <article key={`respin-${r.spinId}`} className="surface p-5" data-testid={`card-respin-${r.spinId}`}>
+            <div className="flex items-start gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-reward-soft text-amber-600">
+                <RotateCcw className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm text-muted-foreground">
+                  <span className="font-semibold text-foreground">{r.childName || "Your child"}</span> wants to respin
+                  <span className="ml-1">· {formatDistanceToNow(new Date(r.createdAt), { addSuffix: true })}</span>
+                </p>
+                <p className="mt-0.5 text-sm">They landed on <span className="font-bold">{r.text}</span></p>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <Button variant="outline" onClick={() => decideRespin.mutate({ id: r.spinId, yes: false })} disabled={busy} data-testid={`button-respin-no-${r.spinId}`}>
+                No respin
+              </Button>
+              <Button className="bg-success hover:bg-success/90 shadow-success/30" onClick={() => decideRespin.mutate({ id: r.spinId, yes: true })} disabled={busy} data-testid={`button-respin-yes-${r.spinId}`}>
+                <RotateCcw aria-hidden="true" /> Let them respin
+              </Button>
+            </div>
+          </article>
+        ))}
         {asks.map((a) => (
           <article key={`bonus-${a.id}`} className="surface p-5" data-testid={`card-bonus-${a.id}`}>
             <div className="flex items-start gap-3">

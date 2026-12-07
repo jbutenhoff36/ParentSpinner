@@ -184,10 +184,12 @@ export const storage = {
     const [s] = await db.select().from(spins).where(eq(spins.id, id));
     return s;
   },
-  /** Retire a kid's unsent Good spins so they can't be sent once a newer spin exists. */
-  async voidOpenGoodSpins(childId: number, createdBy: number): Promise<void> {
-    await db.update(spins).set({ status: "replaced" })
-      .where(and(eq(spins.childId, childId), eq(spins.createdBy, createdBy), eq(spins.type, "good"), eq(spins.status, "open")));
+  /** A kid's Good spin that landed but hasn't been sent: open, or waiting on a respin answer. */
+  async getLockedGoodSpin(childId: number, createdBy: number): Promise<Spin | undefined> {
+    const [s] = await db.select().from(spins)
+      .where(and(eq(spins.childId, childId), eq(spins.createdBy, createdBy), eq(spins.type, "good"), inArray(spins.status, ["open", "respin_asked"])))
+      .orderBy(desc(spins.createdAt)).limit(1);
+    return s;
   },
 
   // ---- spin requests ----
