@@ -27,6 +27,7 @@ export default function SetupPage({ me }: { me: Me }) {
       />
       <WheelsEditor />
       <GoalCard />
+      <TradeCard />
       <FamilyCard />
       <InviteCard me={me} />
       <AccountCard me={me} />
@@ -163,6 +164,37 @@ export function GoalCard() {
       {goal < goodDaysRequired && (
         <p className="mt-3 text-sm text-muted-foreground">Kids who already have {goal} or more good days will get their spin right away.</p>
       )}
+    </Section>
+  );
+}
+
+export function TradeCard() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { tradeSpinsRequired, data } = useConfig();
+  const [n, setN] = useState(tradeSpinsRequired);
+  useEffect(() => setN(tradeSpinsRequired), [tradeSpinsRequired]);
+  const save = useMutation({
+    mutationFn: (v: number) => apiRequest("POST", "/api/config", { tradeSpinsRequired: v }),
+    onSuccess: (_r, v) => {
+      qc.invalidateQueries({ queryKey: ["/api/config"] });
+      toast({ title: "Saved", description: `Kids can now trade ${v} Good prize${v === 1 ? "" : "s"} for a new spin.` });
+    },
+    onError: (e) => toast({ title: "Couldn't save", description: errorMessage(e), variant: "destructive" }),
+  });
+  return (
+    <Section title="Trades" description="Kids can trade Good prizes they haven't used for one new Good spin. You approve each trade, and the traded prizes come off their list.">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2 rounded-2xl border p-1.5">
+          <Button variant="ghost" size="icon" onClick={() => setN(Math.max(1, n - 1))} aria-label="Fewer prizes">−</Button>
+          <span className="w-10 text-center text-2xl font-extrabold tabular-nums" data-testid="text-trade-size">{n}</span>
+          <Button variant="ghost" size="icon" onClick={() => setN(Math.min(20, n + 1))} aria-label="More prizes">+</Button>
+        </div>
+        <span className="text-muted-foreground">prizes for 1 new spin</span>
+        <Button className="ml-auto" disabled={n === tradeSpinsRequired || !data || save.isPending} onClick={() => save.mutate(n)} data-testid="button-save-trade">
+          Save
+        </Button>
+      </div>
     </Section>
   );
 }

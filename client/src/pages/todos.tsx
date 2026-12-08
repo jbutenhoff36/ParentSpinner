@@ -6,6 +6,7 @@ import type { PendingConsequence, SpinRequest } from "@shared/schema";
 import { PageHeader } from "@/components/app-shell";
 import { KidAvatar } from "@/components/kid-avatar";
 import { ConfirmDialog } from "@/components/kid-dialogs";
+import { TradeForSpin, useMyPendingTrade, useTradeRequests } from "@/components/trade-spin";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -29,6 +30,9 @@ export default function TodosPage({ me }: { me: Me }) {
   const { data: items = [], isLoading } = useQuery<PendingConsequence[]>({ queryKey: ["/api/pending"] });
   const { data: kids = [] } = useChildren();
   const { data: mine = [] } = useQuery<SpinRequest[]>({ queryKey: ["/api/spinrequests/mine"], enabled: !isParent });
+  const myTrade = useMyPendingTrade(!isParent);
+  const { data: trades = [] } = useTradeRequests(isParent);
+  const inTrade = new Set<number>(isParent ? trades.flatMap((t) => t.itemIds) : myTrade?.itemIds ?? []);
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["/api/pending"] });
@@ -103,6 +107,8 @@ export default function TodosPage({ me }: { me: Me }) {
         </div>
       )}
 
+      {!isParent && <TradeForSpin className="mb-6 h-auto min-h-12 w-full whitespace-normal py-3" />}
+
       {isLoading ? (
         <div className="space-y-3">{[0, 1, 2].map((i) => <div key={i} className="surface h-20 animate-pulse" />)}</div>
       ) : open.length === 0 ? (
@@ -134,6 +140,7 @@ export default function TodosPage({ me }: { me: Me }) {
                         <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
                           {isParent && kid && <><KidAvatar name={kid.name} avatar={kid.avatar} className="h-5 w-5 text-[10px] ring-0" />{kidName(item.childId)} ·</>}
                           {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
+                          {inTrade.has(item.id) && <span className="ml-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-secondary-foreground">In a trade</span>}
                         </p>
                       </div>
                       {isParent && (

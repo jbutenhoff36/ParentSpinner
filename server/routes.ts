@@ -10,7 +10,7 @@ import { NOTIFY_CATEGORIES, type NotifyCategory } from "@shared/notify";
 import { z } from "zod";
 import { storage, db } from "./storage";
 import {
-  childProfiles, goodDayLog, spinRequests, spins, pendingConsequences, users, pushSubscriptions, bonusRequests, assignedSpins,
+  childProfiles, goodDayLog, spinRequests, spins, pendingConsequences, users, pushSubscriptions, bonusRequests, assignedSpins, tradeRequests,
   type ChildProfile, type User,
 } from "@shared/schema";
 
@@ -1065,6 +1065,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       wheelSettings: z.any().optional(),
       notificationTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/).optional(),
       goodDaysRequired: z.coerce.number().int().min(1).max(60).optional(),
+      tradeSpinsRequired: z.coerce.number().int().min(1).max(20).optional(),
       notificationsEnabled: z.boolean().optional(),
     }), req.body);
     const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined));
@@ -1474,6 +1475,108 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
 
   app.post("/api/bonus-requests/:id/approve", requireParent, wrap(async (req, res) => res.json(await decideBonus(req, true))));
   app.post("/api/bonus-requests/:id/reject", requireParent, wrap(async (req, res) => res.json(await decideBonus(req, false))));
+
+  // ----- trades: a kid trades some unused Good prizes for one new Good spin, after a parent's OK -----
+
+  async function tradeSize(familyId: number) {
+    const cfg = await storage.getConfiguration(familyId);
+    return Math.max(1, cfg.tradeSpinsRequired || 3);
+  }
+
+  /** The kid's open Good prizes with these IDs (all of them, or an error). */
+  async function tradeableItems(childId: number, ids: number[]) {
+    const rows = ids.length === 0 ? [] : await db.select().from(pendingConsequences)
+      .where(and(inArray(pendingConsequences.id, ids), eq(pendingConsequences.childId, childId)));
+    const ok = rows.filter((p) => !p.completed && p.type === "good");
+    return { ok, allThere: ok.length === ids.length };
+  }
+
+  app.post("/api/trade-requests", requireChild, wrap(async (req, res) => {
+    const user = req.user!;
+    const child = await storage.getChildProfileByUserId(user.id);
+    if (!child) throw new HttpError(404, "Your profile isn't linked");
+    const { itemIds } = body(z.object({ itemIds: z.array(z.coerce.number().int()).min(1).max(20) }), req.body);
+    const ids = Array.from(new Set(itemIds));
+    const need = await tradeSize(child.userId!);
+    if (ids.length !== need) throw new HttpError(400, `Pick exactly ${need} prize${need === 1 ? "" : "s"} to trade`);
+    const { ok, allThere } = await tradeableItems(child.id, ids);
+    if (!allThere) throw new HttpError(400, "You can only trade Good prizes that are still on your list");
+    const [open] = await db.select().from(tradeRequests)
+      .where(and(eq(tradeRequests.childId, child.id), eq(tradeRequests.status, "pending")));
+    if (open) throw new HttpError(409, "You already asked for a trade. Wait for your parent to answer.");
+    const texts = ids.map((id) => ok.find((p) => p.id === id)!.text);
+    const [r] = await db.insert(tradeRequests).values({ childId: child.id, userId: user.id, itemIds: ids, itemTexts: texts }).returning();
+    void notifyParents(child.userId, `${child.name} wants to trade for a new spin`, `Trading: ${texts.join(", ")}. Tap to say yes or no.`, "spin", "/", "requests");
+    res.status(201).json(r);
+  }));
+
+  app.get("/api/trade-requests/mine", requireChild, wrap(async (req, res) => {
+    const child = await storage.getChildProfileByUserId(req.user!.id);
+    if (!child) return res.json([]);
+    res.json(await db.select().from(tradeRequests).where(eq(tradeRequests.childId, child.id)).orderBy(desc(tradeRequests.createdAt)).limit(10));
+  }));
+
+  app.post("/api/trade-requests/:id/cancel", requireChild, wrap(async (req, res) => {
+    const child = await storage.getChildProfileByUserId(req.user!.id);
+    if (!child) throw new HttpError(404, "Your profile isn't linked");
+    const [updated] = await db.update(tradeRequests).set({ status: "cancelled", decidedAt: new Date() })
+      .where(and(eq(tradeRequests.id, parseId(req.params.id)), eq(tradeRequests.childId, child.id), eq(tradeRequests.status, "pending")))
+      .returning();
+    if (!updated) throw new HttpError(409, "This trade was already handled");
+    res.json(updated);
+  }));
+
+  app.get("/api/trade-requests/pending", requireParent, wrap(async (req, res) => {
+    const children = await storage.getChildProfiles(familyIdOf(req.user!));
+    if (children.length === 0) return res.json([]);
+    const names = new Map(children.map((c) => [c.id, c.name]));
+    const rows = await db.select().from(tradeRequests)
+      .where(and(inArray(tradeRequests.childId, children.map((c) => c.id)), eq(tradeRequests.status, "pending")))
+      .orderBy(desc(tradeRequests.createdAt));
+    res.json(rows.map((r) => ({ ...r, childName: names.get(r.childId) ?? null })));
+  }));
+
+  class TradeGone extends Error {}
+
+  async function decideTrade(req: Request, approve: boolean) {
+    const user = req.user!;
+    const [r] = await db.select().from(tradeRequests).where(eq(tradeRequests.id, parseId(req.params.id)));
+    if (!r) throw new HttpError(404, "Request not found");
+    const child = await loadChild(user, r.childId);
+    if (!approve) {
+      const [updated] = await db.update(tradeRequests)
+        .set({ status: "rejected", decidedAt: new Date(), decidedBy: user.id })
+        .where(and(eq(tradeRequests.id, r.id), eq(tradeRequests.status, "pending"))).returning();
+      if (!updated) throw new HttpError(409, "This request was already handled");
+      notifyUser(child.childUserId, "Trade not approved", "Your prizes are still on your list.", "warning", "/todos", "prizes");
+      return updated;
+    }
+    const result = await db.transaction(async (tx) => {
+      const [updated] = await tx.update(tradeRequests)
+        .set({ status: "approved", decidedAt: new Date(), decidedBy: user.id })
+        .where(and(eq(tradeRequests.id, r.id), eq(tradeRequests.status, "pending"))).returning();
+      if (!updated) throw new HttpError(409, "This request was already handled");
+      // Use up the traded prizes. If any were already done or removed, the trade can't go through.
+      const used = await tx.delete(pendingConsequences)
+        .where(and(inArray(pendingConsequences.id, r.itemIds), eq(pendingConsequences.childId, child.id),
+          eq(pendingConsequences.completed, false), eq(pendingConsequences.type, "good")))
+        .returning({ id: pendingConsequences.id });
+      if (used.length !== r.itemIds.length) throw new TradeGone(); // rolls back the approval and the delete
+      await tx.update(childProfiles).set({ earnedSpins: sql`${childProfiles.earnedSpins} + 1` }).where(eq(childProfiles.id, child.id));
+      return updated;
+    }).catch((e) => { if (e instanceof TradeGone) return null; throw e; });
+    if (!result) {
+      await db.update(tradeRequests).set({ status: "cancelled", decidedAt: new Date(), decidedBy: user.id })
+        .where(and(eq(tradeRequests.id, r.id), eq(tradeRequests.status, "pending")));
+      notifyUser(child.childUserId, "Trade didn't go through", "Some of those prizes were already used. You can pick again.", "warning", "/todos", "prizes");
+      throw new HttpError(409, "Some of those prizes were already used or removed, so the trade was cancelled.");
+    }
+    notifyUser(child.childUserId, "Trade approved! 🎉", "You got a new spin. Open KidSpin to spin the Good wheel.", "goodDay", "/spin", "spins");
+    return result;
+  }
+
+  app.post("/api/trade-requests/:id/approve", requireParent, wrap(async (req, res) => res.json(await decideTrade(req, true))));
+  app.post("/api/trade-requests/:id/reject", requireParent, wrap(async (req, res) => res.json(await decideTrade(req, false))));
 
   // Unknown API routes
   app.use("/api", (_req, res) => {

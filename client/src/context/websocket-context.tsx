@@ -77,6 +77,8 @@ export const WebSocketProvider = ({ children }: { children: ReactNode }) => {
           queryClient.invalidateQueries({ queryKey: ['/api/spinrequests/mine'] });
           queryClient.invalidateQueries({ queryKey: ['/api/bonus-requests/pending'] });
           queryClient.invalidateQueries({ queryKey: ['/api/bonus-requests/mine'] });
+          queryClient.invalidateQueries({ queryKey: ['/api/trade-requests/pending'] });
+          queryClient.invalidateQueries({ queryKey: ['/api/trade-requests/mine'] });
         } catch (error) {
           console.error('Error processing WebSocket message:', error);
         }
