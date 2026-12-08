@@ -11,7 +11,7 @@ import { ConfettiCelebration } from "@/components/ui/confetti-celebration";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { initAudioSystem, playWheelStart, playWheelLand, playWheelTick, stopHeartbeat, tickPitch } from "@/lib/sound-utils";
@@ -52,7 +52,6 @@ export default function SpinPage({ me }: { me: Me }) {
   const [childId, setChildId] = useState<number | null>(() => Number(search.get("child")) || null);
   const [spinning, setSpinning] = useState(false);
   const [result, setResult] = useState<ServerSpin | null>(null);
-  const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState("");
   const [celebrate, setCelebrate] = useState(false);
   const [bonusOpen, setBonusOpen] = useState(false);
@@ -110,14 +109,13 @@ export default function SpinPage({ me }: { me: Me }) {
 
   const closeReveal = () => {
     setResult(null);
-    setAsking(false);
     setReason("");
     setCelebrate(false);
     spinRef.current = null;
   };
 
   const request = useMutation({
-    mutationFn: () => apiRequest("POST", "/api/spinrequests", { spinId: result?.spinId, description: reason.trim() }),
+    mutationFn: (spinId: string) => apiRequest("POST", "/api/spinrequests", { spinId }),
     onSuccess: () => {
       refreshAll();
       toast({ title: "Sent! 📨", description: "Your parent will look at it soon." });
@@ -127,7 +125,7 @@ export default function SpinPage({ me }: { me: Me }) {
   });
 
   const accept = useMutation({
-    mutationFn: () => apiRequest("POST", `/api/spins/${result?.spinId}/accept`),
+    mutationFn: () => apiRequest("POST", `/api/spins/${result?.spinId}/accept`, { reason: reason.trim() || undefined }),
     onSuccess: () => {
       refreshAll();
       toast({ title: "Added to the list", description: `${kid?.name} will see it under To-dos.` });
@@ -303,7 +301,7 @@ export default function SpinPage({ me }: { me: Me }) {
                   ) : (
                     <div className="mt-3 grid grid-cols-2 gap-2">
                       <Button variant="outline" onClick={() => respin.mutate(locked.spinId)} disabled={respin.isPending} data-testid="button-locked-respin">Ask for a respin</Button>
-                      <Button onClick={() => { setResult(locked); setAsking(true); }} data-testid="button-locked-send">Send it</Button>
+                      <Button onClick={() => request.mutate(locked.spinId)} disabled={request.isPending} data-testid="button-locked-send">{request.isPending ? "Sending…" : "Send it"}</Button>
                     </div>
                   )}
                 </div>
@@ -390,34 +388,26 @@ export default function SpinPage({ me }: { me: Me }) {
             </div>
           ) : (
           <div className="grid gap-3 px-6 pb-6">
-            {isChild && asking && (
-              <div className="grid gap-2">
-                <Label htmlFor="spin-description">What did you do to earn it?</Label>
-                <Textarea
-                  id="spin-description" value={reason} onChange={(e) => setReason(e.target.value)}
-                  placeholder="I helped with dinner every night…" className="min-h-[90px]" maxLength={500}
-                  data-testid="textarea-spin-description" autoFocus
-                />
-              </div>
-            )}
             {isChild ? (
-              asking ? (
-                <Button size="lg" onClick={() => request.mutate()} disabled={!reason.trim() || busy} data-testid="button-submit-spin-request">
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="outline" size="lg" onClick={() => result && respin.mutate(result.spinId)} disabled={busy} data-testid="button-ask-respin">Ask for a respin</Button>
+                <Button size="lg" onClick={() => result && request.mutate(result.spinId)} disabled={busy} data-testid="button-accept-consequence">
                   {request.isPending ? "Sending…" : "Send to my parent"}
                 </Button>
-              ) : (
-                <div className="grid grid-cols-2 gap-2">
-                  <Button variant="outline" size="lg" onClick={() => result && respin.mutate(result.spinId)} disabled={respin.isPending} data-testid="button-ask-respin">Ask for a respin</Button>
-                  <Button size="lg" onClick={() => setAsking(true)} data-testid="button-accept-consequence">Ask to keep it</Button>
-                </div>
-              )
-            ) : (
-              <div className="grid grid-cols-2 gap-2">
-                <Button variant="outline" size="lg" onClick={closeReveal} disabled={busy} data-testid="button-reset">Skip</Button>
-                <Button size="lg" onClick={() => accept.mutate()} disabled={busy} data-testid="button-accept-consequence">
-                  {accept.isPending ? "Adding…" : "Keep it"}
-                </Button>
               </div>
+            ) : (
+              <>
+                <div className="grid gap-1.5 text-left">
+                  <Label htmlFor="keep-reason">What for? <span className="font-normal text-muted-foreground">(optional{kid?.childUserId ? `, ${kid.name} will see it` : ""})</span></Label>
+                  <Input id="keep-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder={isGood ? "e.g. Great week at school" : "e.g. Didn't listen at bedtime"} data-testid="input-keep-reason" />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button variant="outline" size="lg" onClick={closeReveal} disabled={busy} data-testid="button-reset">Skip</Button>
+                  <Button size="lg" onClick={() => accept.mutate()} disabled={busy} data-testid="button-accept-consequence">
+                    {accept.isPending ? "Adding…" : "Keep it"}
+                  </Button>
+                </div>
+              </>
             )}
             <p className="text-center text-xs text-muted-foreground">
               {isChild ? "This prize is locked in. Send it now or later, or ask your parent for a respin." : `Keep it adds it to ${kid?.name}'s to-dos.`}

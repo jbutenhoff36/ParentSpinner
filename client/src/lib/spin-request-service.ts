@@ -8,7 +8,7 @@ export type SpinRequestWithDetails = SpinRequest & {
 
 export const spinRequestService = {
   /** Child: send the spin result (identified by its server-issued spin ID) for approval */
-  async createSpinRequest(data: { spinId: string; description: string }): Promise<SpinRequest> {
+  async createSpinRequest(data: { spinId: string; description?: string }): Promise<SpinRequest> {
     return apiRequest<SpinRequest>('POST', '/api/spinrequests', data);
   },
 
