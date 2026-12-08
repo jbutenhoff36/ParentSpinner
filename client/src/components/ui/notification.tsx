@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { cva } from 'class-variance-authority';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { openAppLink } from '@/lib/open-link';
 
 export interface Notification {
   id: string;
@@ -13,6 +14,8 @@ export interface Notification {
   timestamp?: Date;
   clickable?: boolean;
   action?: string;
+  /** Runs when the alert is tapped (e.g. to close the matching pop-up). */
+  onOpen?: () => void;
 }
 
 const notificationVariants = cva("relative rounded-2xl border bg-card pl-5 pr-9 py-3.5 shadow-xl animate-rise before:absolute before:left-0 before:top-3 before:bottom-3 before:w-1 before:rounded-r-full", {
@@ -31,16 +34,32 @@ const notificationVariants = cva("relative rounded-2xl border bg-card pl-5 pr-9 
 export const NotificationItem = ({ notification, onDismiss }: { notification: Notification; onDismiss: (id: string) => void }) => {
   const timestamp = notification.timestamp ? new Date(notification.timestamp).toLocaleString() : null;
 
+  const tappable = !!(notification.clickable && notification.action);
   const handleClick = () => {
-    if (notification.clickable && notification.action) {
-      window.location.href = notification.action;
-    }
+    if (!tappable) return;
+    openAppLink(notification.action);
+    notification.onOpen?.();
+    onDismiss(notification.id);
   };
 
   return (
     <Alert
-      className={`${notificationVariants({ type: notification.type })} ${notification.clickable ? 'cursor-pointer hover:shadow-lg transition-shadow' : ''}`}
+      className={`${notificationVariants({ type: notification.type })} ${tappable ? 'cursor-pointer hover:shadow-2xl active:scale-[0.99] transition' : ''}`}
       onClick={handleClick}
+      {...(tappable
+        ? {
+            role: 'button',
+            tabIndex: 0,
+            'aria-label': `${notification.title}. ${notification.message}. Tap to open.`,
+            onKeyDown: (e: React.KeyboardEvent) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleClick();
+              }
+            },
+          }
+        : {})}
+      data-testid={`notification-${notification.id}`}
     >
       <AlertTitle className="mb-1 font-bold">{notification.title}</AlertTitle>
       <AlertDescription className="text-sm">
@@ -82,6 +101,7 @@ export const useNotifications = () => {
     setNotifications(prev => [...prev, { ...notification, id, read: false }]);
     // Auto-dismiss so pop-ups don't pile up over the tabs on phones.
     setTimeout(() => setNotifications(prev => prev.filter(n => n.id !== id)), 8000);
+    return id;
   };
 
   const dismissNotification = (id: string) => setNotifications(prev => prev.filter(n => n.id !== id));

@@ -58,6 +58,16 @@ export default function SpinPage({ me }: { me: Me }) {
   const [bonusOpen, setBonusOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
 
+  // Opening /spin?type=bad from a notification while already on this page switches the wheel.
+  const searchType = search.get("type");
+  const searchChild = Number(search.get("child")) || null;
+  useEffect(() => {
+    if (spinning) return;
+    if (searchType === "good" || searchType === "bad" || searchType === "fighting") setType(searchType);
+    if (searchChild) setChildId(searchChild);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchType, searchChild]);
+
   const { data: kids = [] } = useChildren();
   const { goodDaysRequired: goal } = useConfig();
   const { data: consequences = [] } = useQuery<Consequence[]>({ queryKey: ["/api/consequences"] });

@@ -3,7 +3,7 @@ import { Notification, useNotifications } from '@/components/ui/notification';
 
 interface NotificationContextType {
   notifications: Notification[];
-  addNotification: (notification: Omit<Notification, 'id' | 'read'>) => void;
+  addNotification: (notification: Omit<Notification, 'id' | 'read'>) => string;
   dismissNotification: (id: string) => void;
   clearAllNotifications: () => void;
 }

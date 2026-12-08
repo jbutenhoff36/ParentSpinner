@@ -21,18 +21,41 @@ self.addEventListener("push", (event) => {
   );
 });
 
+// Tapping a notification opens the screen it is about (its url, e.g. "/#needs-ok" or "/spin?type=bad").
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin).href;
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
-      for (const w of wins) {
-        if (w.url.startsWith(self.location.origin) && "focus" in w) {
-          w.navigate(url).catch(() => {});
-          return w.focus();
-        }
-      }
-      return self.clients.openWindow(url);
-    }),
-  );
+  event.waitUntil(openOrFocus(url));
 });
+
+async function openOrFocus(url) {
+  const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const win = wins.find((w) => w.url.startsWith(self.location.origin));
+  if (!win) return self.clients.openWindow(url);
+  // Focus first: browsers only allow it right after the tap.
+  const focused = await win.focus().catch(() => win);
+  // Ask the open app to switch screens itself (fast, keeps its state).
+  if (await askToOpen(focused || win, url)) return;
+  // An older page that doesn't answer: load the screen instead.
+  try {
+    if (await (focused || win).navigate(url)) return;
+  } catch {}
+  return self.clients.openWindow(url);
+}
+
+function askToOpen(client, url) {
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => resolve(false), 1500);
+    channel.port1.onmessage = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    try {
+      client.postMessage({ type: "kidspin-open", url }, [channel.port2]);
+    } catch {
+      clearTimeout(timer);
+      resolve(false);
+    }
+  });
+}

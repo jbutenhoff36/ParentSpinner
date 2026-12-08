@@ -114,7 +114,7 @@ export default function ApprovalsInbox() {
   const busy = approve.isPending || reject.isPending || decide.isPending || decideRespin.isPending || decideTrade.isPending;
 
   return (
-    <section aria-labelledby="approvals-heading" className="mb-8 animate-rise">
+    <section id="needs-ok" aria-labelledby="approvals-heading" className="mb-8 animate-rise scroll-mt-24">
       <div className="mb-3 flex items-center gap-2">
         <span className="relative flex h-2.5 w-2.5">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-60 motion-reduce:hidden" />

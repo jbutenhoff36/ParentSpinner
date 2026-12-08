@@ -20,6 +20,7 @@ import { WebSocketProvider } from "./context/websocket-context";
 import { NotificationCenter } from "./components/ui/notification";
 import { useMobileKeyboard } from "@/hooks/use-mobile-keyboard";
 import { useMe } from "@/lib/api";
+import { openAppLink, scrollToSection } from "@/lib/open-link";
 
 /** Everything behind sign-in shares the app frame. */
 function SignedIn() {
@@ -60,6 +61,20 @@ function SignedIn() {
 function AppContent() {
   const { notifications, dismissNotification } = useNotificationContext();
   useMobileKeyboard();
+
+  // A tapped phone notification: the service worker asks this open window to go to its screen.
+  useEffect(() => {
+    if (window.location.hash) scrollToSection(window.location.hash.slice(1));
+    const sw = navigator.serviceWorker;
+    if (!sw) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type !== "kidspin-open") return;
+      openAppLink(event.data.url);
+      event.ports?.[0]?.postMessage("ok");
+    };
+    sw.addEventListener("message", onMessage);
+    return () => sw.removeEventListener("message", onMessage);
+  }, []);
   return (
     <>
       <Switch>
