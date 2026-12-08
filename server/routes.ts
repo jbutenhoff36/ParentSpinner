@@ -1139,6 +1139,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
   /** Parent keeps a spin result: it goes straight onto the child's earned list. */
   app.post("/api/spins/:id/accept", requireParent, wrap(async (req, res) => {
     const user = req.user!;
+    const { reason } = body(z.object({ reason: z.string().trim().max(200).optional() }), req.body ?? {});
     const spin = await storage.getSpin(req.params.id);
     if (!spin || spin.familyId !== familyIdOf(user) || spin.createdBy !== user.id) throw new HttpError(404, "Spin not found");
     const child = await loadChild(user, spin.childId);
@@ -1171,7 +1172,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       return p;
     });
 
-    notifyUser(child.childUserId, spin.type === "good" ? "You won a prize!" : "Added to your list", pending.text, spin.type === "good" ? "success" : "warning", "/todos", "list");
+    notifyUser(child.childUserId, spin.type === "good" ? "You won a prize!" : "Added to your list", reason ? `${pending.text} (for: ${reason})` : pending.text, spin.type === "good" ? "success" : "warning", "/todos", "list");
     res.status(201).json(pending);
   }));
 
@@ -1318,7 +1319,8 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     const user = req.user!;
     const data = body(z.object({
       spinId: z.string().min(1),
-      description: z.string().trim().min(1, "Please say why you deserve this spin").max(500),
+      // Kids only explain themselves when asking for a bonus spin; sending a prize needs no note.
+      description: z.string().trim().max(500).optional(),
     }), req.body);
 
     const spin = await storage.getSpin(data.spinId);
@@ -1340,7 +1342,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
         consequenceText: spin.text,
         section: spin.section,
         type: spin.type,
-        description: data.description,
+        description: data.description || null,
         spinId: spin.id,
       }).returning();
       return r;
