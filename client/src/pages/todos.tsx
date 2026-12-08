@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearch } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { Check, Gift, Brush, Flame, X, PartyPopper, Hourglass } from "lucide-react";
@@ -25,7 +26,12 @@ export default function TodosPage({ me }: { me: Me }) {
   const isParent = me.role === "parent";
   const { toast } = useToast();
   const qc = useQueryClient();
-  const [filter, setFilter] = useState<number | "all">("all");
+  // A notification about one kid opens their list (/todos?child=ID).
+  const childParam = Number(new URLSearchParams(useSearch()).get("child")) || null;
+  const [filter, setFilter] = useState<number | "all">(childParam ?? "all");
+  useEffect(() => {
+    if (childParam) setFilter(childParam);
+  }, [childParam]);
   const [confirmClear, setConfirmClear] = useState(false);
   const { data: items = [], isLoading } = useQuery<PendingConsequence[]>({ queryKey: ["/api/pending"] });
   const { data: kids = [] } = useChildren();

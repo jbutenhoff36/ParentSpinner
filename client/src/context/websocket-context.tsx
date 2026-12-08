@@ -4,6 +4,7 @@ import { useNotificationContext } from './notification-context';
 import { useMe } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
 import { playNotificationChime } from '@/lib/sound-utils';
+import { openAppLink } from '@/lib/open-link';
 
 type WebSocketContextType = {
   connected: boolean;
@@ -21,7 +22,7 @@ export const WebSocketProvider = ({ children }: { children: ReactNode }) => {
   const socketRef = useRef<WebSocket | null>(null);
   const [connected, setConnected] = useState(false);
   const { toast } = useToast();
-  const { addNotification } = useNotificationContext();
+  const { addNotification, dismissNotification } = useNotificationContext();
 
   // The server identifies the user from their login session cookie,
   // so we (re)connect whenever the logged-in user changes.
@@ -49,26 +50,38 @@ export const WebSocketProvider = ({ children }: { children: ReactNode }) => {
           const data = JSON.parse(event.data);
           if (data.type !== 'notification') return;
 
-          addNotification({
+          // Every alert opens its screen when tapped (the server sends where to go).
+          const url: string = data.data.url || data.data.data?.action || '/';
+          // Tapping either the alert card or the pop-up opens the screen and closes both.
+          let closePopup = () => {};
+          const alertId = addNotification({
             title: data.data.title || 'New Notification',
             message: data.data.message,
             type: (data.data.notificationType || 'info') as 'info' | 'success' | 'warning' | 'spin' | 'goodDay',
             timestamp: new Date(),
-            ...(data.data.data?.clickable && data.data.data?.action
-              ? { clickable: true, action: data.data.data.action }
-              : {}),
+            clickable: true,
+            action: url,
+            onOpen: () => closePopup(),
           });
 
-          if (data.data.notificationType === 'goodDay') {
-            playNotificationChime(0.45);
-            toast({ title: data.data.title || 'Celebration!', description: data.data.message, duration: 8000 });
-          } else {
-            toast({
-              title: data.data.title || 'New Notification',
-              description: data.data.message,
-              variant: data.data.notificationType === 'warning' ? 'destructive' : 'default',
-            });
-          }
+          const isCelebration = data.data.notificationType === 'goodDay';
+          if (isCelebration) playNotificationChime(0.45);
+          const shown = toast({
+            title: data.data.title || (isCelebration ? 'Celebration!' : 'New Notification'),
+            description: data.data.message,
+            ...(isCelebration
+              ? { duration: 8000 }
+              : { variant: data.data.notificationType === 'warning' ? ('destructive' as const) : ('default' as const) }),
+            className: 'cursor-pointer',
+            onClick: (e: React.MouseEvent) => {
+              // The close (x) button shouldn't navigate.
+              if ((e.target as HTMLElement).closest('[toast-close]')) return;
+              openAppLink(url);
+              shown.dismiss();
+              dismissNotification(alertId);
+            },
+          });
+          closePopup = shown.dismiss;
 
           queryClient.invalidateQueries({ queryKey: ['/api/pending'] });
           queryClient.invalidateQueries({ queryKey: ['/api/children'] });
@@ -79,6 +92,8 @@ export const WebSocketProvider = ({ children }: { children: ReactNode }) => {
           queryClient.invalidateQueries({ queryKey: ['/api/bonus-requests/mine'] });
           queryClient.invalidateQueries({ queryKey: ['/api/trade-requests/pending'] });
           queryClient.invalidateQueries({ queryKey: ['/api/trade-requests/mine'] });
+          queryClient.invalidateQueries({ queryKey: ['/api/assigned-spins'] });
+          queryClient.invalidateQueries({ queryKey: ['/api/spins/locked'] });
         } catch (error) {
           console.error('Error processing WebSocket message:', error);
         }

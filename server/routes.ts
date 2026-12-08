@@ -250,7 +250,10 @@ const sockets = new Map<number, Set<WebSocket>>();
 
 type NoticeType = "info" | "success" | "warning" | "spin" | "goodDay";
 
-/** Tells a user something: live in the open app, and as a phone notification. */
+/** Where a parent answers requests: the "Needs your OK" list on Home. */
+const NEEDS_OK_URL = "/#needs-ok";
+
+/** Tells a user something: live in the open app, and as a phone notification. Tapping it opens url. */
 function notifyUser(
   userId: number | null | undefined,
   title: string,
@@ -260,7 +263,7 @@ function notifyUser(
   category?: NotifyCategory,
 ) {
   if (!userId) return;
-  const payload = JSON.stringify({ type: "notification", data: { title, message, notificationType } });
+  const payload = JSON.stringify({ type: "notification", data: { title, message, notificationType, url } });
   sockets.get(userId)?.forEach((ws) => {
     if (ws.readyState === WebSocket.OPEN) ws.send(payload);
   });
@@ -1203,7 +1206,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     });
 
     const wheel = type === "bad" ? "Bad" : "Big Bad";
-    void notifyParents(child.userId, `${child.name} spun the ${wheel} wheel`, `Landed on "${pick.text}"${assigned.reason ? ` (for: ${assigned.reason})` : ""}. It's on their list.`, "info", "/todos", "kidSpins");
+    void notifyParents(child.userId, `${child.name} spun the ${wheel} wheel`, `Landed on "${pick.text}"${assigned.reason ? ` (for: ${assigned.reason})` : ""}. It's on their list.`, "info", `/todos?child=${child.id}`, "kidSpins");
     return {
       spinId, type: pick.type, section: pick.section, locked: true, pendingId: pending.id,
       consequence: { id: pick.id, text: pick.text, type: pick.type, section: pick.section },
@@ -1281,7 +1284,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     const [updated] = await db.update(spins).set({ status: "respin_asked" })
       .where(and(eq(spins.id, spin.id), eq(spins.status, "open"))).returning();
     if (!updated) throw new HttpError(409, "You already asked, or this spin was sent");
-    void notifyParents(child.userId, `${child.name} wants to respin`, `They landed on "${spin.text}" and are asking to spin again. Tap to answer.`, "spin", "/", "requests");
+    void notifyParents(child.userId, `${child.name} wants to respin`, `They landed on "${spin.text}" and are asking to spin again. Tap to answer.`, "spin", NEEDS_OK_URL, "requests");
     res.json({ status: updated.status });
   }));
 
@@ -1343,7 +1346,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       return r;
     });
 
-    void notifyParents(child.userId, `${child.name} wants to keep a prize`, `They landed on "${spin.text}". Tap to approve.`, "spin", "/", "requests");
+    void notifyParents(child.userId, `${child.name} wants to keep a prize`, `They landed on "${spin.text}". Tap to approve.`, "spin", NEEDS_OK_URL, "requests");
     res.status(201).json(request);
   }));
 
@@ -1435,7 +1438,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       .where(and(eq(bonusRequests.childId, child.id), eq(bonusRequests.status, "pending")));
     if (open) throw new HttpError(409, "You already asked. Wait for your parent to answer.");
     const [r] = await db.insert(bonusRequests).values({ childId: child.id, userId: user.id, reason }).returning();
-    void notifyParents(child.userId, `${child.name} is asking for a bonus spin`, `"${reason}" Tap to say yes or no.`, "spin", "/", "requests");
+    void notifyParents(child.userId, `${child.name} is asking for a bonus spin`, `"${reason}" Tap to say yes or no.`, "spin", NEEDS_OK_URL, "requests");
     res.status(201).json(r);
   }));
 
@@ -1506,7 +1509,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     if (open) throw new HttpError(409, "You already asked for a trade. Wait for your parent to answer.");
     const texts = ids.map((id) => ok.find((p) => p.id === id)!.text);
     const [r] = await db.insert(tradeRequests).values({ childId: child.id, userId: user.id, itemIds: ids, itemTexts: texts }).returning();
-    void notifyParents(child.userId, `${child.name} wants to trade for a new spin`, `Trading: ${texts.join(", ")}. Tap to say yes or no.`, "spin", "/", "requests");
+    void notifyParents(child.userId, `${child.name} wants to trade for a new spin`, `Trading: ${texts.join(", ")}. Tap to say yes or no.`, "spin", NEEDS_OK_URL, "requests");
     res.status(201).json(r);
   }));
 
