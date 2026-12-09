@@ -37,8 +37,12 @@ is using the app and wakes up in about a second on the next visit.
 **Render (web app, free):** on render.com choose New > Blueprint and pick this repo.
 `render.yaml` creates the `kidspin` web service and fills in `SESSION_SECRET`. Then open
 the service, go to **Environment**, add `DATABASE_URL` (from Neon) plus the Google keys
-below, and save. The free plan sleeps after 15 minutes idle, so the first visit after a
-break takes about a minute.
+below, and save. The free plan sleeps after 15 minutes idle, so the app keeps itself awake:
+while it runs it pings its own `/healthz` every 10 minutes, and the **Keep awake** GitHub
+Actions workflow pings it every 10 minutes too (it wakes the app after a restart). `/healthz`
+never touches the database, so Neon still pauses between visits. Staying awake all month uses
+about 744 of Render's 750 free hours, so keep it the only free Render service on the account,
+or set `KEEP_AWAKE=false` and disable the workflow.
 
 **Railway / Fly.io / any VPS:** set these environment variables, then run
 `npm ci --include=dev && npm run build` to build and `npm start` to run (the server creates

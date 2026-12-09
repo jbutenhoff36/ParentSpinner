@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { Home, Disc3, ListChecks, Settings2, LogOut, Copy, ChevronDown, Download, Share2, Bell } from "lucide-react";
+import { Home, Disc3, ListChecks, Settings2, LogOut, Copy, ChevronDown, Download, Share2, Bell, BarChart3 } from "lucide-react";
 import { NotificationsDialog } from "@/components/notifications-card";
 import { useAssignedSpins } from "@/components/assigned-spins";
 import { BrandMark } from "@/components/brand-mark";
@@ -170,6 +170,9 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
                     <Bell /> Notifications
                   </DropdownMenuItem>
                 )}
+                <DropdownMenuItem onClick={() => setLocation("/recap")} data-testid="button-recap-menu">
+                  <BarChart3 /> Monthly recap
+                </DropdownMenuItem>
                 {installer.mode !== "installed" && (
                   <DropdownMenuItem onClick={installer.start} data-testid="button-install-menu">
                     <Download /> Install app

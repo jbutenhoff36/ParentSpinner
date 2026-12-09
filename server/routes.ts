@@ -6,11 +6,12 @@ import { WebSocketServer, WebSocket } from "ws";
 import { nanoid } from "nanoid";
 import { and, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { sendPush, pushPublicKey } from "./push";
+import { buildRecap, hasActivity, monthKeyOf, shiftMonth, dayKeyOf } from "./recap";
 import { NOTIFY_CATEGORIES, type NotifyCategory } from "@shared/notify";
 import { z } from "zod";
 import { storage, db } from "./storage";
 import {
-  childProfiles, goodDayLog, spinRequests, spins, pendingConsequences, users, pushSubscriptions, bonusRequests, assignedSpins, tradeRequests, familyGoals,
+  childProfiles, goodDayLog, spinRequests, spins, pendingConsequences, users, pushSubscriptions, bonusRequests, assignedSpins, tradeRequests, appSettings, familyGoals,
   type ChildProfile, type User, type FamilyGoal,
 } from "@shared/schema";
 
@@ -219,6 +220,7 @@ const requireAuth: RequestHandler = (req, res, next) => {
         return res.status(401).json({ message: "Not logged in" });
       }
       req.user = user;
+      void sendMonthlyRecaps();
       next();
     })
     .catch(next);
@@ -438,6 +440,60 @@ async function goalView(goal: FamilyGoal | undefined, user: User) {
     bestDays: Math.max(goal.bestDays, days), wonAt: goal.wonAt, createdAt: goal.createdAt,
     lastResetAt: goal.lastResetAt, lastResetBy,
   };
+}
+
+// ---------- monthly recap ----------
+
+/** Prizes and chores marked done before this day have no completed_at, so the recap can't count them. */
+async function doneTrackedSince(): Promise<string> {
+  await db.insert(appSettings).values({ key: "recap_done_tracked_since", value: dayKeyOf(new Date()) }).onConflictDoNothing();
+  const [row] = await db.select().from(appSettings).where(eq(appSettings.key, "recap_done_tracked_since"));
+  return row.value;
+}
+
+let recapCheckedAt = 0;
+let recapRunning = false;
+
+/**
+ * Once a month ends, tells each family (parents and kids) that its recap is ready.
+ * Runs at most every 15 minutes (on a timer and when people use the app, since the
+ * free server sleeps). Each family's month is sent once, even across restarts.
+ */
+async function sendMonthlyRecaps(force = false) {
+  if (recapRunning || (!force && Date.now() - recapCheckedAt < 15 * 60 * 1000)) return;
+  recapRunning = true;
+  recapCheckedAt = Date.now();
+  try {
+    const month = shiftMonth(monthKeyOf(new Date()), -1);
+    const since = await doneTrackedSince();
+    const starters = await db.select().from(users).where(and(eq(users.role, "parent"), sql`${users.parentId} is null`));
+    for (const family of starters) {
+      const key = `recap_sent:${family.id}:${month}`;
+      const [already] = await db.select().from(appSettings).where(eq(appSettings.key, key));
+      if (already) continue;
+      const kids = await storage.getChildProfiles(family.id);
+      const recap = await buildRecap(kids, month, since);
+      // Mark it sent first, so two servers (or a quick restart) never send it twice.
+      const [claimed] = await db.insert(appSettings).values({ key, value: new Date().toISOString() }).onConflictDoNothing().returning();
+      if (!claimed || !hasActivity(recap.family)) continue;
+      const name = recap.label.split(" ")[0];
+      const f = recap.family;
+      const parts = [`${f.goodSpins} Good spin${f.goodSpins === 1 ? "" : "s"}`, `${f.badSpins + f.bigBadSpins} Bad`];
+      if (f.allBadFreeDays) parts.push(`${f.allBadFreeDays} days with no Bad spins`);
+      await notifyParents(family.id, `Your ${name} recap is ready 📊`, `${parts.join(", ")}. Tap to see how everyone did.`, "info", `/recap?month=${month}`, "recap");
+      for (const kid of recap.kids) {
+        const profile = kids.find((k) => k.id === kid.id);
+        if (!profile?.childUserId || !hasActivity(kid.totals)) continue;
+        notifyUser(profile.childUserId, `Your ${name} recap is ready 📊`,
+          `${kid.totals.goodSpins} prize${kid.totals.goodSpins === 1 ? "" : "s"} won and ${kid.totals.badFreeDays} days with no Bad spins. Tap to see it.`,
+          "info", `/recap?month=${month}`, "recap");
+      }
+    }
+  } catch (err) {
+    console.error("Monthly recap error:", err);
+  } finally {
+    recapRunning = false;
+  }
 }
 
 export async function registerRoutes(app: Express, sessionMiddleware: RequestHandler): Promise<Server> {
@@ -1719,10 +1775,29 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
   setInterval(checkGoals, 30 * 60 * 1000).unref();
   void checkGoals();
 
+  // ----- monthly recap -----
+  app.get("/api/recap", wrap(async (req, res) => {
+    const user = req.user!;
+    const current = monthKeyOf(new Date());
+    const q = typeof req.query.month === "string" ? req.query.month : "";
+    const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(q) && q <= current ? q : current;
+    let kids: ChildProfile[];
+    if (user.role === "parent") kids = await storage.getChildProfiles(familyIdOf(user));
+    else {
+      const own = await storage.getChildProfileByUserId(user.id);
+      kids = own ? [own] : [];
+    }
+    res.json(await buildRecap(kids, month, await doneTrackedSince()));
+  }));
+
   // Unknown API routes
   app.use("/api", (_req, res) => {
     res.status(404).json({ message: "Not found" });
   });
+
+  // Check for a finished month soon after start, then every hour.
+  setTimeout(() => void sendMonthlyRecaps(true), 20_000).unref();
+  setInterval(() => void sendMonthlyRecaps(true), 60 * 60 * 1000).unref();
 
   const httpServer = createServer(app);
   setupWebSocket(httpServer, sessionMiddleware);
