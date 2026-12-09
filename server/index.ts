@@ -24,6 +24,13 @@ app.use((_req, res, next) => {
   next();
 });
 
+// Health check for uptime pingers. Answered before sessions, so it never touches the
+// database: pings keep the web app awake while Neon can still pause when nobody is using it.
+app.get("/healthz", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.type("text/plain").send("ok");
+});
+
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: false }));
 
@@ -38,7 +45,9 @@ if (!secret) {
 const PgStore = connectPg(session);
 const sessionMiddleware = session({
   name: "gsbs.sid",
-  store: new PgStore({ pool, tableName: "session", createTableIfMissing: true }),
+  // Expired logins are cleared twice a day, not every 15 minutes (the default), so the
+  // database isn't woken up all day long and stays inside Neon's free compute hours.
+  store: new PgStore({ pool, tableName: "session", createTableIfMissing: true, pruneSessionInterval: 12 * 60 * 60 }),
   secret,
   resave: false,
   saveUninitialized: false,
@@ -83,11 +92,28 @@ app.use((req, res, next) => {
   const port = parseInt(process.env.PORT || "5000", 10);
   server.listen({ port, host: "0.0.0.0" }, () => {
     log(`serving on port ${port}`);
+    startKeepAwake();
   });
 })().catch((err) => {
   console.error("Failed to start:", err);
   process.exit(1);
 });
+
+/**
+ * Render's free plan sleeps after 15 minutes without visits. While the server is up it pings
+ * its own public address every 10 minutes so it stays awake (the GitHub "Keep awake" workflow
+ * wakes it again after a restart). One always-on free service uses about 744 of Render's 750
+ * free hours a month. Set KEEP_AWAKE=false to turn this off.
+ */
+function startKeepAwake() {
+  const base = process.env.RENDER_EXTERNAL_URL;
+  if (!isProd || !base || process.env.KEEP_AWAKE === "false") return;
+  const url = new URL("/healthz", base).toString();
+  setInterval(() => {
+    fetch(url, { signal: AbortSignal.timeout(30_000) }).catch(() => {});
+  }, 10 * 60 * 1000).unref();
+  log(`keep-awake ping every 10 minutes to ${url}`);
+}
 
 process.on("unhandledRejection", (reason) => {
   console.error("Unhandled promise rejection:", reason);
