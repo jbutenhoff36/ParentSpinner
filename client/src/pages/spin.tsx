@@ -104,7 +104,7 @@ export default function SpinPage({ me }: { me: Me }) {
   const canSpin = !!kid && options.length > 0 && !spinning && !result && (!needsSpin || spinsLeft > 0) && kidOwesSpin && !lockedHere;
 
   const refreshAll = () => {
-    ["/api/pending", "/api/children", "/api/spinrequests/mine", "pendingSpinRequests", "/api/assigned-spins", "/api/spins/locked"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    ["/api/pending", "/api/children", "/api/spinrequests/mine", "pendingSpinRequests", "/api/assigned-spins", "/api/spins/locked", "/api/family-goal"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
   };
 
   const closeReveal = () => {

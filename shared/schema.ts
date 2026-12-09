@@ -224,6 +224,26 @@ export const assignedSpins = pgTable("assigned_spins", {
 }, (t) => [index("assigned_spins_child_idx").on(t.childId)]);
 export type AssignedSpin = typeof assignedSpins.$inferSelect;
 
+// Family goal (opt in): if no kid gets a Bad or Big Bad spin for `days` days in a row, the family wins `prize`.
+// The streak counts from streakStart; any Bad or Big Bad spin a parent gives (or keeps) moves it to that moment.
+export const familyGoals = pgTable("family_goals", {
+  id: serial("id").primaryKey(),
+  familyId: integer("family_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  days: integer("days").notNull(),
+  prize: text("prize").notNull(),
+  status: text("status").notNull().default("active"), // active | won | ended
+  streakStart: timestamp("streak_start").defaultNow().notNull(),
+  resets: integer("resets").default(0).notNull(),
+  bestDays: integer("best_days").default(0).notNull(), // longest streak before a reset
+  lastResetAt: timestamp("last_reset_at"),
+  lastResetChildId: integer("last_reset_child_id").references(() => childProfiles.id, { onDelete: "set null" }),
+  createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  wonAt: timestamp("won_at"),
+  endedAt: timestamp("ended_at"),
+}, (t) => [index("family_goals_family_idx").on(t.familyId)]);
+export type FamilyGoal = typeof familyGoals.$inferSelect;
+
 export const insertSpinRequestSchema = createInsertSchema(spinRequests).pick({
   childId: true,
   userId: true,
