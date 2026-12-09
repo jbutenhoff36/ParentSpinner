@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 export function BrandMark({ className }: { className?: string }) {
   return (
     <img
-      src="/icon.svg?v=2"
+      src="/icon.svg?v=3"
       alt=""
       aria-hidden="true"
       draggable={false}
