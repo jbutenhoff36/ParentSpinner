@@ -9,6 +9,7 @@ import { KidPhotoDialog } from "@/components/kid-dialogs";
 import { AskBonusSpin } from "@/components/bonus-spin";
 import { TradeForSpin } from "@/components/trade-spin";
 import { KidBadSpinsCard } from "@/components/assigned-spins";
+import { RecapCard } from "@/pages/recap";
 import { Button } from "@/components/ui/button";
 import { NotificationsPrompt } from "@/components/notifications-card";
 import { InstallBanner } from "@/components/install-app";
@@ -99,6 +100,7 @@ export default function KidHome({ me }: { me: Me }) {
       <KidBadSpinsCard />
       <InstallBanner />
       <NotificationsPrompt role="child" />
+      <RecapCard />
 
       <section>
         <div className="mb-3 flex items-center justify-between">

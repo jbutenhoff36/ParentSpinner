@@ -12,6 +12,7 @@ import KidHome from "@/pages/kid-home";
 import SpinPage from "@/pages/spin";
 import TodosPage from "@/pages/todos";
 import SetupPage from "@/pages/setup";
+import RecapPage from "@/pages/recap";
 import GetStartedPage from "@/pages/get-started";
 import { PrivacyPage, TermsPage } from "@/pages/legal";
 import { AppShell } from "@/components/app-shell";
@@ -48,6 +49,7 @@ function SignedIn() {
         <Route path="/get-started">{isParent ? <GetStartedPage me={me} /> : <Redirect to="/" />}</Route>
         <Route path="/spin"><SpinPage me={me} /></Route>
         <Route path="/todos"><TodosPage me={me} /></Route>
+        <Route path="/recap"><RecapPage me={me} /></Route>
         <Route path="/setup">{isParent ? <SetupPage me={me} /> : <Redirect to="/" />}</Route>
         {/* Old addresses */}
         <Route path="/parent-dashboard"><Redirect to="/" /></Route>

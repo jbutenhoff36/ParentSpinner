@@ -140,7 +140,7 @@ export const storage = {
     return p;
   },
   async completePending(id: number): Promise<void> {
-    await db.update(pendingConsequences).set({ completed: true }).where(eq(pendingConsequences.id, id));
+    await db.update(pendingConsequences).set({ completed: true, completedAt: new Date() }).where(eq(pendingConsequences.id, id));
   },
   async deletePending(id: number): Promise<void> {
     await db.delete(pendingConsequences).where(eq(pendingConsequences.id, id));
