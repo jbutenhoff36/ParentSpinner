@@ -9,6 +9,7 @@ import ApprovalsInbox from "@/components/ApprovalsInbox";
 import { NotificationsPrompt } from "@/components/notifications-card";
 import { InstallBanner } from "@/components/install-app";
 import { InviteCard } from "@/components/invite-card";
+import { RecapCard } from "@/pages/recap";
 import { KidAvatar } from "@/components/kid-avatar";
 import { ProgressRing } from "@/components/progress-ring";
 import { KidFormDialog, StatsDialog, PasswordDialog, ConfirmDialog, KidPhotoDialog, type KidAction } from "@/components/kid-dialogs";
@@ -192,6 +193,12 @@ export default function ParentHome({ me }: { me: Me }) {
           </div>
         )}
       </section>
+
+      {kids.length > 0 && (
+        <div className="mt-6">
+          <RecapCard />
+        </div>
+      )}
 
       <div className="mt-8">
         <InviteCard me={me} />

@@ -1,0 +1,1 @@
+ALTER TABLE "pending_consequences" ADD COLUMN "completed_at" timestamp;
