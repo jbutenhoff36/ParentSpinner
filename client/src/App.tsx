@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { Switch, Route, Redirect, useLocation } from "wouter";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
 import { queryClient } from "./lib/queryClient";
 import { Toaster } from "@/components/ui/toaster";
 import NotFound from "@/pages/not-found";
@@ -34,8 +33,9 @@ function SignedIn() {
 
   if (isLoading || !me) {
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" aria-label="Loading" />
+      // Same launch screen as index.html, so opening the app shows one steady logo, not a logo then a spinner.
+      <div className="ks-splash" role="status" aria-label="Loading KidSpin">
+        <img src="/icon.svg?v=3" alt="" />
       </div>
     );
   }
