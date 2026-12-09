@@ -40,6 +40,7 @@ export function AssignSpinDialog({ open, onOpenChange, kid, initialType = "bad" 
     mutationFn: () => apiRequest("POST", `/api/children/${kid!.id}/assign-spin`, { type, reason: reason.trim() || undefined }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["/api/assigned-spins"] });
+      qc.invalidateQueries({ queryKey: ["/api/family-goal"] });
       onOpenChange(false);
       setReason("");
       toast({

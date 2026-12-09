@@ -5,6 +5,7 @@ import { Home, Disc3, ListChecks, Settings2, LogOut, Copy, ChevronDown, Download
 import { NotificationsDialog } from "@/components/notifications-card";
 import { useAssignedSpins } from "@/components/assigned-spins";
 import { BrandMark } from "@/components/brand-mark";
+import { FamilyGoalBanner } from "@/components/family-goal";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { InviteFamilyDialog } from "@/components/share-invite";
 import { useInstallAction } from "@/components/install-app";
@@ -190,7 +191,11 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
       {installer.dialog}
       <NotificationsDialog open={notifying} onOpenChange={setNotifying} me={me} />
       {me.role === "parent" && <InviteFamilyDialog open={inviting} onOpenChange={setInviting} kidCode={me.joinCode} />}
-      <main className="mx-auto max-w-5xl px-4 pb-28 pt-5 md:pb-12 md:pt-8 xl:max-w-6xl">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 pb-28 pt-5 md:pb-12 md:pt-8 xl:max-w-6xl">
+        {/* The wheel needs the whole screen, so the goal banner sits out the Spin screen. */}
+        {!location.startsWith("/spin") && !location.startsWith("/get-started") && <FamilyGoalBanner me={me} />}
+        {children}
+      </main>
 
       {/* Phone tab bar */}
       <nav

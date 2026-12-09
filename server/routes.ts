@@ -11,8 +11,8 @@ import { NOTIFY_CATEGORIES, type NotifyCategory } from "@shared/notify";
 import { z } from "zod";
 import { storage, db } from "./storage";
 import {
-  childProfiles, goodDayLog, spinRequests, spins, pendingConsequences, users, pushSubscriptions, bonusRequests, assignedSpins, tradeRequests, appSettings,
-  type ChildProfile, type User,
+  childProfiles, goodDayLog, spinRequests, spins, pendingConsequences, users, pushSubscriptions, bonusRequests, assignedSpins, tradeRequests, appSettings, familyGoals,
+  type ChildProfile, type User, type FamilyGoal,
 } from "@shared/schema";
 
 declare module "express-session" {
@@ -372,6 +372,75 @@ function body<S extends z.ZodTypeAny>(schema: S, data: unknown): z.output<S> {
 }
 
 // ---------- routes ----------
+
+// ---------- family goal: no Bad or Big Bad spins for N days wins a big prize ----------
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Full days the family has gone with no Bad or Big Bad spin. */
+function streakDays(goal: FamilyGoal, now = Date.now()) {
+  return Math.max(0, Math.floor((now - goal.streakStart.getTime()) / DAY_MS));
+}
+
+/** The family's goal being worked on, or the one they just won. Ended goals are history. */
+async function currentGoal(familyId: number): Promise<FamilyGoal | undefined> {
+  const [g] = await db.select().from(familyGoals)
+    .where(and(eq(familyGoals.familyId, familyId), inArray(familyGoals.status, ["active", "won"])))
+    .orderBy(desc(familyGoals.id)).limit(1);
+  return g;
+}
+
+/** Everyone in the family who has a login: parents and kids. */
+async function familyKidUsers(familyId: number) {
+  const kids = await storage.getChildProfiles(familyId);
+  return kids.map((k) => k.childUserId).filter((id): id is number => !!id);
+}
+
+/** Marks an active goal won once the streak is long enough, and tells everyone (once). */
+async function settleGoal(goal: FamilyGoal | undefined): Promise<FamilyGoal | undefined> {
+  if (!goal || goal.status !== "active" || streakDays(goal) < goal.days) return goal;
+  const [won] = await db.update(familyGoals).set({ status: "won", wonAt: new Date() })
+    .where(and(eq(familyGoals.id, goal.id), eq(familyGoals.status, "active"))).returning();
+  if (!won) return (await db.select().from(familyGoals).where(eq(familyGoals.id, goal.id)))[0];
+  const title = "You did it! 🎉🏆";
+  const msg = `${won.days} days with no Bad spins. The family won: ${won.prize}!`;
+  for (const id of await familyKidUsers(won.familyId)) notifyUser(id, title, msg, "success", "/", "familyGoal");
+  void notifyParents(won.familyId, title, msg, "success", "/", "family");
+  return won;
+}
+
+/**
+ * A kid in the family got a Bad or Big Bad spin: the family streak starts over.
+ * A goal that was already reached is won first, so a late reset can't take it away.
+ */
+async function resetFamilyStreak(familyId: number, child: ChildProfile) {
+  const goal = await settleGoal(await currentGoal(familyId));
+  if (!goal || goal.status !== "active") return;
+  const days = streakDays(goal);
+  await db.update(familyGoals).set({
+    streakStart: new Date(),
+    resets: sql`${familyGoals.resets} + 1`,
+    bestDays: sql`greatest(${familyGoals.bestDays}, ${days})`,
+    lastResetAt: new Date(),
+    lastResetChildId: child.id,
+  }).where(and(eq(familyGoals.id, goal.id), eq(familyGoals.status, "active")));
+}
+
+/** What the banner shows. Kids don't see who reset the streak. */
+async function goalView(goal: FamilyGoal | undefined, user: User) {
+  if (!goal) return null;
+  const days = goal.status === "won" ? goal.days : Math.min(goal.days, streakDays(goal));
+  let lastResetBy: string | null = null;
+  if (user.role === "parent" && goal.lastResetChildId) {
+    lastResetBy = (await storage.getChildProfile(goal.lastResetChildId))?.name ?? null;
+  }
+  return {
+    id: goal.id, days: goal.days, prize: goal.prize, status: goal.status,
+    streakDays: days, streakStart: goal.streakStart, resets: goal.resets,
+    bestDays: Math.max(goal.bestDays, days), wonAt: goal.wonAt, createdAt: goal.createdAt,
+    lastResetAt: goal.lastResetAt, lastResetBy,
+  };
+}
 
 // ---------- monthly recap ----------
 
@@ -1085,6 +1154,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     const child = await loadChild(req.user!, data.childId);
     if (data.consequenceId) await loadConsequence(req.user!, data.consequenceId);
     const p = await storage.addPending({ ...data, section: data.section ?? 0, consequenceId: data.consequenceId ?? null, childId: child.id, userId: req.user!.id });
+    if (data.type !== "good") await resetFamilyStreak(familyIdOf(req.user!), child);
     notifyUser(child.childUserId, "Added to your list", p.text, "info", "/todos", "list");
     res.status(201).json(p);
   }));
@@ -1200,6 +1270,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     if (!spin || spin.familyId !== familyIdOf(user) || spin.createdBy !== user.id) throw new HttpError(404, "Spin not found");
     const child = await loadChild(user, spin.childId);
 
+    let usedOwed = false; // a Bad spin given earlier already restarted the family streak
     const pending = await db.transaction(async (tx) => {
       const [claimed] = await tx.update(spins).set({ status: "accepted" })
         .where(and(eq(spins.id, spin.id), eq(spins.status, "open"))).returning();
@@ -1218,6 +1289,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
         const [owed] = await tx.select({ id: assignedSpins.id }).from(assignedSpins)
           .where(and(eq(assignedSpins.childId, child.id), eq(assignedSpins.type, spin.type), eq(assignedSpins.status, "waiting")))
           .orderBy(assignedSpins.createdAt).limit(1);
+        usedOwed = !!owed;
         if (owed) await tx.update(assignedSpins).set({ status: "spun", spinId: spin.id, doneAt: new Date() }).where(eq(assignedSpins.id, owed.id));
       }
 
@@ -1228,6 +1300,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       return p;
     });
 
+    if (spin.type !== "good" && !usedOwed) await resetFamilyStreak(familyIdOf(user), child);
     notifyUser(child.childUserId, spin.type === "good" ? "You won a prize!" : "Added to your list", reason ? `${pending.text} (for: ${reason})` : pending.text, spin.type === "good" ? "success" : "warning", "/todos", "list");
     res.status(201).json(pending);
   }));
@@ -1296,6 +1369,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     const rows = await db.insert(assignedSpins).values(
       Array.from({ length: data.count }, () => ({ childId: child.id, type: data.type, reason: data.reason || null, assignedBy: req.user!.id })),
     ).returning();
+    await resetFamilyStreak(familyIdOf(req.user!), child);
     const wheel = data.type === "bad" ? "Bad" : "Big Bad";
     const what = data.count > 1 ? `${data.count} ${wheel} spins` : `a ${wheel} spin`;
     notifyUser(
@@ -1638,6 +1712,68 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
 
   app.post("/api/trade-requests/:id/approve", requireParent, wrap(async (req, res) => res.json(await decideTrade(req, true))));
   app.post("/api/trade-requests/:id/reject", requireParent, wrap(async (req, res) => res.json(await decideTrade(req, false))));
+
+  // ----- family goal (opt in) -----
+
+  app.get("/api/family-goal", wrap(async (req, res) => {
+    res.json(await goalView(await settleGoal(await currentGoal(familyIdOf(req.user!))), req.user!));
+  }));
+
+  const goalStartSchema = z.coerce.date().optional().refine((d) => !d || (d.getTime() <= Date.now() + 60_000 && d.getTime() > Date.now() - 366 * DAY_MS), "Pick a start day in the past year");
+
+  /** Starts a new goal (replacing any current one). */
+  app.post("/api/family-goal", requireParent, wrap(async (req, res) => {
+    const familyId = familyIdOf(req.user!);
+    const data = body(z.object({
+      days: z.coerce.number().int().min(1, "At least 1 day").max(365, "At most 365 days"),
+      prize: z.string().trim().min(1, "Name the big prize").max(120),
+      streakStart: goalStartSchema,
+    }), req.body ?? {});
+    const goal = await db.transaction(async (tx) => {
+      await tx.update(familyGoals).set({ status: "ended", endedAt: new Date() })
+        .where(and(eq(familyGoals.familyId, familyId), inArray(familyGoals.status, ["active", "won"])));
+      const [g] = await tx.insert(familyGoals).values({
+        familyId, days: data.days, prize: data.prize, streakStart: data.streakStart ?? new Date(), createdBy: req.user!.id,
+      }).returning();
+      return g;
+    });
+    const msg = `Go ${data.days} day${data.days === 1 ? "" : "s"} with no Bad spins and the whole family wins: ${data.prize}!`;
+    for (const id of await familyKidUsers(familyId)) notifyUser(id, "New family goal! 🏆", msg, "info", "/", "familyGoal");
+    res.status(201).json(await goalView(await settleGoal(goal), req.user!));
+  }));
+
+  /** Changes the current goal: its length, the prize, or the day the streak started (to fix a mistake). */
+  app.put("/api/family-goal", requireParent, wrap(async (req, res) => {
+    const goal = await currentGoal(familyIdOf(req.user!));
+    if (!goal || goal.status !== "active") throw new HttpError(404, "There's no family goal in progress");
+    const data = body(z.object({
+      days: z.coerce.number().int().min(1).max(365).optional(),
+      prize: z.string().trim().min(1).max(120).optional(),
+      streakStart: goalStartSchema,
+    }), req.body ?? {});
+    const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined));
+    const [updated] = await db.update(familyGoals).set(clean).where(eq(familyGoals.id, goal.id)).returning();
+    res.json(await goalView(await settleGoal(updated), req.user!));
+  }));
+
+  /** Turns the goal off (it stays in history). */
+  app.delete("/api/family-goal", requireParent, wrap(async (req, res) => {
+    await db.update(familyGoals).set({ status: "ended", endedAt: new Date() })
+      .where(and(eq(familyGoals.familyId, familyIdOf(req.user!)), inArray(familyGoals.status, ["active", "won"])));
+    res.json(null);
+  }));
+
+  // Check for families that reached their goal, so the "You did it!" note goes out on the day.
+  const checkGoals = async () => {
+    try {
+      const active = await db.select().from(familyGoals).where(eq(familyGoals.status, "active"));
+      for (const g of active) await settleGoal(g);
+    } catch (err) {
+      console.error("Family goal check failed:", err);
+    }
+  };
+  setInterval(checkGoals, 30 * 60 * 1000).unref();
+  void checkGoals();
 
   // ----- monthly recap -----
   app.get("/api/recap", wrap(async (req, res) => {

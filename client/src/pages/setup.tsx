@@ -6,6 +6,7 @@ import type { Consequence } from "@shared/schema";
 import { PageHeader } from "@/components/app-shell";
 import { InviteCard } from "@/components/invite-card";
 import { FamilyCard } from "@/components/family-card";
+import { FamilyGoalCard } from "@/components/family-goal";
 import { NotificationsSetting, NotifyPrefs } from "@/components/notifications-card";
 import { WheelBalanceNotice } from "@/components/wheel-balance";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export default function SetupPage({ me }: { me: Me }) {
       <WheelsEditor />
       <GoalCard />
       <TradeCard />
+      <FamilyGoalCard />
       <FamilyCard />
       <InviteCard me={me} />
       <AccountCard me={me} />
