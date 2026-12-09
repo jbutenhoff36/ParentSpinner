@@ -99,6 +99,7 @@ export const pendingConsequences = pgTable("pending_consequences", {
   section: integer("section").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   completed: boolean("completed").default(false),
+  completedAt: timestamp("completed_at"), // when a parent marked it done (for the monthly recap)
   childId: integer("child_id").references(() => childProfiles.id).notNull(),
   userId: integer("user_id").references(() => users.id),
 });

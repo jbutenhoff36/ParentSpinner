@@ -1,5 +1,5 @@
 {
-  "id": "cae8f206-b7d9-48cc-a540-9f8453aaebaf",
+  "id": "e4c327b7-b1e0-497f-8604-1ae114042bbf",
   "prevId": "f42d16d0-658f-45ef-a178-d94836c72757",
   "version": "7",
   "dialect": "postgresql",
@@ -500,164 +500,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.family_goals": {
-      "name": "family_goals",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "family_id": {
-          "name": "family_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "days": {
-          "name": "days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "prize": {
-          "name": "prize",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'active'"
-        },
-        "streak_start": {
-          "name": "streak_start",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "resets": {
-          "name": "resets",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "best_days": {
-          "name": "best_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "last_reset_at": {
-          "name": "last_reset_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_reset_child_id": {
-          "name": "last_reset_child_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "won_at": {
-          "name": "won_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ended_at": {
-          "name": "ended_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "family_goals_family_idx": {
-          "name": "family_goals_family_idx",
-          "columns": [
-            {
-              "expression": "family_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "family_goals_family_id_users_id_fk": {
-          "name": "family_goals_family_id_users_id_fk",
-          "tableFrom": "family_goals",
-          "tableTo": "users",
-          "columnsFrom": [
-            "family_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "family_goals_last_reset_child_id_child_profiles_id_fk": {
-          "name": "family_goals_last_reset_child_id_child_profiles_id_fk",
-          "tableFrom": "family_goals",
-          "tableTo": "child_profiles",
-          "columnsFrom": [
-            "last_reset_child_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "family_goals_created_by_users_id_fk": {
-          "name": "family_goals_created_by_users_id_fk",
-          "tableFrom": "family_goals",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.good_day_log": {
       "name": "good_day_log",
       "schema": "",
@@ -798,6 +640,12 @@
           "primaryKey": false,
           "notNull": false,
           "default": false
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
         },
         "child_id": {
           "name": "child_id",
