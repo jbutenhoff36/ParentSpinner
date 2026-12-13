@@ -5,7 +5,7 @@ import connectPg from "connect-pg-simple";
 import path from "path";
 import { fileURLToPath } from "url";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { pool, db } from "./db";
+import { pool, db, ensureIndexes } from "./db";
 import { registerRoutes, errorHandler } from "./routes";
 import { initPush } from "./push";
 import { setupVite, serveStatic, log } from "./vite";
@@ -76,6 +76,7 @@ app.use((req, res, next) => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const migrationsFolder = path.resolve(here, "..", "migrations");
   await migrate(db, { migrationsFolder });
+  await ensureIndexes();
   await initPush();
 
   const server = await registerRoutes(app, sessionMiddleware);
