@@ -53,6 +53,7 @@ and updates its tables on start):
 | `DATABASE_URL` | Postgres connection string |
 | `DATABASE_SSL` | `true` if your host needs SSL without a CA file |
 | `SESSION_SECRET` | Long random string (required in production) |
+| `PG_POOL_MAX` | Optional. Most database connections the server keeps open (default 10; 20 to 40 for a busy launch on a paid database) |
 | `APP_TIMEZONE` | e.g. `America/Chicago`, used for "one good day per day" |
 | `PORT` | Usually set by the host |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional. Turns on "Continue with Google" (see below) |
