@@ -59,6 +59,16 @@ export const getQueryFn: <T>(options: { on401: UnauthorizedBehavior }) => QueryF
     return await readBody(res);
   };
 
+/**
+ * Retries a failed load twice when the cause is likely brief (no connection, or the server
+ * waking up and answering 5xx), and never for answers like 401/403/404 that won't change.
+ */
+export function shouldRetry(failureCount: number, error: unknown): boolean {
+  if (failureCount >= 2) return false;
+  const status = error instanceof Error ? Number(error.message.match(/^(\d{3}):/)?.[1]) : NaN;
+  return !status || status >= 500;
+}
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -66,7 +76,8 @@ export const queryClient = new QueryClient({
       refetchInterval: false,
       refetchOnWindowFocus: false,
       staleTime: Infinity,
-      retry: false,
+      retry: shouldRetry,
+      retryDelay: (attempt) => Math.min(1500 * 2 ** attempt, 6000),
     },
     mutations: {
       retry: false,

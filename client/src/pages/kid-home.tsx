@@ -5,6 +5,7 @@ import { Sparkles, Hourglass, ChevronRight, Gift, Brush, Flame, Star, Camera, Tr
 import type { PendingConsequence, SpinRequest } from "@shared/schema";
 import { ProgressRing } from "@/components/progress-ring";
 import { KidAvatar } from "@/components/kid-avatar";
+import { LoadError } from "@/components/load-error";
 import { KidPhotoDialog } from "@/components/kid-dialogs";
 import { AskBonusSpin } from "@/components/bonus-spin";
 import { TradeForSpin } from "@/components/trade-spin";
@@ -22,7 +23,7 @@ import { cn } from "@/lib/utils";
 const ICON: Record<string, typeof Gift> = { good: Gift, bad: Brush, fighting: Flame };
 
 export default function KidHome({ me }: { me: Me }) {
-  const { data: kids = [], isLoading } = useChildren();
+  const { data: kids = [], isLoading, isError: kidsFailed, refetch: refetchKids, isFetching: kidsFetching } = useChildren();
   const { goodDaysRequired: goal } = useConfig();
   const { data: mine = [] } = useQuery<SpinRequest[]>({ queryKey: ["/api/spinrequests/mine"], refetchInterval: 15000 });
   const { data: items = [] } = useQuery<PendingConsequence[]>({ queryKey: ["/api/pending"] });
@@ -40,6 +41,7 @@ export default function KidHome({ me }: { me: Me }) {
   });
 
   if (isLoading) return <div className="surface h-80 animate-pulse" />;
+  if (kidsFailed && !kid) return <LoadError onRetry={() => void refetchKids()} retrying={kidsFetching} />;
   if (!kid) {
     return (
       <div className="surface p-8 text-center">

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Gift, Brush, Flame, CalendarCheck, Check, Repeat2, Sparkles, Sun, BarChart3 } from "lucide-react";
 import { PageHeader } from "@/components/app-shell";
 import { KidAvatar } from "@/components/kid-avatar";
+import { LoadError } from "@/components/load-error";
 import { Button } from "@/components/ui/button";
 import type { Me } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -58,8 +59,16 @@ export default function RecapPage({ me }: { me: Me }) {
   const isParent = me.role === "parent";
   const [, setLocation] = useLocation();
   const asked = new URLSearchParams(useSearch()).get("month") || "";
-  const { data: recap, isLoading } = useQuery<Recap>({ queryKey: [`/api/recap${asked ? `?month=${asked}` : ""}`] });
+  const { data: recap, isLoading, isError, refetch, isFetching } = useQuery<Recap>({ queryKey: [`/api/recap${asked ? `?month=${asked}` : ""}`] });
   const go = (month: string) => setLocation(`/recap?month=${month}`);
+
+  if (isError && !recap) {
+    return (
+      <div className="mx-auto max-w-3xl">
+        <LoadError onRetry={() => void refetch()} retrying={isFetching} />
+      </div>
+    );
+  }
 
   if (isLoading || !recap) {
     return (

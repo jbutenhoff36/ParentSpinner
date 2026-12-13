@@ -15,6 +15,7 @@ import RecapPage from "@/pages/recap";
 import GetStartedPage from "@/pages/get-started";
 import { PrivacyPage, TermsPage } from "@/pages/legal";
 import { AppShell } from "@/components/app-shell";
+import { LoadError } from "@/components/load-error";
 import { NotificationProvider, useNotificationContext } from "./context/notification-context";
 import { WebSocketProvider } from "./context/websocket-context";
 import { NotificationCenter } from "./components/ui/notification";
@@ -24,12 +25,22 @@ import { openAppLink, scrollToSection } from "@/lib/open-link";
 
 /** Everything behind sign-in shares the app frame. */
 function SignedIn() {
-  const { data: me, isLoading } = useMe();
+  const { data: me, isLoading, isError, refetch, isFetching } = useMe();
   const [, setLocation] = useLocation();
 
+  // Only a real "not signed in" answer goes to the login page. A dropped connection or a
+  // server that is still waking up shows "Try again" instead of logging the person out.
   useEffect(() => {
-    if (!isLoading && !me) setLocation("/login");
-  }, [isLoading, me, setLocation]);
+    if (!isLoading && !isError && !me) setLocation("/login");
+  }, [isLoading, isError, me, setLocation]);
+
+  if (isError && !me) {
+    return (
+      <main className="mx-auto flex min-h-[100dvh] max-w-md items-center px-4">
+        <LoadError className="w-full" onRetry={() => void refetch()} retrying={isFetching} />
+      </main>
+    );
+  }
 
   if (isLoading || !me) {
     return (
@@ -60,9 +71,23 @@ function SignedIn() {
   );
 }
 
+/** Reopening the app after a while shows fresh numbers, not what was on screen when it was put away. */
+function useRefreshOnReturn(awayMs = 60_000) {
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onChange = () => {
+      if (document.visibilityState === "hidden") hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > awayMs) void queryClient.invalidateQueries();
+    };
+    document.addEventListener("visibilitychange", onChange);
+    return () => document.removeEventListener("visibilitychange", onChange);
+  }, [awayMs]);
+}
+
 function AppContent() {
   const { notifications, dismissNotification } = useNotificationContext();
   useMobileKeyboard();
+  useRefreshOnReturn();
 
   // A tapped phone notification: the service worker asks this open window to go to its screen.
   useEffect(() => {
