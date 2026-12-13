@@ -33,13 +33,20 @@ export const WebSocketProvider = ({ children }: { children: ReactNode }) => {
     if (!userId) return;
     let closedByUs = false;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let wasConnected = false;
 
     const connect = () => {
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
       socketRef.current = ws;
 
-      ws.onopen = () => setConnected(true);
+      ws.onopen = () => {
+        setConnected(true);
+        // Back after a dropped connection (phone slept, Wi-Fi changed): anything that
+        // happened meanwhile wasn't pushed live, so reload what's on screen.
+        if (wasConnected) queryClient.invalidateQueries();
+        wasConnected = true;
+      };
       ws.onclose = () => {
         setConnected(false);
         if (!closedByUs) retryTimer = setTimeout(connect, 3000);

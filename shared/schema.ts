@@ -283,7 +283,8 @@ export type InsertGoodDayLog = z.infer<typeof insertGoodDayLogSchema>;
 export type Configuration = typeof configurations.$inferSelect;
 export type InsertConfiguration = z.infer<typeof insertConfigurationSchema>;
 
-// Default wheel content for new families
+// Default wheel content for new families (only used when a family has no wheel items yet;
+// existing families keep whatever they have).
 export const DEFAULT_GOOD_CONSEQUENCES = [
   { section: 1, text: "$1", type: "good" },
   { section: 2, text: "1 hour one-on-one with a parent", type: "good" },
@@ -306,13 +307,13 @@ export const DEFAULT_GOOD_CONSEQUENCES = [
 ];
 
 export const DEFAULT_BAD_CONSEQUENCES = [
-  { section: 1, text: "Shovel deck/Pick up lawn", type: "bad" },
+  { section: 1, text: "Outdoor chore (shovel, rake or pick up the yard)", type: "bad" },
   { section: 2, text: "Wash or clean out car", type: "bad" },
-  { section: 3, text: "Mercy", type: "bad" },
-  { section: 4, text: "Wash dog", type: "bad" },
+  { section: 3, text: "Mercy: no chore this time", type: "bad" },
+  { section: 4, text: "Fold and put away a load of laundry", type: "bad" },
   { section: 5, text: "Clean under couch", type: "bad" },
   { section: 6, text: "Clean counter top", type: "bad" },
-  { section: 7, text: "Clean rabbit poop", type: "bad" },
+  { section: 7, text: "Clean a bathroom sink and mirror", type: "bad" },
   { section: 8, text: "Clean toilet (inside and out)", type: "bad" },
   { section: 9, text: "Sweep and mop a room in house", type: "bad" },
   { section: 10, text: "Wipe down table and chairs", type: "bad" },

@@ -11,6 +11,7 @@ import { InstallBanner } from "@/components/install-app";
 import { InviteCard } from "@/components/invite-card";
 import { RecapCard } from "@/pages/recap";
 import { KidAvatar } from "@/components/kid-avatar";
+import { LoadError } from "@/components/load-error";
 import { ProgressRing } from "@/components/progress-ring";
 import { KidFormDialog, StatsDialog, PasswordDialog, ConfirmDialog, KidPhotoDialog, type KidAction } from "@/components/kid-dialogs";
 import { InviteFamilyDialog } from "@/components/share-invite";
@@ -51,7 +52,7 @@ function kidActions(kid: ChildProfile, onMenu: (kind: MenuKind) => void): KidAct
 }
 
 export default function ParentHome({ me }: { me: Me }) {
-  const { data: kids = [], isLoading } = useChildren();
+  const { data: kids = [], isLoading, isError: kidsFailed, refetch: refetchKids, isFetching: kidsFetching } = useChildren();
   const { goodDaysRequired: goal } = useConfig();
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -166,6 +167,8 @@ export default function ParentHome({ me }: { me: Me }) {
           <div className="grid gap-4 md:grid-cols-2">
             {[0, 1].map((i) => <div key={i} className="surface h-64 animate-pulse" />)}
           </div>
+        ) : kidsFailed && kids.length === 0 ? (
+          <LoadError onRetry={() => void refetchKids()} retrying={kidsFetching} />
         ) : kids.length === 0 ? (
           <div className="surface flex flex-col items-center px-6 py-12 text-center">
             <div className="mb-4 flex -space-x-3">
