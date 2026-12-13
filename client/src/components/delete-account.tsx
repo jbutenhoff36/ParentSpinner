@@ -5,15 +5,8 @@ import { apiRequest } from "@/lib/queryClient";
 import { errorMessage, type Me } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 
-/** What deleting means for this person: the family starter takes the whole family with them. */
+/** What deleting means for this parent: the family starter takes the whole family with them. Kids can't delete their own login; a parent removes it. */
 function deleteCopy(me: Me) {
-  if (me.role === "child") {
-    return {
-      title: "Delete your login?",
-      description: "Your login is deleted. Your profile, good days and spins stay with your family, and a parent can help you make a new login later. This can't be undone.",
-      confirmLabel: "Delete my login",
-    };
-  }
   if (me.parentId == null) {
     return {
       title: "Delete your account and family?",
@@ -39,7 +32,7 @@ export function DeleteAccountDialog({ open, onOpenChange, me }: { open: boolean;
       qc.clear();
       qc.setQueryData(["/api/auth/me"], null);
       setLocation("/login");
-      toast({ title: me.role === "child" ? "Your login was deleted" : "Your account was deleted" });
+      toast({ title: "Your account was deleted" });
     },
     onError: (e) => toast({ title: "Couldn't delete", description: errorMessage(e), variant: "destructive" }),
   });

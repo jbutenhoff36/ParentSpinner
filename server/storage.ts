@@ -19,6 +19,9 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** Marks that a family has had its starter wheels, so emptied wheels aren't refilled. */
 export const wheelsSeededKey = (familyId: number) => `wheels_seeded:${familyId}`;
 
+/** Marks that someone has seen (or skipped) the quick tips after their first sign-in. */
+export const tipsSeenKey = (userId: number) => `tips_seen:${userId}`;
+
 // All data access is scoped by "family": the parent user's ID.
 export const storage = {
   // ---- users ----
@@ -87,7 +90,7 @@ export const storage = {
    * - The parent who started a family: the whole family goes (kids' profiles, history, wheels, kid logins).
    *   Callers must first check that no other parent is still in the family.
    * - A parent who joined a family: only their login goes. What they logged stays with the family.
-   * - A kid: only their login goes. Their profile, good days and spins stay with the family.
+   * - A kid's login (removed by a parent): only the login goes. Whatever is left of their profile stays with the family.
    * Returns the IDs of every login that was removed, so their sessions can be ended.
    */
   async deleteAccount(user: User): Promise<number[]> {
@@ -134,7 +137,7 @@ export const storage = {
       }
       // Their settings flags and any saved logins on other devices.
       for (const id of removed) {
-        await tx.delete(appSettings).where(or(like(appSettings.key, `recap_sent:${id}:%`), eq(appSettings.key, wheelsSeededKey(id))));
+        await tx.delete(appSettings).where(or(like(appSettings.key, `recap_sent:${id}:%`), eq(appSettings.key, wheelsSeededKey(id)), eq(appSettings.key, tipsSeenKey(id))));
       }
       await tx.execute(sql`delete from "session" where (sess->>'userId') in (${sql.join(removed.map((id) => sql`${String(id)}`), sql`, `)})`);
       return removed;

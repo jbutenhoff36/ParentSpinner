@@ -246,7 +246,7 @@ export default function ParentHome({ me }: { me: Me }) {
       <ConfirmDialog
         open={dialog?.kind === "remove"} onOpenChange={(o) => !o && close()} destructive
         title={`Remove ${dialog && "kid" in dialog ? dialog.kid.name : ""}?`}
-        description="This deletes their progress, to-dos and history. Their login stops working. This can't be undone."
+        description="This deletes their progress, to-dos, history and their login. This can't be undone."
         confirmLabel="Remove"
         onConfirm={() => dialog?.kind === "remove" && simple.mutate({ url: `/api/children/${dialog.kid.id}`, method: "DELETE", done: `${dialog.kid.name} removed` })}
       />

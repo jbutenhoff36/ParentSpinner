@@ -9,7 +9,7 @@ import { sendPush, pushPublicKey } from "./push";
 import { buildRecap, hasActivity, monthKeyOf, shiftMonth, dayKeyOf } from "./recap";
 import { NOTIFY_CATEGORIES, type NotifyCategory } from "@shared/notify";
 import { z } from "zod";
-import { storage, db } from "./storage";
+import { storage, db, tipsSeenKey } from "./storage";
 import {
   childProfiles, goodDayLog, spinRequests, spins, pendingConsequences, users, pushSubscriptions, bonusRequests, assignedSpins, tradeRequests, appSettings, familyGoals,
   type ChildProfile, type User, type FamilyGoal,
@@ -806,7 +806,14 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
   app.get("/api/auth/me", wrap(async (req, res) => {
     const me = await ensureJoinCode(req.user!);
     const family = me.parentId ? await storage.getUser(me.parentId) : me;
-    res.json({ ...publicUser(me), joinCode: me.role === "parent" ? family?.joinCode ?? null : null, familyStarter: !me.parentId });
+    const [tips] = await db.select().from(appSettings).where(eq(appSettings.key, tipsSeenKey(me.id)));
+    res.json({ ...publicUser(me), joinCode: me.role === "parent" ? family?.joinCode ?? null : null, familyStarter: !me.parentId, tipsSeen: !!tips });
+  }));
+
+  // Quick tips: shown once after the first sign-in; finishing or skipping them marks them seen.
+  app.post("/api/auth/tips-seen", wrap(async (req, res) => {
+    await db.insert(appSettings).values({ key: tipsSeenKey(req.user!.id), value: new Date().toISOString() }).onConflictDoNothing();
+    res.json({ tipsSeen: true });
   }));
 
   // First-time setup guide: done (or skipped) sets the time; done=false shows it again.
@@ -868,6 +875,8 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
   app.post("/api/auth/delete-account", wrap(async (req, res) => {
     body(z.object({ confirm: z.literal(true) }), req.body ?? {});
     const user = req.user!;
+    // Kids' logins belong to the family: a parent removes them (Home > tap the kid > Remove).
+    if (user.role === "child") throw new HttpError(403, "Ask a parent to remove your login");
     if (user.role === "parent" && user.parentId == null) {
       const others = (await familyParents(user.id)).filter((p) => p.id !== user.id);
       if (others.length) {
@@ -894,9 +903,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       sockets.delete(id);
     }
     if (familyId !== user.id) {
-      notifyParents(familyId, "Account deleted", user.role === "child"
-        ? `${name} deleted their KidSpin login. Their profile, good days and spins are still here.`
-        : `${name} deleted their account and left the family.`);
+      notifyParents(familyId, "Account deleted", `${name} deleted their account and left the family.`);
     }
     req.session.destroy(() => {
       res.clearCookie("gsbs.sid");
@@ -1034,7 +1041,14 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
 
   app.delete("/api/children/:id", requireParent, wrap(async (req, res) => {
     const child = await loadChild(req.user!, parseId(req.params.id));
+    const kidLogin = child.childUserId ? await storage.getUser(child.childUserId) : undefined;
     await storage.deleteChildProfile(child.id);
+    // Their login goes too, and every device they're signed in on is signed out.
+    if (kidLogin?.role === "child") {
+      await storage.deleteAccount(kidLogin);
+      sockets.get(kidLogin.id)?.forEach((ws) => ws.close());
+      sockets.delete(kidLogin.id);
+    }
     res.json({ message: "Child deleted" });
   }));
 
