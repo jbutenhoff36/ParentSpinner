@@ -19,7 +19,7 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** Marks that a family has had its starter wheels, so emptied wheels aren't refilled. */
 export const wheelsSeededKey = (familyId: number) => `wheels_seeded:${familyId}`;
 
-/** Marks that someone has seen (or skipped) the quick tips after their first sign-in. */
+/** Which screens' quick tips someone has closed, and whether they turned tips off (shared/tips.ts). */
 export const tipsSeenKey = (userId: number) => `tips_seen:${userId}`;
 
 // All data access is scoped by "family": the parent user's ID.
