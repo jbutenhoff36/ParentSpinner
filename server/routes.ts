@@ -586,8 +586,12 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
   const appUrl = (req: Request) => (process.env.APP_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
   const googleRedirectUri = (req: Request) => `${appUrl(req)}/api/auth/google/callback`;
 
-  app.get("/api/auth/providers", (_req, res) => {
-    res.json({ google: googleEnabled() });
+  // The iPhone and Android apps tag their requests "KidSpinApp" (mobile/capacitor.config.ts).
+  // Google blocks its sign-in inside apps, so the apps offer password sign-in only.
+  const inNativeApp = (req: Request) => /\bKidSpinApp\b/.test(req.get("user-agent") || "");
+
+  app.get("/api/auth/providers", (req, res) => {
+    res.json({ google: googleEnabled() && !inNativeApp(req) });
   });
 
   app.get("/api/auth/google", wrap(async (req, res) => {
