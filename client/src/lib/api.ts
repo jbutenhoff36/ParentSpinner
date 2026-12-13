@@ -16,6 +16,8 @@ export type Me = {
   onboardedAt?: string | null;
   /** Parents: true for the account that started the family. */
   familyStarter?: boolean;
+  /** True once they've finished or skipped the quick tips. */
+  tipsSeen?: boolean;
   /** Kinds of phone notification this person turned off (false). */
   notifyPrefs?: Record<string, boolean>;
 };

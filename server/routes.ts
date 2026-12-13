@@ -9,7 +9,7 @@ import { sendPush, pushPublicKey } from "./push";
 import { buildRecap, hasActivity, monthKeyOf, shiftMonth, dayKeyOf } from "./recap";
 import { NOTIFY_CATEGORIES, type NotifyCategory } from "@shared/notify";
 import { z } from "zod";
-import { storage, db } from "./storage";
+import { storage, db, tipsSeenKey } from "./storage";
 import {
   childProfiles, goodDayLog, spinRequests, spins, pendingConsequences, users, pushSubscriptions, bonusRequests, assignedSpins, tradeRequests, appSettings, familyGoals,
   type ChildProfile, type User, type FamilyGoal,
@@ -135,16 +135,28 @@ function familyIdOf(user: User): number {
   return user.parentId ?? user.id;
 }
 
-function todayKey(): string {
-  // Calendar day in the family's time zone (APP_TIMEZONE, else the server's).
-  return new Date().toLocaleDateString("en-CA", { timeZone: process.env.APP_TIMEZONE || undefined });
+/** The time zone the person's phone or computer is set to (sent with every request), if it's a real one. */
+function requestTimeZone(req: Request): string | undefined {
+  const tz = req.get("x-time-zone");
+  if (!tz || tz.length > 64) return undefined;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return tz;
+  } catch {
+    return undefined;
+  }
+}
+
+function todayKey(timeZone?: string): string {
+  // Calendar day where the person is (their device's time zone), else APP_TIMEZONE, else the server's.
+  return new Date().toLocaleDateString("en-CA", { timeZone: timeZone || process.env.APP_TIMEZONE || undefined });
 }
 
 const dayKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-01-31");
 
 /** Good days can be logged for today or a missed day in the last two weeks. */
-function checkLoggableDay(day: string) {
-  const today = todayKey();
+function checkLoggableDay(day: string, timeZone?: string) {
+  const today = todayKey(timeZone);
   if (day > today) throw new HttpError(400, "You can't log a good day in the future");
   const earliest = new Date(`${today}T12:00:00Z`);
   earliest.setUTCDate(earliest.getUTCDate() - 14);
@@ -794,7 +806,14 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
   app.get("/api/auth/me", wrap(async (req, res) => {
     const me = await ensureJoinCode(req.user!);
     const family = me.parentId ? await storage.getUser(me.parentId) : me;
-    res.json({ ...publicUser(me), joinCode: me.role === "parent" ? family?.joinCode ?? null : null, familyStarter: !me.parentId });
+    const [tips] = await db.select().from(appSettings).where(eq(appSettings.key, tipsSeenKey(me.id)));
+    res.json({ ...publicUser(me), joinCode: me.role === "parent" ? family?.joinCode ?? null : null, familyStarter: !me.parentId, tipsSeen: !!tips });
+  }));
+
+  // Quick tips: shown once after the first sign-in; finishing or skipping them marks them seen.
+  app.post("/api/auth/tips-seen", wrap(async (req, res) => {
+    await db.insert(appSettings).values({ key: tipsSeenKey(req.user!.id), value: new Date().toISOString() }).onConflictDoNothing();
+    res.json({ tipsSeen: true });
   }));
 
   // First-time setup guide: done (or skipped) sets the time; done=false shows it again.
@@ -850,6 +869,46 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     await storage.ensureFamilyDefaults(target.id);
     await storage.getConfiguration(target.id);
     res.json({ message: "Removed" });
+  }));
+
+  // Deleting your own login, from inside the app (app stores require this).
+  app.post("/api/auth/delete-account", wrap(async (req, res) => {
+    body(z.object({ confirm: z.literal(true) }), req.body ?? {});
+    const user = req.user!;
+    // Kids' logins belong to the family: a parent removes them (Home > tap the kid > Remove).
+    if (user.role === "child") throw new HttpError(403, "Ask a parent to remove your login");
+    if (user.role === "parent" && user.parentId == null) {
+      const others = (await familyParents(user.id)).filter((p) => p.id !== user.id);
+      if (others.length) {
+        throw new HttpError(409, "Other parents are still in this family. Remove them under Setup > Parents and guardians first, or ask them to delete their own accounts.");
+      }
+    }
+    const familyId = familyIdOf(user);
+    const name = user.displayName || user.username;
+    let removed: number[];
+    try {
+      removed = await storage.deleteAccount(user);
+    } catch (err) {
+      if (err instanceof Error && err.message === "account still has its own family") {
+        throw new HttpError(409, "This account still has kids of its own. Remove them under Setup first.");
+      }
+      if (err instanceof Error && err.message === "family has other parents") {
+        throw new HttpError(409, "Other parents are still in this family. Remove them under Setup > Parents and guardians first.");
+      }
+      throw err;
+    }
+    // Close their live connections on every device.
+    for (const id of removed) {
+      sockets.get(id)?.forEach((ws) => ws.close());
+      sockets.delete(id);
+    }
+    if (familyId !== user.id) {
+      notifyParents(familyId, "Account deleted", `${name} deleted their account and left the family.`);
+    }
+    req.session.destroy(() => {
+      res.clearCookie("gsbs.sid");
+      res.json({ message: "Account deleted" });
+    });
   }));
 
   app.get("/api/push/key", (_req, res) => {
@@ -982,7 +1041,14 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
 
   app.delete("/api/children/:id", requireParent, wrap(async (req, res) => {
     const child = await loadChild(req.user!, parseId(req.params.id));
+    const kidLogin = child.childUserId ? await storage.getUser(child.childUserId) : undefined;
     await storage.deleteChildProfile(child.id);
+    // Their login goes too, and every device they're signed in on is signed out.
+    if (kidLogin?.role === "child") {
+      await storage.deleteAccount(kidLogin);
+      sockets.get(kidLogin.id)?.forEach((ws) => ws.close());
+      sockets.delete(kidLogin.id);
+    }
     res.json({ message: "Child deleted" });
   }));
 
@@ -999,8 +1065,9 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
   app.post("/api/children/:id/goodday", requireParent, wrap(async (req, res) => {
     const child = await loadChild(req.user!, parseId(req.params.id));
     const required = await goodDaysRequiredFor(familyIdOf(req.user!));
-    const { day = todayKey() } = body(z.object({ day: dayKeySchema.optional() }), req.body ?? {});
-    checkLoggableDay(day);
+    const tz = requestTimeZone(req);
+    const { day = todayKey(tz) } = body(z.object({ day: dayKeySchema.optional() }), req.body ?? {});
+    checkLoggableDay(day, tz);
 
     try {
       const result = await db.transaction(async (tx) => {
@@ -1029,7 +1096,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       });
     } catch (err: any) {
       if (err?.code === "23505") {
-        throw new HttpError(409, day === todayKey() ? "Already logged a good day today" : `Already logged a good day on ${day}`);
+        throw new HttpError(409, day === todayKey(tz) ? "Already logged a good day today" : `Already logged a good day on ${day}`);
       }
       throw err;
     }

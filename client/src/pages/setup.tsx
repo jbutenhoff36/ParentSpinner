@@ -8,6 +8,7 @@ import { InviteCard } from "@/components/invite-card";
 import { FamilyCard } from "@/components/family-card";
 import { FamilyGoalCard } from "@/components/family-goal";
 import { NotificationsSetting, NotifyPrefs } from "@/components/notifications-card";
+import { DeleteAccountDialog } from "@/components/delete-account";
 import { WheelBalanceNotice } from "@/components/wheel-balance";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -207,6 +208,7 @@ function AccountCard({ me }: { me: Me }) {
   const { data: providers } = useQuery<{ google: boolean }>({ queryKey: ["/api/auth/providers"] });
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const setPw = useMutation({
     mutationFn: () => apiRequest("POST", "/api/auth/password", { currentPassword: current || undefined, newPassword: next }),
     onSuccess: () => {
@@ -263,6 +265,20 @@ function AccountCard({ me }: { me: Me }) {
           Save password
         </Button>
       </form>
+      <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-destructive/40 p-4">
+        <div className="flex-1">
+          <p className="font-semibold">Delete account</p>
+          <p className="text-sm text-muted-foreground">
+            {me.parentId == null
+              ? "Deletes your account and everything in this family. Other parents have to leave first."
+              : "Deletes your login. The family keeps its kids and history."}
+          </p>
+        </div>
+        <Button variant="outline" size="sm" className="border-destructive/50 text-destructive hover:bg-destructive/10" onClick={() => setDeleting(true)} data-testid="button-delete-account">
+          Delete
+        </Button>
+      </div>
+      <DeleteAccountDialog open={deleting} onOpenChange={setDeleting} me={me} />
     </Section>
   );
 }

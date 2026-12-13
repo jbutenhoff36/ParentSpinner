@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, like, or, sql } from "drizzle-orm";
 import { db } from "./db";
 import {
-  users, childProfiles, consequences, pendingConsequences, goodDayLog, configurations, spinRequests, spins,
+  users, childProfiles, consequences, appSettings, pendingConsequences, goodDayLog, configurations, spinRequests, spins,
   type User, type InsertUser, type ChildProfile, type Consequence, type PendingConsequence,
   type GoodDayLog, type Configuration, type SpinRequest, type Spin,
   DEFAULT_GOOD_CONSEQUENCES, DEFAULT_BAD_CONSEQUENCES, DEFAULT_FIGHTING_CONSEQUENCES,
@@ -15,6 +15,12 @@ export const DEFAULT_WHEEL_SETTINGS = {
 };
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Marks that a family has had its starter wheels, so emptied wheels aren't refilled. */
+export const wheelsSeededKey = (familyId: number) => `wheels_seeded:${familyId}`;
+
+/** Marks that someone has seen (or skipped) the quick tips after their first sign-in. */
+export const tipsSeenKey = (userId: number) => `tips_seen:${userId}`;
 
 // All data access is scoped by "family": the parent user's ID.
 export const storage = {
@@ -79,6 +85,65 @@ export const storage = {
     });
   },
 
+  /**
+   * Deletes a login for good.
+   * - The parent who started a family: the whole family goes (kids' profiles, history, wheels, kid logins).
+   *   Callers must first check that no other parent is still in the family.
+   * - A parent who joined a family: only their login goes. What they logged stays with the family.
+   * - A kid's login (removed by a parent): only the login goes. Whatever is left of their profile stays with the family.
+   * Returns the IDs of every login that was removed, so their sessions can be ended.
+   */
+  async deleteAccount(user: User): Promise<number[]> {
+    return db.transaction(async (tx) => {
+      let removed: number[];
+      if (user.role === "parent" && user.parentId == null) {
+        const familyId = user.id;
+        const members = await tx.select().from(users).where(eq(users.parentId, familyId));
+        if (members.some((m) => m.role !== "child")) throw new Error("family has other parents");
+        const kidIds = members.map((m) => m.id);
+        removed = [familyId, ...kidIds];
+        const profiles = await tx.select({ id: childProfiles.id }).from(childProfiles)
+          .where(kidIds.length ? or(eq(childProfiles.userId, familyId), inArray(childProfiles.childUserId, kidIds)) : eq(childProfiles.userId, familyId));
+        const profileIds = profiles.map((p) => p.id);
+        if (profileIds.length) {
+          await tx.delete(pendingConsequences).where(inArray(pendingConsequences.childId, profileIds));
+          await tx.delete(goodDayLog).where(inArray(goodDayLog.childId, profileIds));
+          await tx.delete(spinRequests).where(inArray(spinRequests.childId, profileIds));
+          await tx.delete(spins).where(inArray(spins.childId, profileIds));
+        }
+        await tx.delete(spins).where(eq(spins.familyId, familyId));
+        if (profileIds.length) await tx.delete(childProfiles).where(inArray(childProfiles.id, profileIds));
+        await tx.delete(consequences).where(inArray(consequences.userId, removed));
+        await tx.delete(configurations).where(inArray(configurations.userId, removed));
+        if (kidIds.length) await tx.delete(users).where(inArray(users.id, kidIds));
+        await tx.delete(users).where(eq(users.id, familyId));
+      } else {
+        const familyId = user.parentId ?? user.id;
+        removed = [user.id];
+        // Anything left from a family of their own (from before they joined) would be lost: refuse instead.
+        const [ownKid] = await tx.select({ id: childProfiles.id }).from(childProfiles).where(eq(childProfiles.userId, user.id)).limit(1);
+        const [ownMember] = await tx.select({ id: users.id }).from(users).where(eq(users.parentId, user.id)).limit(1);
+        if (ownKid || ownMember) throw new Error("account still has its own family");
+        // Keep the family's history: drop the link to this login, or hand it to the family.
+        await tx.update(childProfiles).set({ childUserId: null }).where(eq(childProfiles.childUserId, user.id));
+        await tx.update(goodDayLog).set({ userId: null }).where(eq(goodDayLog.userId, user.id));
+        await tx.update(pendingConsequences).set({ userId: null }).where(eq(pendingConsequences.userId, user.id));
+        await tx.update(spinRequests).set({ userId: null }).where(eq(spinRequests.userId, user.id));
+        await tx.update(spinRequests).set({ approvedBy: null }).where(eq(spinRequests.approvedBy, user.id));
+        await tx.update(spins).set({ createdBy: familyId }).where(eq(spins.createdBy, user.id));
+        await tx.delete(consequences).where(eq(consequences.userId, user.id));
+        await tx.delete(configurations).where(eq(configurations.userId, user.id));
+        await tx.delete(users).where(eq(users.id, user.id));
+      }
+      // Their settings flags and any saved logins on other devices.
+      for (const id of removed) {
+        await tx.delete(appSettings).where(or(like(appSettings.key, `recap_sent:${id}:%`), eq(appSettings.key, wheelsSeededKey(id)), eq(appSettings.key, tipsSeenKey(id))));
+      }
+      await tx.execute(sql`delete from "session" where (sess->>'userId') in (${sql.join(removed.map((id) => sql`${String(id)}`), sql`, `)})`);
+      return removed;
+    });
+  },
+
   // ---- consequences ----
   async getConsequences(familyId: number, type?: string): Promise<Consequence[]> {
     await this.ensureFamilyDefaults(familyId);
@@ -111,15 +176,24 @@ export const storage = {
           await tx.update(consequences).set({ section: i + 1 }).where(eq(consequences.id, rest[i].id));
         }
       }
+      // A family that empties its wheels on purpose keeps them empty (no starter items coming back).
+      await tx.insert(appSettings).values({ key: wheelsSeededKey(c.userId!), value: new Date().toISOString() }).onConflictDoNothing();
     });
   },
+  /** Gives a brand-new family the starter wheels, once. A family that later empties them stays empty. */
   async ensureFamilyDefaults(familyId: number): Promise<void> {
     const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(consequences)
       .where(eq(consequences.userId, familyId));
     if (count > 0) return;
+    const [seeded] = await db.select().from(appSettings).where(eq(appSettings.key, wheelsSeededKey(familyId)));
+    if (seeded) return;
     const rows = [...DEFAULT_GOOD_CONSEQUENCES, ...DEFAULT_BAD_CONSEQUENCES, ...DEFAULT_FIGHTING_CONSEQUENCES]
       .map((c) => ({ ...c, userId: familyId }));
-    await db.insert(consequences).values(rows);
+    await db.transaction(async (tx) => {
+      const [claimed] = await tx.insert(appSettings).values({ key: wheelsSeededKey(familyId), value: new Date().toISOString() })
+        .onConflictDoNothing().returning();
+      if (claimed) await tx.insert(consequences).values(rows);
+    });
   },
 
   // ---- pending (earned) consequences ----

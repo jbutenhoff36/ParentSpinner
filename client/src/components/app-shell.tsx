@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { Home, Disc3, ListChecks, Settings2, LogOut, Copy, ChevronDown, Download, Share2, Bell, BarChart3 } from "lucide-react";
+import { Home, Disc3, ListChecks, Settings2, LogOut, Copy, ChevronDown, Download, Share2, Bell, BarChart3, Lightbulb } from "lucide-react";
 import { NotificationsDialog } from "@/components/notifications-card";
+import { QuickTipsDialog } from "@/components/quick-tips";
 import { useAssignedSpins } from "@/components/assigned-spins";
 import { BrandMark } from "@/components/brand-mark";
 import { FamilyGoalBanner } from "@/components/family-goal";
@@ -95,6 +96,12 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
   const installer = useInstallAction();
   const [inviting, setInviting] = useState(false);
   const [notifying, setNotifying] = useState(false);
+  // Quick tips open by themselves once, after the first sign-in (parents: after the setup guide).
+  const firstTips = !me.tipsSeen && (me.role === "child" || !!me.onboardedAt) && !location.startsWith("/get-started");
+  const [tipping, setTipping] = useState(false);
+  useEffect(() => {
+    if (firstTips) setTipping(true);
+  }, [firstTips]);
   const isActive = (href: string) => (href === "/" ? location === "/" : location.startsWith(href));
   const name = me.displayName || me.username;
 
@@ -170,6 +177,9 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
                     <Bell /> Notifications
                   </DropdownMenuItem>
                 )}
+                <DropdownMenuItem onClick={() => setTipping(true)} data-testid="button-tips-menu">
+                  <Lightbulb /> Quick tips
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setLocation("/recap")} data-testid="button-recap-menu">
                   <BarChart3 /> Monthly recap
                 </DropdownMenuItem>
@@ -182,6 +192,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
                 <DropdownMenuItem onClick={logout} data-testid="button-logout">
                   <LogOut /> Log out
                 </DropdownMenuItem>
+
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -190,6 +201,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
 
       {installer.dialog}
       <NotificationsDialog open={notifying} onOpenChange={setNotifying} me={me} />
+      <QuickTipsDialog open={tipping} onOpenChange={setTipping} me={me} />
       {me.role === "parent" && <InviteFamilyDialog open={inviting} onOpenChange={setInviting} kidCode={me.joinCode} />}
       <main className="mx-auto max-w-5xl px-4 pb-28 pt-5 md:pb-12 md:pt-8 xl:max-w-6xl">
         {/* The wheel needs the whole screen, so the goal banner sits out the Spin screen. */}

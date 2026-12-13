@@ -18,6 +18,16 @@ async function readBody(res: Response) {
   }
 }
 
+/** The device's time zone, so "today" on the server matches the date on the person's screen. */
+function timeZoneHeader(): Record<string, string> {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return tz ? { "X-Time-Zone": tz } : {};
+  } catch {
+    return {};
+  }
+}
+
 // Login state is a session cookie, so every request just includes credentials.
 export async function apiRequest<T = any>(
   method: string = 'GET',
@@ -25,7 +35,7 @@ export async function apiRequest<T = any>(
   body?: any,
   options?: RequestInit,
 ): Promise<T> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = { "Content-Type": "application/json", ...timeZoneHeader() };
   if (options?.headers) {
     Object.entries(options.headers).forEach(([key, value]) => {
       if (typeof value === 'string') headers[key] = value;
@@ -51,7 +61,7 @@ type UnauthorizedBehavior = "returnNull" | "throw";
 export const getQueryFn: <T>(options: { on401: UnauthorizedBehavior }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
-    const res = await fetch(queryKey[0] as string, { credentials: "include" });
+    const res = await fetch(queryKey[0] as string, { credentials: "include", headers: timeZoneHeader() });
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {
       return null;
     }
