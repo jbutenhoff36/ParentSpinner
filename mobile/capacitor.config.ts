@@ -9,7 +9,7 @@ const config: CapacitorConfig = {
   appId: "com.northernlogic.kidspin",
   appName: "KidSpin",
   webDir: "www",
-  backgroundColor: "#ffffff",
+  backgroundColor: "#0B0B12",
   // The server hides "Sign in with Google" for this tag: Google blocks its
   // sign-in inside apps, and offering it on iPhone would also require Sign in with Apple.
   appendUserAgent: "KidSpinApp",
@@ -20,7 +20,7 @@ const config: CapacitorConfig = {
   },
   android: { allowMixedContent: false },
   plugins: {
-    SplashScreen: { launchShowDuration: 1200, backgroundColor: "#ffffff", showSpinner: false },
+    SplashScreen: { launchShowDuration: 1200, backgroundColor: "#0B0B12", showSpinner: false },
   },
 };
 
