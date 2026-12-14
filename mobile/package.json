@@ -1,0 +1,24 @@
+{
+  "name": "kidspin-app",
+  "private": true,
+  "description": "iPhone and Android app shells for KidSpin. They open the live KidSpin site (see capacitor.config.ts).",
+  "scripts": {
+    "sync": "cap sync",
+    "android": "cap open android",
+    "ios": "cap open ios"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0",
+    "@capacitor/splash-screen": "9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0",
+    "typescript": "5.6.3"
+  }
+}
