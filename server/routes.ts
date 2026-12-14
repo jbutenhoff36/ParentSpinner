@@ -8,6 +8,7 @@ import { and, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { sendPush, pushPublicKey } from "./push";
 import { buildRecap, hasActivity, monthKeyOf, shiftMonth, dayKeyOf } from "./recap";
 import { NOTIFY_CATEGORIES, type NotifyCategory } from "@shared/notify";
+import { TIP_PAGES, parseTips, withSeen, type TipsState } from "@shared/tips";
 import { z } from "zod";
 import { storage, db, tipsSeenKey } from "./storage";
 import {
@@ -807,13 +808,31 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     const me = await ensureJoinCode(req.user!);
     const family = me.parentId ? await storage.getUser(me.parentId) : me;
     const [tips] = await db.select().from(appSettings).where(eq(appSettings.key, tipsSeenKey(me.id)));
-    res.json({ ...publicUser(me), joinCode: me.role === "parent" ? family?.joinCode ?? null : null, familyStarter: !me.parentId, tipsSeen: !!tips });
+    res.json({ ...publicUser(me), joinCode: me.role === "parent" ? family?.joinCode ?? null : null, familyStarter: !me.parentId, tips: parseTips(tips?.value) });
   }));
 
-  // Quick tips: shown once after the first sign-in; finishing or skipping them marks them seen.
+  // Quick tips: each screen's tips show the first time it opens. Closing them marks that screen seen;
+  // { off: true } turns all tips off; { reset: true } (Show tips again) forgets what was seen and turns them back on.
+  const tipsBody = z.union([
+    z.object({ page: z.enum(TIP_PAGES) }).strict(),
+    z.object({ page: z.enum(TIP_PAGES).optional(), off: z.literal(true) }).strict(),
+    z.object({ reset: z.literal(true) }).strict(),
+  ]);
   app.post("/api/auth/tips-seen", wrap(async (req, res) => {
-    await db.insert(appSettings).values({ key: tipsSeenKey(req.user!.id), value: new Date().toISOString() }).onConflictDoNothing();
-    res.json({ tipsSeen: true });
+    const parsed = tipsBody.safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).json({ message: "Unknown tips change" });
+    const key = tipsSeenKey(req.user!.id);
+    const b = parsed.data;
+    let next: TipsState = { seen: [], off: false };
+    if (!("reset" in b)) {
+      const [row] = await db.select().from(appSettings).where(eq(appSettings.key, key));
+      next = parseTips(row?.value);
+      if (b.page) next = withSeen(next, b.page);
+      if ("off" in b) next = { ...next, off: true };
+    }
+    const value = JSON.stringify(next);
+    await db.insert(appSettings).values({ key, value }).onConflictDoUpdate({ target: appSettings.key, set: { value } });
+    res.json({ tips: next });
   }));
 
   // First-time setup guide: done (or skipped) sets the time; done=false shows it again.
