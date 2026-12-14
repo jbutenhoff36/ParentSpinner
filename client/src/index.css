@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    --background: 36 33% 97%;
+    --background: 36 30% 95.5%;
     --foreground: 232 28% 14%;
     --card: 0 0% 100%;
     --card-foreground: 232 28% 14%;
@@ -20,8 +20,8 @@
     --accent-foreground: 252 55% 38%;
     --destructive: 356 72% 52%;
     --destructive-foreground: 0 0% 100%;
-    --border: 36 16% 88%;
-    --input: 36 14% 84%;
+    --border: 36 14% 76%;
+    --input: 36 10% 66%;
     --ring: 252 80% 60%;
     --radius: 1rem;
 
@@ -102,7 +102,7 @@
 
 @layer components {
   .surface {
-    @apply rounded-3xl bg-card text-card-foreground border border-border/70 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_8px_24px_-12px_rgba(16,24,40,0.12)];
+    @apply rounded-3xl bg-card text-card-foreground border border-border shadow-[0_1px_3px_rgba(16,24,40,0.08),0_10px_28px_-12px_rgba(16,24,40,0.18)];
   }
   .dark .surface {
     @apply border-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_10px_30px_-12px_rgba(0,0,0,0.6)];
