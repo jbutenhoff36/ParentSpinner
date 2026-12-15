@@ -9,6 +9,7 @@ import { AuthLayout, KidJoinFields, KidSignIn, rememberFamilyCode, ParentJoinFie
 import { GoogleG } from "@/pages/setup";
 import { apiRequest } from "@/lib/queryClient";
 import { errorMessage, type Me } from "@/lib/api";
+import { startAppGoogleSignIn } from "@/lib/native-google";
 import { cn } from "@/lib/utils";
 
 export default function LoginPage() {
@@ -25,7 +26,7 @@ export default function LoginPage() {
   const [kidSignIn, setKidSignIn] = useState(false);
   const [join, setJoin] = useState<{ code: string; profileId: number | null }>({ code: "", profileId: null });
   const [pjoin, setPjoin] = useState<ParentJoin>({ mode: "new", code: "", valid: true });
-  const { data: providers } = useQuery<{ google: boolean }>({ queryKey: ["/api/auth/providers"] });
+  const { data: providers } = useQuery<{ google: boolean; googleViaBrowser?: boolean }>({ queryKey: ["/api/auth/providers"] });
 
   useEffect(() => {
     if (window.location.search) window.history.replaceState(null, "", "/login");
@@ -89,9 +90,16 @@ export default function LoginPage() {
 
       {providers?.google && (
         <>
-          <Button asChild variant="outline" size="lg" className="mt-5 h-12 w-full text-[15px]" data-testid="button-google">
-            <a href="/api/auth/google"><GoogleG /> Continue with Google</a>
-          </Button>
+          {providers.googleViaBrowser ? (
+            <Button type="button" variant="outline" size="lg" className="mt-5 h-12 w-full text-[15px]" data-testid="button-google"
+              onClick={() => { setError(""); startAppGoogleSignIn().catch(() => setError("Couldn't open Google sign-in. Please try again.")); }}>
+              <GoogleG /> Continue with Google
+            </Button>
+          ) : (
+            <Button asChild variant="outline" size="lg" className="mt-5 h-12 w-full text-[15px]" data-testid="button-google">
+              <a href="/api/auth/google"><GoogleG /> Continue with Google</a>
+            </Button>
+          )}
           <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
             <span className="h-px flex-1 bg-border" /> or with a username <span className="h-px flex-1 bg-border" />
           </div>

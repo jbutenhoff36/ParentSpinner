@@ -10,8 +10,10 @@ const config: CapacitorConfig = {
   appName: "KidSpin",
   webDir: "www",
   backgroundColor: "#0B0B12",
-  // The server hides "Sign in with Google" for this tag: Google blocks its
-  // sign-in inside apps, and offering it on iPhone would also require Sign in with Apple.
+  // The server reads this tag: Google blocks its sign-in inside apps, so the
+  // Android app opens Google in the phone's browser (Browser plugin) and gets the
+  // result back through com.northernlogic.kidspin://auth. The iPhone app hides
+  // Google, because offering it there would also require Sign in with Apple.
   appendUserAgent: "KidSpinApp",
   server: {
     url,
