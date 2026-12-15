@@ -19,7 +19,7 @@ Every pull request that touches `mobile/` builds both shells in GitHub Actions
 
 ## Before the first store upload
 
-- **App ID** is `com.northernlogic.kidspin`, matching IceBuddy. It can't change after the first upload, so confirm the company name first (HardWater uses `com.northlandlogic`).
+- **App ID** is `com.northernlogic.kidspin`, matching IceBuddy. It can't change after the first upload. HardWater uses the same prefix (`com.northernlogic.hardwater`).
 - **Icons and splash** are in place, made from `public/icon.svg`. To redo them after a logo change, replace `mobile/assets/icon-only.png` and `mobile/assets/logo.png` (1024px) and run `npx @capacitor/assets generate --ios --android --iconBackgroundColor "#0B0B12" --splashBackgroundColor "#0B0B12"` in `mobile/`.
 - **Hosting must not sleep**: the apps show an offline page if the server is asleep, and app reviewers will reject an app that doesn't load. Move off Render's free plan first.
 - **Sign-in in the apps** is username and password only. The server hides "Sign in with Google" for requests tagged `KidSpinApp`, because Google blocks its sign-in inside apps, and Apple would also require Sign in with Apple.
