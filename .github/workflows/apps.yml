@@ -25,9 +25,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          # Keep Gradle downloads between runs: Maven Central rate-limits busy runners (HTTP 429).
+          cache: gradle
       - run: npm ci
       - run: npx cap sync android
-      - run: ./gradlew assembleDebug --no-daemon
+      # Retry downloads with a longer back-off when Maven Central answers "Too Many Requests".
+      - run: ./gradlew assembleDebug --no-daemon -Dorg.gradle.internal.repository.max.retries=6 -Dorg.gradle.internal.repository.initial.backoff=2000
         working-directory: mobile/android
       - uses: actions/upload-artifact@v4
         with:
