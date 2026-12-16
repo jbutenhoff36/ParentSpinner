@@ -205,7 +205,7 @@ export function TradeCard() {
 function AccountCard({ me }: { me: Me }) {
   const { toast } = useToast();
   const qc = useQueryClient();
-  const { data: providers } = useQuery<{ google: boolean }>({ queryKey: ["/api/auth/providers"] });
+  const { data: providers } = useQuery<{ google: boolean; googleViaBrowser?: boolean }>({ queryKey: ["/api/auth/providers"] });
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -242,6 +242,8 @@ function AccountCard({ me }: { me: Me }) {
             <Button variant="outline" size="sm" disabled={!me.hasPassword || unlink.isPending} onClick={() => unlink.mutate()} title={me.hasPassword ? "" : "Set a password first"}>
               Disconnect
             </Button>
+          ) : providers.googleViaBrowser ? (
+            <p className="text-sm text-muted-foreground">Connect it on the KidSpin website</p>
           ) : (
             <Button variant="outline" size="sm" asChild data-testid="button-connect-google">
               <a href="/api/auth/google?mode=link">Connect</a>

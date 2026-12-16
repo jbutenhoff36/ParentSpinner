@@ -1,6 +1,6 @@
 import type { Express, NextFunction, Request, RequestHandler, Response } from "express";
 import { createServer, type Server, type IncomingMessage } from "http";
-import { randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual } from "crypto";
+import { createHash, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { WebSocketServer, WebSocket } from "ws";
 import { nanoid } from "nanoid";
@@ -21,6 +21,8 @@ declare module "express-session" {
     userId?: number;
     oauthState?: string;
     oauthMode?: "login" | "link";
+    /** Set when the Android app opened Google sign-in in the phone's browser (PKCE challenge from the app). */
+    oauthAppChallenge?: string;
     googlePending?: { sub: string; email: string | null; name: string | null; at: number };
   }
 }
@@ -600,19 +602,47 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
   const googleRedirectUri = (req: Request) => `${appUrl(req)}/api/auth/google/callback`;
 
   // The iPhone and Android apps tag their requests "KidSpinApp" (mobile/capacitor.config.ts).
-  // Google blocks its sign-in inside apps, so the apps offer password sign-in only.
+  // Google blocks its sign-in inside apps, so the Android app opens it in the phone's browser
+  // and gets the result back through a one-time code (see /api/auth/google/app-exchange).
+  // The iPhone app offers password sign-in only: Apple requires Sign in with Apple next to Google.
   const inNativeApp = (req: Request) => /\bKidSpinApp\b/.test(req.get("user-agent") || "");
+  const inAndroidApp = (req: Request) => inNativeApp(req) && /\bAndroid\b/.test(req.get("user-agent") || "");
+  const APP_RETURN_URL = "com.northernlogic.kidspin://auth";
+  const appLoginKey = (code: string) => `app_login:${code}`;
+  const b64urlSha256 = (text: string) => createHash("sha256").update(text).digest("base64url");
+  const isChallenge = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{43}$/.test(v);
 
   app.get("/api/auth/providers", (req, res) => {
-    res.json({ google: googleEnabled() && !inNativeApp(req) });
+    const android = inAndroidApp(req);
+    res.json({ google: googleEnabled() && (!inNativeApp(req) || android), googleViaBrowser: android });
   });
+
+  /** Page the phone's browser lands on after Google: hands the one-time code back to the app. */
+  function sendBackToApp(res: Response, params: Record<string, string>) {
+    const target = `${APP_RETURN_URL}?${new URLSearchParams(params)}`;
+    const safe = target.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    res.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer").type("html").send(`<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Back to KidSpin</title>
+<style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:#0B0B12;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
+a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-radius:999px;font-weight:700;text-decoration:none}</style></head>
+<body><img src="/icon.svg?v=3" alt="" width="96" height="96" style="border-radius:22%">
+<p>${params.error ? "Google sign-in didn't finish." : "You're signed in with Google."}</p>
+<a id="back" href="${safe}">Back to KidSpin</a>
+<script>setTimeout(function(){location.replace(document.getElementById("back").href)},150)</script>
+</body></html>`);
+  }
 
   app.get("/api/auth/google", wrap(async (req, res) => {
     if (!googleEnabled()) throw new HttpError(404, "Sign in with Google isn't set up yet");
-    const mode = req.query.mode === "link" && req.session.userId ? "link" : "login";
+    const fromApp = req.query.app === "1";
+    if (fromApp && !isChallenge(req.query.challenge)) throw new HttpError(400, "Please update the KidSpin app and try again");
+    const mode = !fromApp && req.query.mode === "link" && req.session.userId ? "link" : "login";
     const state = randomBytes(24).toString("hex");
     req.session.oauthState = state;
     req.session.oauthMode = mode;
+    if (fromApp) req.session.oauthAppChallenge = req.query.challenge as string;
+    else delete req.session.oauthAppChallenge;
     await new Promise<void>((resolve, reject) => req.session.save((e) => (e ? reject(e) : resolve())));
     const params = new URLSearchParams({
       client_id: google.clientId!,
@@ -626,12 +656,16 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
   }));
 
   app.get("/api/auth/google/callback", wrap(async (req, res) => {
-    const fail = (reason: string) => res.redirect(`/login?error=${encodeURIComponent(reason)}`);
+    const appChallenge = req.session.oauthAppChallenge;
+    const fail = (reason: string) => appChallenge
+      ? sendBackToApp(res, { error: reason })
+      : res.redirect(`/login?error=${encodeURIComponent(reason)}`);
     const { code, state, error } = req.query as Record<string, string | undefined>;
     const expected = req.session.oauthState;
     const mode = req.session.oauthMode || "login";
     delete req.session.oauthState;
     delete req.session.oauthMode;
+    delete req.session.oauthAppChallenge;
     if (error) return fail("Google sign-in was cancelled.");
     if (!code || !state || !expected || state.length !== expected.length ||
         !timingSafeEqual(Buffer.from(state), Buffer.from(expected))) {
@@ -658,6 +692,23 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
 
     const [existing] = await db.select().from(users).where(eq(users.googleSub, info.sub));
 
+    if (appChallenge) {
+      // The Android app signs in inside its own screen, not in this browser, so hand it a
+      // one-time code that only the app that started this (holding the PKCE verifier) can use.
+      const pending = existing ? undefined : {
+        sub: info.sub, email: info.email_verified ? info.email ?? null : null, name: info.name ?? null,
+      };
+      const oneTime = randomBytes(32).toString("base64url");
+      const value = JSON.stringify({ challenge: appChallenge, exp: Date.now() + 5 * 60 * 1000, userId: existing?.id, pending });
+      await db.delete(appSettings).where(and(
+        sql`${appSettings.key} LIKE 'app_login:%'`,
+        sql`(${appSettings.value}::json->>'exp')::bigint < ${Date.now()}`,
+      ));
+      await db.insert(appSettings).values({ key: appLoginKey(oneTime), value });
+      await new Promise<void>((resolve, reject) => req.session.save((e) => (e ? reject(e) : resolve())));
+      return sendBackToApp(res, { code: oneTime });
+    }
+
     if (mode === "link" && req.session.userId) {
       if (existing && existing.id !== req.session.userId) {
         return res.redirect("/?google=" + encodeURIComponent("That Google account is already used by another login."));
@@ -681,6 +732,37 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     };
     await new Promise<void>((resolve, reject) => req.session.save((e) => (e ? reject(e) : resolve())));
     res.redirect("/welcome");
+  }));
+
+  /** The Android app trades the one-time code (plus its PKCE verifier) for a session in its own screen. */
+  app.post("/api/auth/google/app-exchange", wrap(async (req, res) => {
+    codeLimit(req.ip || "unknown");
+    const { code, verifier } = body(z.object({
+      code: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+      verifier: z.string().regex(/^[A-Za-z0-9_-]{43,128}$/),
+    }), req.body);
+    const expired = () => new HttpError(400, "That sign-in expired. Please tap Continue with Google again.");
+    const [row] = await db.delete(appSettings).where(eq(appSettings.key, appLoginKey(code))).returning();
+    if (!row) throw expired();
+    const saved = JSON.parse(row.value) as {
+      challenge: string; exp: number; userId?: number;
+      pending?: { sub: string; email: string | null; name: string | null };
+    };
+    const got = Buffer.from(b64urlSha256(verifier));
+    const want = Buffer.from(saved.challenge);
+    if (saved.exp < Date.now() || got.length !== want.length || !timingSafeEqual(got, want)) throw expired();
+
+    if (saved.userId) {
+      const user = await storage.getUser(saved.userId);
+      if (!user) throw expired();
+      await storage.updateUser(user.id, { lastLogin: new Date() });
+      await startSession(req, user.id);
+      return res.json({ next: "/" });
+    }
+    if (!saved.pending) throw expired();
+    req.session.googlePending = { ...saved.pending, at: Date.now() };
+    await new Promise<void>((resolve, reject) => req.session.save((e) => (e ? reject(e) : resolve())));
+    res.json({ next: "/welcome" });
   }));
 
   function pendingGoogle(req: Request) {
