@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    --background: 36 30% 95.5%;
+    --background: 36 18% 90%;
     --foreground: 232 28% 14%;
     --card: 0 0% 100%;
     --card-foreground: 232 28% 14%;
@@ -15,13 +15,15 @@
     --secondary: 252 70% 96%;
     --secondary-foreground: 252 55% 38%;
     --muted: 36 22% 93%;
-    --muted-foreground: 232 10% 44%;
+    --muted-foreground: 232 12% 38%;
     --accent: 252 70% 96%;
     --accent-foreground: 252 55% 38%;
     --destructive: 356 72% 52%;
     --destructive-foreground: 0 0% 100%;
-    --border: 36 14% 76%;
-    --input: 36 10% 66%;
+    --border: 36 10% 68%;
+    --input: 232 10% 52%;
+    /* Outline of cards and kid boxes: at least 3:1 against both the page and the white card (WCAG 1.4.11). */
+    --outline: 232 12% 54%;
     --ring: 252 80% 60%;
     --radius: 1rem;
 
@@ -102,7 +104,7 @@
 
 @layer components {
   .surface {
-    @apply rounded-3xl bg-card text-card-foreground border border-border shadow-[0_1px_3px_rgba(16,24,40,0.08),0_10px_28px_-12px_rgba(16,24,40,0.18)];
+    @apply rounded-3xl bg-card text-card-foreground border border-[hsl(var(--outline))] shadow-[0_1px_2px_rgba(16,24,40,0.10),0_12px_28px_-14px_rgba(16,24,40,0.26)];
   }
   .dark .surface {
     @apply border-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_10px_30px_-12px_rgba(0,0,0,0.6)];
