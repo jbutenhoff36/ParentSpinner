@@ -26,3 +26,8 @@ services:
       # Optional: contact email shown on the Privacy and Terms pages
       - key: VITE_SUPPORT_EMAIL
         sync: false
+      # Who runs KidSpin, shown on the Privacy Policy (children's privacy rules expect it)
+      - key: VITE_OPERATOR_NAME
+        sync: false
+      - key: VITE_OPERATOR_ADDRESS
+        sync: false

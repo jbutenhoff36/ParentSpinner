@@ -16,6 +16,7 @@ import GetStartedPage from "@/pages/get-started";
 import { PrivacyPage, TermsPage } from "@/pages/legal";
 import { AppShell } from "@/components/app-shell";
 import { LoadError } from "@/components/load-error";
+import { ConsentGate } from "@/components/parent-consent";
 import { NotificationProvider, useNotificationContext } from "./context/notification-context";
 import { WebSocketProvider } from "./context/websocket-context";
 import { NotificationCenter } from "./components/ui/notification";
@@ -51,6 +52,8 @@ function SignedIn() {
     );
   }
   const isParent = me.role === "parent";
+  // Parents agree to the privacy notice for their kids before anything else.
+  if (isParent && me.consentNeeded) return <ConsentGate />;
   // New parents land on the setup guide the first time (until they finish or skip it).
   const needsGuide = isParent && !me.onboardedAt;
   return (

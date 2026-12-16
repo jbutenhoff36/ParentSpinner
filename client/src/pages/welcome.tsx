@@ -5,6 +5,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ParentConsent } from "@/components/parent-consent";
 import { AuthLayout, KidJoinFields, ParentJoinFields, RolePicker, readInvite, type ParentJoin, type Role } from "@/components/auth-parts";
 import { apiRequest } from "@/lib/queryClient";
 import { errorMessage, type Me } from "@/lib/api";
@@ -21,6 +22,7 @@ export default function WelcomePage() {
   const [join, setJoin] = useState<{ code: string; profileId: number | null }>({ code: "", profileId: null });
   const [pjoin, setPjoin] = useState<ParentJoin>({ mode: "new", code: "", valid: true });
   const [error, setError] = useState("");
+  const [consent, setConsent] = useState(false);
   const { data, isLoading, isError } = useQuery<Pending>({
     queryKey: ["/api/auth/google/pending"],
     queryFn: () => apiRequest("GET", "/api/auth/google/pending"),
@@ -32,6 +34,7 @@ export default function WelcomePage() {
       parentCode: role === "child" ? join.code : undefined,
       childProfileId: role === "child" ? join.profileId : undefined,
       guardianCode: role === "parent" && pjoin.mode === "join" ? pjoin.code : undefined,
+      consent: role === "parent" ? consent : undefined,
     }),
     onSuccess: (user) => {
       qc.clear();
@@ -54,7 +57,7 @@ export default function WelcomePage() {
   }
 
   const name = username ?? data.suggestedUsername;
-  const ok = name.trim().length >= 3 && (role === "parent" ? pjoin.valid : !!join.profileId);
+  const ok = name.trim().length >= 3 && (role === "parent" ? pjoin.valid && consent : !!join.profileId);
 
   return (
     <AuthLayout>
@@ -74,6 +77,7 @@ export default function WelcomePage() {
           <Input id="welcome-username" value={name} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" data-testid="input-welcome-username" />
           <p className="text-xs text-muted-foreground">Shown to your family. You'll sign in with Google, so no password needed.</p>
         </div>
+        {role === "parent" && <ParentConsent checked={consent} onChange={setConsent} id="welcome-consent" />}
         <Button type="submit" size="lg" className="h-12" disabled={!ok || finish.isPending} data-testid="button-finish-signup">
           {finish.isPending ? <Loader2 className="animate-spin" /> : role === "parent" ? (pjoin.mode === "join" ? "Join this family" : "Create family account") : "Join my family"}
         </Button>
