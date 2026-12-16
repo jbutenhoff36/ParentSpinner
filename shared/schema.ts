@@ -18,6 +18,8 @@ export const users = pgTable("users", {
   notifyOnPending: boolean("notify_on_pending").default(true),
   notifyPrefs: jsonb("notify_prefs").$type<Record<string, boolean>>().default({}).notNull(), // phone notification types this user turned off (false)
   onboardedAt: timestamp("onboarded_at"), // Parents: when they finished (or skipped) the first-time setup guide
+  consentAt: timestamp("consent_at"), // Parents: when they agreed to the privacy notice and consented for their kids
+  consentVersion: text("consent_version"), // Parents: which version of that notice (shared/consent.ts)
   lastLogin: timestamp("last_login").defaultNow(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [

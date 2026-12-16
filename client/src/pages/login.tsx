@@ -5,6 +5,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ParentConsent } from "@/components/parent-consent";
 import { AuthLayout, KidJoinFields, KidSignIn, rememberFamilyCode, ParentJoinFields, RolePicker, readInvite, type ParentJoin, type Role } from "@/components/auth-parts";
 import { GoogleG } from "@/pages/setup";
 import { apiRequest } from "@/lib/queryClient";
@@ -23,6 +24,7 @@ export default function LoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
+  const [consent, setConsent] = useState(false);
   const [kidSignIn, setKidSignIn] = useState(false);
   const [join, setJoin] = useState<{ code: string; profileId: number | null }>({ code: "", profileId: null });
   const [pjoin, setPjoin] = useState<ParentJoin>({ mode: "new", code: "", valid: true });
@@ -51,6 +53,7 @@ export default function LoginPage() {
         parentCode: role === "child" ? join.code : undefined,
         childProfileId: role === "child" ? join.profileId : undefined,
         guardianCode: role === "parent" && pjoin.mode === "join" ? pjoin.code : undefined,
+        consent: role === "parent" ? consent : undefined,
       }),
     onSuccess: (user) => {
       if (role === "child") rememberFamilyCode(join.code);
@@ -62,7 +65,7 @@ export default function LoginPage() {
   const busy = signIn.isPending || signUp.isPending;
   const u = username.trim();
   const canSignUp = role === "parent"
-    ? u.length >= 3 && password.length >= 6 && pjoin.valid
+    ? u.length >= 3 && password.length >= 6 && pjoin.valid && consent
     : (u === "" || u.length >= 3) && password.length >= 4 && !!join.profileId;
 
   return (
@@ -175,6 +178,7 @@ export default function LoginPage() {
                 <Label htmlFor="register-email">Email <span className="font-normal text-muted-foreground">(optional)</span></Label>
                 <Input id="register-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
               </div>
+              <ParentConsent checked={consent} onChange={setConsent} />
             </>
           )}
           <Button type="submit" size="lg" className="mt-1 h-12" disabled={busy || !canSignUp} data-testid="button-register">

@@ -9,6 +9,7 @@ import { sendPush, pushPublicKey } from "./push";
 import { buildRecap, hasActivity, monthKeyOf, shiftMonth, dayKeyOf } from "./recap";
 import { NOTIFY_CATEGORIES, type NotifyCategory } from "@shared/notify";
 import { TIP_PAGES, parseTips, withSeen, type TipsState } from "@shared/tips";
+import { CONSENT_VERSION } from "@shared/consent";
 import { z } from "zod";
 import { storage, db, tipsSeenKey } from "./storage";
 import {
@@ -312,6 +313,13 @@ async function familyParents(familyId: number) {
     .orderBy(users.id);
 }
 
+/** True once a parent or guardian in the family has agreed to the current privacy notice for their kids. */
+async function familyHasConsent(familyId: number) {
+  return (await familyParents(familyId)).some((p) => !!p.consentAt && p.consentVersion === CONSENT_VERSION);
+}
+
+const NEEDS_CONSENT = "A parent needs to agree to KidSpin's privacy notice before kids can join. Ask a parent to sign in to KidSpin first.";
+
 function setupWebSocket(server: Server, sessionMiddleware: RequestHandler) {
   const wss = new WebSocketServer({ noServer: true });
 
@@ -376,6 +384,8 @@ const registerSchema = z.object({
   email: z.string().email().optional().nullable().or(z.literal("")),
   notifyOnSpin: z.boolean().optional().nullable(),
   notifyOnPending: z.boolean().optional().nullable(),
+  // Parents tick "I agree" to the privacy notice (shared/consent.ts) when they sign up.
+  consent: z.boolean().optional().nullable(),
 });
 
 function body<S extends z.ZodTypeAny>(schema: S, data: unknown): z.output<S> {
@@ -518,9 +528,12 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
   async function createAccount(req: Request, data: {
     username: string; passwordHash: string | null; googleSub?: string | null; displayName?: string | null;
     role: "parent" | "child"; parentCode?: string | null; childProfileId?: string | number | null;
-    guardianCode?: string | null;
+    guardianCode?: string | null; consent?: boolean | null;
     email?: string | null; notifyOnSpin?: boolean | null; notifyOnPending?: boolean | null;
   }) {
+    if (data.role === "parent" && data.consent !== true) {
+      throw new HttpError(400, "Please read the privacy notice and tick the box to agree.");
+    }
     if (await storage.getUserByUsername(data.username)) {
       throw new HttpError(409, "That username is already taken");
     }
@@ -535,6 +548,8 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       if (!profile || profile.userId !== parent.id || profile.childUserId) {
         throw new HttpError(400, "Please pick one of your parent's unclaimed child profiles");
       }
+      // Nothing is stored about a kid who makes a login until a parent has agreed for them.
+      if (!(await familyHasConsent(parent.id))) throw new HttpError(403, NEEDS_CONSENT);
       parentId = parent.id;
     }
 
@@ -557,6 +572,9 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     });
     if (data.googleSub || data.displayName) {
       user = (await storage.updateUser(user.id, { googleSub: data.googleSub ?? null, displayName: data.displayName ?? null })) || user;
+    }
+    if (data.role === "parent") {
+      user = (await storage.updateUser(user.id, { consentAt: new Date(), consentVersion: CONSENT_VERSION })) || user;
     }
 
     if (joinedFamily) {
@@ -788,6 +806,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
       parentCode: z.string().optional().nullable(),
       childProfileId: z.union([z.string(), z.number()]).optional().nullable(),
       guardianCode: z.string().optional().nullable(),
+      consent: z.boolean().optional().nullable(),
     }), req.body);
     const [taken] = await db.select({ id: users.id }).from(users).where(eq(users.googleSub, p.sub));
     if (taken) throw new HttpError(409, "This Google account already has a login");
@@ -894,7 +913,19 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
     const me = await ensureJoinCode(req.user!);
     const family = me.parentId ? await storage.getUser(me.parentId) : me;
     const [tips] = await db.select().from(appSettings).where(eq(appSettings.key, tipsSeenKey(me.id)));
-    res.json({ ...publicUser(me), joinCode: me.role === "parent" ? family?.joinCode ?? null : null, familyStarter: !me.parentId, tips: parseTips(tips?.value) });
+    res.json({
+      ...publicUser(me), joinCode: me.role === "parent" ? family?.joinCode ?? null : null, familyStarter: !me.parentId, tips: parseTips(tips?.value),
+      // Parents who haven't agreed to the current privacy notice see it before anything else.
+      consentNeeded: me.role === "parent" && (!me.consentAt || me.consentVersion !== CONSENT_VERSION),
+    });
+  }));
+
+  // A parent agrees to the privacy notice (signed-in parents who joined before it existed, or after it changed).
+  app.post("/api/auth/consent", requireParent, wrap(async (req, res) => {
+    const { version } = body(z.object({ agree: z.literal(true), version: z.string() }), req.body ?? {});
+    if (version !== CONSENT_VERSION) throw new HttpError(409, "The privacy notice just changed. Please reload and read it again.");
+    const user = await storage.updateUser(req.user!.id, { consentAt: new Date(), consentVersion: CONSENT_VERSION });
+    res.json({ consentAt: user?.consentAt ?? null, consentVersion: user?.consentVersion ?? null });
   }));
 
   // Quick tips: each screen's tips show the first time it opens. Closing them marks that screen seen;
@@ -1129,6 +1160,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
   }));
 
   app.post("/api/children", requireParent, wrap(async (req, res) => {
+    if (!(await familyHasConsent(familyIdOf(req.user!)))) throw new HttpError(403, "Please agree to the privacy notice before adding kids.");
     const data = body(z.object({ name: z.string().trim().min(1, "Name is required").max(50), avatar: avatarSchema }), req.body);
     const child = await storage.createChildProfile({ name: data.name, avatar: data.avatar ?? null, userId: familyIdOf(req.user!) });
     res.status(201).json(child);
