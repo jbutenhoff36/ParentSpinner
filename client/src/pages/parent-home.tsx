@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Disc3, Plus, Sparkles, Pencil, SlidersHorizontal, KeyRound, CloudRain, Trash2, Link2, Share2, Brush, Flame } from "lucide-react";
+import { Check, Disc3, Plus, Sparkles, Pencil, SlidersHorizontal, KeyRound, CloudRain, Trash2, Link2, Share2, Brush, Flame, ListChecks, ChevronRight, MoreHorizontal } from "lucide-react";
 import { format, subDays } from "date-fns";
-import type { ChildProfile, GoodDayLog } from "@shared/schema";
+import type { ChildProfile, GoodDayLog, PendingConsequence } from "@shared/schema";
 import { PageHeader } from "@/components/app-shell";
 import ApprovalsInbox from "@/components/ApprovalsInbox";
 import { NotificationsPrompt } from "@/components/notifications-card";
@@ -13,12 +13,15 @@ import { RecapCard } from "@/pages/recap";
 import { KidAvatar } from "@/components/kid-avatar";
 import { LoadError } from "@/components/load-error";
 import { ProgressRing } from "@/components/progress-ring";
-import { KidFormDialog, StatsDialog, PasswordDialog, ConfirmDialog, KidPhotoDialog, type KidAction } from "@/components/kid-dialogs";
+import { KidFormDialog, StatsDialog, PasswordDialog, ConfirmDialog } from "@/components/kid-dialogs";
 import { InviteFamilyDialog } from "@/components/share-invite";
 import { BonusSpinDialog } from "@/components/bonus-spin";
 import { AssignSpinDialog, WaitingBadSpins } from "@/components/assigned-spins";
 import { ConfettiCelebration } from "@/components/ui/confetti-celebration";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { errorMessage, firstName, useChildren, useConfig, dayKey, type Me } from "@/lib/api";
@@ -32,24 +35,10 @@ function greeting() {
 type Dialogs =
   | { kind: "add" } | { kind: "edit"; kid: ChildProfile } | { kind: "stats"; kid: ChildProfile }
   | { kind: "password"; kid: ChildProfile } | { kind: "badday"; kid: ChildProfile } | { kind: "remove"; kid: ChildProfile }
-  | { kind: "undo"; kid: ChildProfile; day: string } | { kind: "photo"; kid: ChildProfile } | { kind: "invite" } | { kind: "bonus"; kid: ChildProfile }
+  | { kind: "undo"; kid: ChildProfile; day: string } | { kind: "invite" } | { kind: "bonus"; kid: ChildProfile }
   | { kind: "assignBad"; kid: ChildProfile } | { kind: "assignBigBad"; kid: ChildProfile } | null;
 
 type MenuKind = "edit" | "stats" | "password" | "badday" | "remove" | "bonus" | "assignBad" | "assignBigBad";
-
-/** The same choices as a kid card's ••• menu, so the photo pop-up can offer them too. */
-function kidActions(kid: ChildProfile, onMenu: (kind: MenuKind) => void): KidAction[] {
-  return [
-    { label: "Give a bonus Good spin", icon: Sparkles, onClick: () => onMenu("bonus"), testId: "photo-action-bonus" },
-    { label: "Give a Bad spin", icon: Brush, onClick: () => onMenu("assignBad"), testId: "photo-action-assign-bad" },
-    { label: "Give a Big Bad spin", icon: Flame, onClick: () => onMenu("assignBigBad"), testId: "photo-action-assign-bigbad" },
-    { label: "Edit name or photo", icon: Pencil, onClick: () => onMenu("edit"), testId: "photo-action-edit" },
-    { label: "Edit spins and good days", icon: SlidersHorizontal, onClick: () => onMenu("stats"), testId: "photo-action-stats" },
-    ...(kid.childUserId ? [{ label: "Reset PIN or password", icon: KeyRound, onClick: () => onMenu("password") }] : []),
-    { label: "Bad day: start count over", icon: CloudRain, onClick: () => onMenu("badday") },
-    { label: "Remove", icon: Trash2, onClick: () => onMenu("remove"), destructive: true },
-  ];
-}
 
 export default function ParentHome({ me }: { me: Me }) {
   const { data: kids = [], isLoading, isError: kidsFailed, refetch: refetchKids, isFetching: kidsFetching } = useChildren();
@@ -209,11 +198,6 @@ export default function ParentHome({ me }: { me: Me }) {
 
       <ConfettiCelebration active={celebrate} duration={4000} onComplete={() => setCelebrate(false)} />
 
-      <KidPhotoDialog
-        open={dialog?.kind === "photo"} onOpenChange={(o) => !o && close()}
-        kid={dialog?.kind === "photo" ? dialog.kid : null} square
-        actions={dialog?.kind === "photo" ? kidActions(dialog.kid, (kind) => setDialog({ kind, kid: dialog.kid } as Dialogs)) : []}
-      />
       <AssignSpinDialog
         key={dialog?.kind === "assignBad" || dialog?.kind === "assignBigBad" ? `${dialog.kind}-${dialog.kid.id}` : "assign"}
         open={dialog?.kind === "assignBad" || dialog?.kind === "assignBigBad"} onOpenChange={(o) => !o && close()}
@@ -269,7 +253,7 @@ function KidCard({
 }: {
   kid: ChildProfile; goal: number; busy: boolean;
   onLog: (day: string) => void; onUndo: (day: string) => void;
-  onMenu: (kind: MenuKind | "photo") => void;
+  onMenu: (kind: MenuKind) => void;
 }) {
   const [, setLocation] = useLocation();
   const { data: logs = [] } = useQuery<GoodDayLog[]>({
@@ -286,7 +270,7 @@ function KidCard({
     <article className="surface flex min-w-0 flex-col p-5" data-testid={`card-child-${kid.id}`}>
       <div className="flex items-center gap-4">
         <button
-          type="button" onClick={() => onMenu("photo")} aria-label={`Open ${kid.name}'s profile`} data-testid={`button-kid-photo-${kid.id}`}
+          type="button" onClick={() => onMenu("edit")} aria-label={`Edit ${kid.name}'s name or photo`} data-testid={`button-kid-photo-${kid.id}`}
           className="group relative shrink-0 rounded-3xl transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
           <KidAvatar name={kid.name} avatar={kid.avatar} className="h-24 w-24 rounded-3xl text-4xl shadow-md md:h-28 md:w-28" />
@@ -299,8 +283,8 @@ function KidCard({
           <p className="flex items-center gap-1 text-xs text-muted-foreground">
             {kid.childUserId ? <><Link2 className="h-3 w-3" /> Has a login</> : "No login yet"}
           </p>
-          <p className="mt-1 text-xs font-medium text-primary">Tap the photo for options</p>
         </div>
+        <KidMenu kid={kid} onMenu={onMenu} />
       </div>
 
       <div className="mt-5 flex items-center gap-4">
@@ -373,6 +357,7 @@ function KidCard({
         </Button>
       </div>
       <WaitingBadSpins kid={kid} />
+      <KidTodos kid={kid} />
       <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
         <Button variant="ghost" size="sm" className="h-auto flex-col gap-1 bg-reward-soft py-2 text-xs text-amber-800 hover:bg-reward-soft/70 dark:text-amber-300" onClick={() => onMenu("bonus")} data-testid={`button-bonus-${kid.id}`}>
           <Sparkles /> Bonus spin
@@ -388,5 +373,74 @@ function KidCard({
         </Button>
       </div>
     </article>
+  );
+}
+
+/** Every choice for one kid, in a clearly labeled menu at the top of their card. */
+function KidMenu({ kid, onMenu }: { kid: ChildProfile; onMenu: (kind: MenuKind) => void }) {
+  const [, setLocation] = useLocation();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm" className="h-10 shrink-0 self-start px-3" data-testid={`button-kid-menu-${kid.id}`} aria-label={`More for ${kid.name}`}>
+          <MoreHorizontal /> More
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuLabel className="truncate">{kid.name}</DropdownMenuLabel>
+        <DropdownMenuGroup>
+          <DropdownMenuItem onClick={() => setLocation(`/todos?child=${kid.id}`)} data-testid={`menu-todos-${kid.id}`}><ListChecks /> See to-dos</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onMenu("bonus")}><Sparkles /> Give a bonus Good spin</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onMenu("assignBad")}><Brush /> Give a Bad spin</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onMenu("assignBigBad")}><Flame /> Give a Big Bad spin</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onMenu("stats")}><SlidersHorizontal /> Edit spins and good days</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onMenu("badday")}><CloudRain /> Bad day: start count over</DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuItem onClick={() => onMenu("edit")}><Pencil /> Edit name or photo</DropdownMenuItem>
+          {kid.childUserId && <DropdownMenuItem onClick={() => onMenu("password")}><KeyRound /> Reset PIN or password</DropdownMenuItem>}
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => onMenu("remove")} className="text-destructive focus:text-destructive" data-testid={`menu-remove-${kid.id}`}><Trash2 /> Remove</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+const TODO_DOT: Record<string, string> = { good: "bg-reward", bad: "bg-chore", fighting: "bg-fight" };
+
+/** A short look at one kid's open to-dos, with a link to their full list. */
+function KidTodos({ kid }: { kid: ChildProfile }) {
+  const { data: pending = [] } = useQuery<PendingConsequence[]>({ queryKey: ["/api/pending"] });
+  const open = pending.filter((p) => !p.completed && p.childId === kid.id);
+  const shown = open.slice(0, 3);
+  return (
+    <Link
+      href={`/todos?child=${kid.id}`}
+      className="mt-3 block rounded-2xl border bg-muted/40 p-3 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      data-testid={`link-kid-todos-${kid.id}`}
+    >
+      <span className="flex items-center gap-2 text-sm font-semibold">
+        <ListChecks className="h-4 w-4 text-primary" aria-hidden="true" />
+        To-dos
+        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary tabular-nums">{open.length}</span>
+        <span className="ml-auto flex items-center text-xs font-semibold text-primary">
+          {open.length > shown.length ? `See all ${open.length}` : "Open list"} <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </span>
+      </span>
+      {shown.length > 0 ? (
+        <ul className="mt-2 grid gap-1">
+          {shown.map((t) => (
+            <li key={t.id} className="flex items-center gap-2 text-sm">
+              <span className={cn("h-2 w-2 shrink-0 rounded-full", TODO_DOT[t.type] || "bg-muted-foreground")} aria-hidden="true" />
+              <span className="truncate">{t.text}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <span className="mt-1 block text-sm text-muted-foreground">Nothing on {kid.name}'s list</span>
+      )}
+    </Link>
   );
 }
