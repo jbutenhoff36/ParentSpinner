@@ -28,6 +28,7 @@ export function ParentConsent({ checked, onChange, id = "parent-consent" }: { ch
           id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)}
           className="mt-0.5 h-5 w-5 shrink-0 accent-primary" data-testid="checkbox-parent-consent"
         />
+        {/* Same words as CONSENT_STATEMENT in shared/consent.ts, which is saved with each version: change both together. */}
         <span>
           I'm a parent or legal guardian, 18 or older. I've read the{" "}
           <a href="/privacy" target="_blank" rel="noopener" className="font-semibold text-primary underline">Privacy Policy</a> and{" "}

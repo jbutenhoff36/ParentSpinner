@@ -15,3 +15,10 @@ export const CONSENT_POINTS = [
   "We use this only to run KidSpin for your family. We don't sell it, show ads or share it with anyone except the services that host the app.",
   "You can change or delete any of it, or delete your family's account, at any time from the app.",
 ];
+
+/**
+ * The words next to the checkbox, as a parent reads them (the component adds links on
+ * "Privacy Policy" and "Terms"). Saved with each version in consent_notices, so keep them identical.
+ */
+export const CONSENT_STATEMENT =
+  "I'm a parent or legal guardian, 18 or older. I've read the Privacy Policy and Terms, and I agree to KidSpin keeping this information about my kids so it can run for my family.";

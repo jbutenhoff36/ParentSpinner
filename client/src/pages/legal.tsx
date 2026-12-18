@@ -3,7 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { APP_NAME } from "@/lib/brand";
 
-const UPDATED = "December 16, 2026";
+const UPDATED = "December 18, 2026";
 // Set these on the host (they're read at build time). Children's privacy rules expect the
 // operator's name and a way to reach them; leave one blank and the page says so plainly.
 const SUPPORT_EMAIL = (import.meta.env.VITE_SUPPORT_EMAIL as string | undefined) || "";
@@ -55,7 +55,7 @@ export function PrivacyPage() {
       <ul>
         <li>Username, a securely hashed password (if you set one), an optional email, and the name you show your family.</li>
         <li>If you use Sign in with Google: your Google account ID, name, and email. We don't get your Google password or anything else in your Google account.</li>
-        <li>When you agreed to this policy, and which version.</li>
+        <li>A record of each time you agree to this policy: when, which version, and whether it was at sign-up or later. We also keep the exact words of each version you saw.</li>
       </ul>
 
       <h2>What we keep about kids</h2>
