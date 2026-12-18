@@ -9,11 +9,11 @@ import { sendPush, pushPublicKey } from "./push";
 import { buildRecap, hasActivity, monthKeyOf, shiftMonth, dayKeyOf } from "./recap";
 import { NOTIFY_CATEGORIES, type NotifyCategory } from "@shared/notify";
 import { TIP_PAGES, parseTips, withSeen, type TipsState } from "@shared/tips";
-import { CONSENT_VERSION } from "@shared/consent";
+import { CONSENT_POINTS, CONSENT_STATEMENT, CONSENT_VERSION } from "@shared/consent";
 import { z } from "zod";
 import { storage, db, tipsSeenKey } from "./storage";
 import {
-  childProfiles, goodDayLog, spinRequests, spins, pendingConsequences, users, pushSubscriptions, bonusRequests, assignedSpins, tradeRequests, appSettings, familyGoals,
+  childProfiles, goodDayLog, spinRequests, spins, pendingConsequences, users, pushSubscriptions, bonusRequests, assignedSpins, tradeRequests, appSettings, familyGoals, consentLog, consentNotices,
   type ChildProfile, type User, type FamilyGoal,
 } from "@shared/schema";
 
@@ -318,6 +318,23 @@ async function familyHasConsent(familyId: number) {
   return (await familyParents(familyId)).some((p) => !!p.consentAt && p.consentVersion === CONSENT_VERSION);
 }
 
+/**
+ * Records a parent agreeing to the current privacy notice: updates their latest agreement and adds a row
+ * to the consent log, which keeps every agreement. The notice's exact wording is saved once per version.
+ */
+type ConsentMethod = "sign_up" | "sign_up_google" | "agree_again";
+async function recordConsent(user: User, method: ConsentMethod): Promise<User> {
+  const agreedAt = new Date();
+  return db.transaction(async (tx) => {
+    await tx.insert(consentNotices)
+      .values({ version: CONSENT_VERSION, wording: { points: [...CONSENT_POINTS], statement: CONSENT_STATEMENT } })
+      .onConflictDoNothing();
+    await tx.insert(consentLog).values({ userId: user.id, familyId: user.parentId ?? user.id, version: CONSENT_VERSION, method, agreedAt });
+    const [updated] = await tx.update(users).set({ consentAt: agreedAt, consentVersion: CONSENT_VERSION }).where(eq(users.id, user.id)).returning();
+    return updated ?? user;
+  });
+}
+
 const NEEDS_CONSENT = "A parent needs to agree to KidSpin's privacy notice before kids can join. Ask a parent to sign in to KidSpin first.";
 
 function setupWebSocket(server: Server, sessionMiddleware: RequestHandler) {
@@ -574,7 +591,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       user = (await storage.updateUser(user.id, { googleSub: data.googleSub ?? null, displayName: data.displayName ?? null })) || user;
     }
     if (data.role === "parent") {
-      user = (await storage.updateUser(user.id, { consentAt: new Date(), consentVersion: CONSENT_VERSION })) || user;
+      user = await recordConsent(user, data.googleSub ? "sign_up_google" : "sign_up");
     }
 
     if (joinedFamily) {
@@ -924,8 +941,8 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
   app.post("/api/auth/consent", requireParent, wrap(async (req, res) => {
     const { version } = body(z.object({ agree: z.literal(true), version: z.string() }), req.body ?? {});
     if (version !== CONSENT_VERSION) throw new HttpError(409, "The privacy notice just changed. Please reload and read it again.");
-    const user = await storage.updateUser(req.user!.id, { consentAt: new Date(), consentVersion: CONSENT_VERSION });
-    res.json({ consentAt: user?.consentAt ?? null, consentVersion: user?.consentVersion ?? null });
+    const user = await recordConsent(req.user!, "agree_again");
+    res.json({ consentAt: user.consentAt ?? null, consentVersion: user.consentVersion ?? null });
   }));
 
   // Quick tips: each screen's tips show the first time it opens. Closing them marks that screen seen;

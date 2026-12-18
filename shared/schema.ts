@@ -264,6 +264,25 @@ export const insertSpinRequestSchema = createInsertSchema(spinRequests).pick({
 export type SpinRequest = typeof spinRequests.$inferSelect;
 export type InsertSpinRequest = z.infer<typeof insertSpinRequestSchema>;
 
+// Parents' privacy-notice agreements: one row each time a parent agrees, never overwritten.
+// Rows go when that parent's account is deleted, like the rest of their information.
+export const consentLog = pgTable("consent_log", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  familyId: integer("family_id").notNull(), // the family they agreed for (the starting parent's user id)
+  version: text("version").notNull(), // consent_notices.version they saw
+  method: text("method").notNull(), // "sign_up", "sign_up_google", "agree_again", or "before_log" (copied from users.consent_at)
+  agreedAt: timestamp("agreed_at").defaultNow().notNull(),
+}, (t) => [index("consent_log_user_idx").on(t.userId), index("consent_log_family_idx").on(t.familyId)]);
+export type ConsentLogEntry = typeof consentLog.$inferSelect;
+
+// The exact wording of each version of the parent privacy notice (shared/consent.ts), saved once per version.
+export const consentNotices = pgTable("consent_notices", {
+  version: text("version").primaryKey(),
+  wording: jsonb("wording").$type<{ points: string[]; statement: string }>().notNull(),
+  firstShownAt: timestamp("first_shown_at").defaultNow().notNull(),
+});
+
 // Login sessions (managed by connect-pg-simple; declared here so drizzle-kit keeps the table)
 export const sessions = pgTable("session", {
   sid: varchar("sid").primaryKey(),
