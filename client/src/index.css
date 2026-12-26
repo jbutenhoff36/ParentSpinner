@@ -150,5 +150,7 @@ main, .text-fit { container-type: inline-size; }
   :is(main, .text-fit) .truncate { white-space: normal; overflow-wrap: anywhere; }
   :is(main, .text-fit) .line-clamp-2 { -webkit-line-clamp: none; }
   :is(main, .text-fit) :is(h1, h2, h3) { overflow-wrap: anywhere; }
+  :is(main, .text-fit) .keep-row.flex { flex-wrap: nowrap; }
+  :is(main, .text-fit) .keep-row > .flex-1 { flex-basis: auto; }
   .under-corner { margin-top: 2.5rem; }
 }

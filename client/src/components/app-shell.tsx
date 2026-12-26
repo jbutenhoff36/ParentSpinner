@@ -110,7 +110,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
         Skip to main content
       </a>
       <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-4 xl:max-w-6xl">
+        <div className="mx-auto flex h-16 max-w-5xl items-center gap-2 px-[clamp(0.5rem,4vw,1rem)] sm:gap-3 xl:max-w-6xl">
           <Link href="/" className="flex min-w-0 items-center gap-2.5 whitespace-nowrap font-extrabold text-[1rem] tracking-tight sm:text-[1.0625rem]">
             <BrandMark className="h-8 w-8 shrink-0" />
             <span className="truncate" data-testid="text-app-name">{APP_NAME}</span>
@@ -135,7 +135,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
             ))}
           </nav>
 
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             <ThemeToggle compact className="w-auto" />
             <DropdownMenu>
               <DropdownMenuTrigger

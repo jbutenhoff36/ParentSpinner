@@ -13,7 +13,7 @@ const OPTIONS: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
 export function ThemeToggle({ className, compact }: { className?: string; compact?: boolean }) {
   const [theme, setTheme] = useTheme();
   return (
-    <div className={cn("flex rounded-xl bg-muted p-1", className)} role="radiogroup" aria-label="Appearance" onKeyDown={choiceKeys}>
+    <div className={cn("keep-row flex rounded-xl bg-muted p-1", className)} role="radiogroup" aria-label="Appearance" onKeyDown={choiceKeys}>
       {OPTIONS.map((o) => (
         <button
           key={o.value}
