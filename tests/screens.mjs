@@ -1,0 +1,93 @@
+// Opens the main screens of the built app in Chrome with a made-up family, saves a picture of each,
+// and checks each one for accessibility problems (axe, WCAG 2.2 A and AA), console errors and sideways scrolling.
+// Run by .github/workflows/screens.yml. Needs playwright-core and axe-core.
+import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { chromium } from "playwright-core";
+import { demoFamily } from "./support/demo.mjs";
+import { makeFamily } from "./support/client.mjs";
+
+const base = process.env.BASE_URL || "http://127.0.0.1:5055";
+const out = process.env.OUT_DIR || "screens";
+mkdirSync(out, { recursive: true });
+const axe = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+
+const fam = await demoFamily(base);
+const fresh = await makeFamily(base, { kids: [] });
+const [robin, sam, alex] = fam.kids;
+const who = { out: null, parent: fam.parent, robin: robin.client, sam: sam.client, alex: alex.client, fresh: fresh.parent };
+
+const SCREENS = [
+  ["login", "out", "/login"],
+  ["signup", "out", "/login", async (p) => { await p.getByRole("tab", { name: "Sign up" }).or(p.getByRole("button", { name: "Sign up" })).first().click(); }],
+  ["privacy", "out", "/privacy"],
+  ["get-started", "fresh", "/"],
+  ["parent-home", "parent", "/"],
+  ["parent-spin", "parent", "/spin"],
+  ["parent-todos", "parent", "/todos"],
+  ["parent-setup", "parent", "/setup"],
+  ["parent-recap", "parent", "/recap"],
+  ["kid-home", "robin", "/"],
+  ["kid-spin", "robin", "/spin"],
+  ["kid-todos", "robin", "/todos"],
+  ["kid-recap", "robin", "/recap"],
+  ["kid-bad-spin", "alex", "/"],
+  ["kid-waiting", "sam", "/spin"],
+];
+const VIEWS = [
+  { name: "phone-light", viewport: { width: 390, height: 844 }, colorScheme: "light" },
+  { name: "phone-dark", viewport: { width: 390, height: 844 }, colorScheme: "dark" },
+  { name: "desktop-light", viewport: { width: 1280, height: 800 }, colorScheme: "light" },
+];
+
+const browser = await chromium.launch({ channel: "chrome" });
+const report = [];
+let serious = 0;
+for (const view of VIEWS) {
+  for (const [name, user, path, act] of SCREENS) {
+    const ctx = await browser.newContext({ viewport: view.viewport, colorScheme: view.colorScheme, deviceScaleFactor: view.viewport.width < 500 ? 2 : 1, hasTouch: view.viewport.width < 500, reducedMotion: "reduce", timezoneId: "America/Chicago" });
+    if (who[user]) {
+      const [n, v] = who[user].cookie.split(/=(.*)/s);
+      await ctx.addCookies([{ name: n, value: v, url: base }]);
+    }
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("console", (m) => m.type() === "error" && errors.push(m.text().slice(0, 200)));
+    page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
+    await page.goto(base + path, { waitUntil: "load" });
+    await page.waitForTimeout(1500);
+    if (act) { await act(page); await page.waitForTimeout(500); }
+    await page.screenshot({ path: `${out}/${view.name}-${name}-1-first.png` });
+    const close = page.getByRole("button", { name: /^(Got it|Close tip.*|Turn off tips)$/ }).first();
+    if (await close.isVisible().catch(() => false)) { await page.getByRole("button", { name: "Turn off tips" }).click().catch(() => {}); await page.waitForTimeout(400); }
+    await page.screenshot({ path: `${out}/${view.name}-${name}.png`, fullPage: true });
+    await page.evaluate(axe);
+    const res = await page.evaluate(async () => {
+      const r = await window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] });
+      return r.violations.map((v) => ({ id: v.id, impact: v.impact, tags: v.tags.filter((t) => t.startsWith("wcag") || t === "best-practice"), nodes: v.nodes.slice(0, 6).map((n) => `${n.target.join(" ")} :: ${(n.any[0]?.message || n.failureSummary || "").slice(0, 160)}`), count: v.nodes.length }));
+    });
+    const extra = await page.evaluate(() => {
+      const small = [];
+      for (const el of document.querySelectorAll("button, a[href], input, select, [role=button], [role=radio], [role=tab], [role=switch]")) {
+        const r = el.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1 || getComputedStyle(el).visibility === "hidden") continue;
+        if (el.closest("p, li") && el.tagName === "A") continue;
+        if (r.height < 32 || r.width < 24) small.push(`${(el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 40)} ${Math.round(r.width)}x${Math.round(r.height)}`);
+      }
+      return { title: document.title, wide: document.documentElement.scrollWidth - window.innerWidth, small: [...new Set(small)].slice(0, 25) };
+    });
+    const wcag = res.filter((v) => v.tags.some((t) => t.startsWith("wcag")));
+    serious += wcag.length;
+    report.push({ screen: `${view.name}/${name}`, ...extra, errors, axe: res });
+    await ctx.close();
+  }
+}
+await browser.close();
+writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 1));
+for (const r of report) {
+  const v = r.axe.map((a) => `${a.id}${a.tags.includes("best-practice") ? "(bp)" : ""}x${a.count}`).join(", ");
+  console.log(`${r.screen.padEnd(28)} axe: ${v || "clean"} | small: ${r.small.length} | errors: ${r.errors.length} | wide: ${r.wide}`);
+}
+console.log(`WCAG problems: ${serious}`);
+const broken = report.some((r) => r.errors.length || r.wide > 0);
+if (process.env.STRICT !== "false" && (serious || broken)) process.exit(1);
