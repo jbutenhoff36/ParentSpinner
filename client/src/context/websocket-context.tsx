@@ -47,8 +47,10 @@ export const WebSocketProvider = ({ children }: { children: ReactNode }) => {
         if (wasConnected) queryClient.invalidateQueries();
         wasConnected = true;
       };
-      ws.onclose = () => {
+      ws.onclose = (event) => {
         setConnected(false);
+        // The password was changed on another device: check whether this one is still signed in.
+        if (event.code === 4001) queryClient.invalidateQueries({ queryKey: ['/api/auth/me'] });
         if (!closedByUs) retryTimer = setTimeout(connect, 3000);
       };
       ws.onerror = () => setConnected(false);

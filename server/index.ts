@@ -1,5 +1,6 @@
 import "./env";
 import express, { type Request, Response, NextFunction } from "express";
+import compression from "compression";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 import path from "path";
@@ -8,10 +9,11 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { pool, db, ensureIndexes } from "./db";
 import { registerRoutes, errorHandler } from "./routes";
 import { initPush } from "./push";
-import { setupVite, serveStatic, log } from "./vite";
+import { setupVite, serveStatic, contentSecurityPolicy, log } from "./vite";
 
 const app = express();
 const isProd = process.env.NODE_ENV === "production";
+app.disable("x-powered-by");
 
 if (isProd) app.set("trust proxy", 1); // hosts like Render/Railway/Fly sit behind a proxy
 
@@ -20,9 +22,14 @@ app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "same-origin");
-  if (isProd) res.setHeader("Strict-Transport-Security", "max-age=15552000");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  if (isProd) {
+    res.setHeader("Strict-Transport-Security", "max-age=15552000");
+    res.setHeader("Content-Security-Policy", contentSecurityPolicy());
+  }
   next();
 });
+app.use(compression());
 
 // Health check for uptime pingers. Answered before sessions, so it never touches the
 // database: pings keep the web app awake while Neon can still pause when nobody is using it.

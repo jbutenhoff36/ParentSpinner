@@ -23,6 +23,9 @@ export const wheelsSeededKey = (familyId: number) => `wheels_seeded:${familyId}`
 export const tipsSeenKey = (userId: number) => `tips_seen:${userId}`;
 
 // All data access is scoped by "family": the parent user's ID.
+/** The database, or a transaction already open on it. */
+type Reader = Pick<typeof db, "select" | "insert">;
+
 export const storage = {
   // ---- users ----
   async getUser(id: number): Promise<User | undefined> {
@@ -74,6 +77,16 @@ export const storage = {
   async updateChildProfile(id: number, data: Partial<ChildProfile>): Promise<ChildProfile | undefined> {
     const [c] = await db.update(childProfiles).set(data).where(eq(childProfiles.id, id)).returning();
     return c;
+  },
+  /** Links a kid's new login to their profile, unless someone else got there first. */
+  async claimChildProfile(id: number, childUserId: number): Promise<boolean> {
+    const rows = await db.update(childProfiles).set({ childUserId })
+      .where(and(eq(childProfiles.id, id), sql`${childProfiles.childUserId} is null`)).returning({ id: childProfiles.id });
+    return rows.length > 0;
+  },
+  /** Signs a person out everywhere, or everywhere except the device that asked (its session id). */
+  async endSessions(userId: number, exceptSid?: string): Promise<void> {
+    await db.execute(sql`delete from "session" where sess->>'userId' = ${String(userId)} and sid <> ${exceptSid ?? ""}`);
   },
   async deleteChildProfile(id: number): Promise<void> {
     await db.transaction(async (tx) => {
@@ -250,8 +263,8 @@ export const storage = {
   },
 
   // ---- spins ----
-  async createSpin(data: Omit<Spin, "createdAt" | "status">): Promise<Spin> {
-    const [s] = await db.insert(spins).values(data).returning();
+  async createSpin(data: Omit<Spin, "createdAt" | "status">, tx: Reader = db): Promise<Spin> {
+    const [s] = await tx.insert(spins).values(data).returning();
     return s;
   },
   async getSpin(id: string): Promise<Spin | undefined> {
@@ -259,8 +272,8 @@ export const storage = {
     return s;
   },
   /** A kid's Good spin that landed but hasn't been sent: open, or waiting on a respin answer. */
-  async getLockedGoodSpin(childId: number, createdBy: number): Promise<Spin | undefined> {
-    const [s] = await db.select().from(spins)
+  async getLockedGoodSpin(childId: number, createdBy: number, tx: Reader = db): Promise<Spin | undefined> {
+    const [s] = await tx.select().from(spins)
       .where(and(eq(spins.childId, childId), eq(spins.createdBy, createdBy), eq(spins.type, "good"), inArray(spins.status, ["open", "respin_asked"])))
       .orderBy(desc(spins.createdAt)).limit(1);
     return s;
@@ -271,8 +284,8 @@ export const storage = {
     const [r] = await db.select().from(spinRequests).where(eq(spinRequests.id, id));
     return r;
   },
-  async countPendingGoodRequests(childId: number): Promise<number> {
-    const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(spinRequests)
+  async countPendingGoodRequests(childId: number, tx: Reader = db): Promise<number> {
+    const [{ count }] = await tx.select({ count: sql<number>`count(*)::int` }).from(spinRequests)
       .where(and(eq(spinRequests.childId, childId), eq(spinRequests.status, "pending"), eq(spinRequests.type, "good")));
     return count;
   },
