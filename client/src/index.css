@@ -135,3 +135,20 @@
   0%, 40% { box-shadow: 0 0 0 4px hsl(var(--primary) / 0.45); }
   100% { box-shadow: 0 0 0 4px hsl(var(--primary) / 0); }
 }
+
+/* Large text (people who set big letters on their phone): once a screen is only about 15 letters
+   of its own text size wide, rows stack and buttons grow so no word is cut off or runs off the side. */
+main, .text-fit { container-type: inline-size; }
+@container (max-width: 15rem) {
+  :is(main, .text-fit) .flex:not(.flex-col) { flex-wrap: wrap; }
+  :is(main, .text-fit) .flex-1 { flex-basis: 7rem; max-width: 100%; }
+  :is(main, .text-fit) ol > .flex-1 { flex-basis: 0; }
+  :is(main, .text-fit) :is(.shrink-0, .inline-flex) { max-width: 100%; }
+  :is(main, .text-fit) .whitespace-nowrap { white-space: normal; height: auto; min-height: 2.75rem; }
+  :is(main, .text-fit) .grid-cols-2, :is(main, .text-fit) .grid-cols-3 { grid-template-columns: minmax(0, 1fr); }
+  :is(main, .text-fit) .grid-cols-4, :is(main, .text-fit) .grid-cols-7 { grid-template-columns: repeat(auto-fit, minmax(3rem, 1fr)); }
+  :is(main, .text-fit) .truncate { white-space: normal; overflow-wrap: anywhere; }
+  :is(main, .text-fit) .line-clamp-2 { -webkit-line-clamp: none; }
+  :is(main, .text-fit) :is(h1, h2, h3) { overflow-wrap: anywhere; }
+  .under-corner { margin-top: 2.5rem; }
+}

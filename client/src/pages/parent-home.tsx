@@ -184,7 +184,7 @@ export default function ParentHome({ me }: { me: Me }) {
       </section>
 
       {kids.length > 0 && (
-        <div className="mt-6 grid gap-4">
+        <div className="mt-6 grid grid-cols-1 gap-4">
           <InstallBanner />
           <NotificationsPrompt role="parent" />
           <RecapCard />
@@ -289,7 +289,7 @@ function KidCard({
       <div className="mt-4 flex items-center gap-4">
         <ProgressRing value={kid.goodDayCount} max={goal} size={72} stroke={8} label={`${kid.goodDayCount} of ${goal} good days`}>
           <span className="text-2xl font-extrabold leading-none tabular-nums" data-testid={`text-good-days-${kid.id}`}>{kid.goodDayCount}</span>
-          <span className="text-[11px] font-semibold text-muted-foreground">of {goal}</span>
+          <span className="text-[0.6875rem] font-semibold text-muted-foreground">of {goal}</span>
         </ProgressRing>
         <div className="min-w-0">
           {kid.earnedSpins > 0 ? (

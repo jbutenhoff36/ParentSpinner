@@ -138,7 +138,7 @@ export default function GetStartedPage({ me }: { me: Me }) {
 function StepHeader({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <div className="mb-6">
-      <h1 className="text-[28px] font-extrabold leading-tight md:text-3xl">{title}</h1>
+      <h1 className="text-[1.75rem] font-extrabold leading-tight md:text-3xl">{title}</h1>
       {children && <div className="mt-2 text-muted-foreground">{children}</div>}
     </div>
   );

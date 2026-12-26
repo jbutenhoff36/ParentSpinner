@@ -57,7 +57,7 @@ function useNav(me: Me): NavItem[] {
 function Badge({ n, tone, className }: { n?: number; tone?: string; className?: string }) {
   if (!n) return null;
   return (
-    <span aria-label={`${n} waiting`} role="img" className={cn("min-w-[1.25rem] h-5 px-1.5 rounded-full text-[11px] font-bold text-white flex items-center justify-center", tone, className)} data-testid="nav-badge">
+    <span aria-label={`${n} waiting`} role="img" className={cn("min-w-[1.25rem] h-5 px-1.5 rounded-full text-[0.6875rem] font-bold text-white flex items-center justify-center", tone, className)} data-testid="nav-badge">
       {n > 99 ? "99+" : n}
     </span>
   );
@@ -111,7 +111,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
       </a>
       <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-4 xl:max-w-6xl">
-          <Link href="/" className="flex min-w-0 items-center gap-2.5 whitespace-nowrap font-extrabold text-[16px] tracking-tight sm:text-[17px]">
+          <Link href="/" className="flex min-w-0 items-center gap-2.5 whitespace-nowrap font-extrabold text-[1rem] tracking-tight sm:text-[1.0625rem]">
             <BrandMark className="h-8 w-8 shrink-0" />
             <span className="truncate" data-testid="text-app-name">{APP_NAME}</span>
           </Link>
@@ -226,9 +226,9 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
                 href={item.href}
                 data-testid={`${item.testId}-mobile`}
                 aria-current={active ? "page" : undefined}
-                className={cn("flex flex-col items-center gap-1 pt-2.5 pb-1 text-[11px] font-semibold", active ? "text-primary" : "text-muted-foreground")}
+                className={cn("flex flex-col items-center gap-1 pt-2.5 pb-1 text-[0.6875rem] font-semibold", active ? "text-primary" : "text-muted-foreground")}
               >
-                <span className={cn("relative flex h-8 w-14 items-center justify-center rounded-full transition-colors", active && "bg-secondary")}>
+                <span className={cn("relative flex h-8 w-14 max-w-full items-center justify-center rounded-full transition-colors", active && "bg-secondary")}>
                   <item.icon className="h-[22px] w-[22px]" aria-hidden="true" />
                   <Badge n={item.badge} tone={item.badgeTone} className="absolute -right-0.5 -top-1 ring-2 ring-background" />
                 </span>
@@ -248,7 +248,7 @@ export function PageHeader({ eyebrow, title, action, children }: { eyebrow?: str
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
         {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
-        <h1 className="text-[28px] font-extrabold leading-tight md:text-3xl">{title}</h1>
+        <h1 className="text-[1.75rem] font-extrabold leading-tight md:text-3xl">{title}</h1>
         {children && <div className="mt-1 text-muted-foreground">{children}</div>}
       </div>
       {action}

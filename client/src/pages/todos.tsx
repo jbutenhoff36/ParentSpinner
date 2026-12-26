@@ -156,7 +156,7 @@ export default function TodosPage({ me }: { me: Me }) {
                       <div className="min-w-0 flex-1 basis-40">
                         <p className="font-bold leading-snug [overflow-wrap:anywhere]">{item.text}</p>
                         <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-                          {isParent && kid && <><KidAvatar name={kid.name} avatar={kid.avatar} className="h-5 w-5 text-[10px] ring-0" />{kidName(item.childId)} ·</>}
+                          {isParent && kid && <><KidAvatar name={kid.name} avatar={kid.avatar} className="h-5 w-5 text-[0.625rem] ring-0" />{kidName(item.childId)} ·</>}
                           {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
                           {inTrade.has(item.id) && <span className="ml-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-secondary-foreground">In a trade</span>}
                         </p>
