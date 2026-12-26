@@ -92,7 +92,7 @@ async function ensureJoinCode(user: User): Promise<User> {
     try {
       return (await storage.updateUser(user.id, { joinCode: newJoinCode() })) || user;
     } catch (err: any) {
-      if (err?.code !== "23505") throw err;
+      if (pgCode(err) !== "23505") throw err;
     }
   }
   throw new Error("Could not create a join code");
@@ -107,7 +107,7 @@ function rateLimiter(limit: number, windowMs: number, message: string) {
       if (v.resetAt <= now) hits.delete(k);
     });
   }, windowMs).unref();
-  return (key: string) => {
+  const hit = (key: string) => {
     const now = Date.now();
     const entry = hits.get(key);
     if (!entry || entry.resetAt <= now) {
@@ -117,9 +117,33 @@ function rateLimiter(limit: number, windowMs: number, message: string) {
     entry.count++;
     if (entry.count > limit) throw new HttpError(429, message);
   };
+  /** Stops here if the limit is already used up, without counting this try (for limits that only count wrong answers). */
+  hit.check = (key: string) => {
+    const entry = hits.get(key);
+    if (entry && entry.resetAt > Date.now() && entry.count >= limit) throw new HttpError(429, message);
+  };
+  return hit;
+}
+
+/**
+ * Whose connection this is, for the limits below. Render has several proxies in front of the app, so the
+ * nearest address is one that every family shares; the outermost proxy puts the real one in its own header.
+ */
+export function clientIp(req: Pick<Request, "ip" | "headers">): string {
+  let ip = req.ip;
+  if (process.env.RENDER) {
+    const first = (v: string | string[] | undefined) => String(v ?? "").split(",")[0].trim();
+    ip = first(req.headers["cf-connecting-ip"]) || first(req.headers["true-client-ip"]) || first(req.headers["x-forwarded-for"]) || ip;
+  }
+  if (!ip) return "unknown";
+  // One home gets a whole block of IPv6 addresses, so count the block.
+  return ip.includes(":") && !ip.includes(".") ? ip.split(":").slice(0, 4).join(":") : ip.slice(0, 64);
 }
 
 const loginLimit = rateLimiter(10, 15 * 60 * 1000, "Too many login attempts. Please wait 15 minutes and try again.");
+// Wrong passwords from one connection across all usernames, and for one username across all connections.
+const wrongByIp = rateLimiter(50, 15 * 60 * 1000, "Too many login attempts. Please wait 15 minutes and try again.");
+const wrongByName = rateLimiter(100, 15 * 60 * 1000, "Too many login attempts. Please wait 15 minutes and try again.");
 const registerLimit = rateLimiter(20, 60 * 60 * 1000, "Too many sign-ups from this device. Please try again later.");
 /** Caps PIN guesses per kid profile from all devices together. */
 const kidPinLimit = rateLimiter(20, 15 * 60 * 1000, "Too many tries. Please wait 15 minutes, or ask a parent to reset your PIN.");
@@ -168,6 +192,24 @@ function checkLoggableDay(day: string, timeZone?: string) {
 }
 
 type Tx = Pick<typeof db, "update" | "select">;
+type ChildTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Runs work about one kid with that kid's row locked, so two quick taps (or two phones)
+ * can't both pass the same check, like "one spin left" or "you haven't asked yet".
+ */
+function withChild<T>(childId: number, work: (tx: ChildTx, child: ChildProfile) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    const [child] = await tx.select().from(childProfiles).where(eq(childProfiles.id, childId)).for("update");
+    if (!child) throw new HttpError(404, "Child not found");
+    return work(tx, child);
+  });
+}
+
+/** The database's own error code, wherever the query library put it. */
+function pgCode(err: any): string | undefined {
+  return err?.code ?? err?.cause?.code;
+}
 
 /**
  * Turns every full set of good days into an earned spin and keeps the rest,
@@ -202,9 +244,13 @@ const wrap =
     fn(req, res).catch(next);
   };
 
+/** The largest ID the database can hold (a 32-bit whole number). */
+const MAX_ID = 2_147_483_647;
+const idSchema = z.coerce.number().int().positive().max(MAX_ID, "Invalid ID");
+
 function parseId(value: string): number {
   const id = Number(value);
-  if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, "Invalid ID");
+  if (!Number.isInteger(id) || id <= 0 || id > MAX_ID) throw new HttpError(400, "Invalid ID");
   return id;
 }
 
@@ -260,6 +306,15 @@ function startSession(req: Request, userId: number): Promise<void> {
       req.session.save((err2) => (err2 ? reject(err2) : resolve()));
     });
   });
+}
+
+/** Tells an open app to check whether it is still signed in. */
+const SIGNED_OUT = 4001;
+
+/** A new password signs the person out on their other devices, so an old sign-in can't keep going. */
+async function signOutElsewhere(userId: number, exceptSid?: string) {
+  await storage.endSessions(userId, exceptSid);
+  sockets.get(userId)?.forEach((ws) => ws.close(SIGNED_OUT)); // each device then checks whether it is still signed in
 }
 
 // ---------- real-time notifications ----------
@@ -337,12 +392,28 @@ async function recordConsent(user: User, method: ConsentMethod): Promise<User> {
 
 const NEEDS_CONSENT = "A parent needs to agree to KidSpin's privacy notice before kids can join. Ask a parent to sign in to KidSpin first.";
 
+/** Live updates are only for KidSpin's own pages, not for another website open in the same browser. */
+function sameSite(req: IncomingMessage) {
+  const origin = req.headers.origin;
+  if (!origin) return true; // not a browser page; it still needs a signed-in cookie
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
+}
+
 function setupWebSocket(server: Server, sessionMiddleware: RequestHandler) {
   const wss = new WebSocketServer({ noServer: true });
 
   server.on("upgrade", (req: IncomingMessage, socket, head) => {
     const path = (req.url || "").split("?")[0];
     if (path !== "/ws") return; // leave other upgrades (e.g. Vite hot reload) alone
+    if (!sameSite(req)) {
+      socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
+      socket.destroy();
+      return;
+    }
 
     // Identify the user from their login session cookie, never from the browser's say-so.
     sessionMiddleware(req as Request, {} as Response, () => {
@@ -396,7 +467,7 @@ const registerSchema = z.object({
   password: z.string().min(4, "Password or PIN must be at least 4 characters").max(200),
   role: z.enum(["parent", "child"]).default("parent"),
   parentCode: z.string().optional().nullable(),
-  childProfileId: z.union([z.string(), z.number()]).optional().nullable(),
+  childProfileId: idSchema.optional().nullable().or(z.literal("").transform(() => null)),
   guardianCode: z.string().optional().nullable(),
   email: z.string().email().optional().nullable().or(z.literal("")),
   notifyOnSpin: z.boolean().optional().nullable(),
@@ -404,6 +475,12 @@ const registerSchema = z.object({
   // Parents tick "I agree" to the privacy notice (shared/consent.ts) when they sign up.
   consent: z.boolean().optional().nullable(),
 });
+
+/** Parents can delete the family and see every kid, so their password has to be longer than a kid's PIN. */
+const PARENT_PASSWORD_MIN = 8;
+function checkParentPassword(password: string) {
+  if (password.length < PARENT_PASSWORD_MIN) throw new HttpError(400, `Password must be at least ${PARENT_PASSWORD_MIN} characters`);
+}
 
 function body<S extends z.ZodTypeAny>(schema: S, data: unknown): z.output<S> {
   const result = schema.safeParse(data);
@@ -560,7 +637,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     if (data.role === "child") {
       const code = normalizeCode(data.parentCode);
       const parent = code ? await storage.getParentByJoinCode(code) : undefined;
-      if (!parent) throw new HttpError(400, "Invalid parent code");
+      if (!parent) throw new HttpError(400, "That kid code doesn't match a family");
       profile = data.childProfileId ? await storage.getChildProfile(Number(data.childProfileId)) : undefined;
       if (!profile || profile.userId !== parent.id || profile.childUserId) {
         throw new HttpError(400, "Please pick one of your parent's unclaimed child profiles");
@@ -574,19 +651,30 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     let joinedFamily: User | undefined;
     if (data.role === "parent" && data.guardianCode) {
       joinedFamily = await storage.getFamilyByGuardianCode(normalizeCode(data.guardianCode));
-      if (!joinedFamily) throw new HttpError(400, "That family invite code doesn't match. Ask for a new one.");
+      if (!joinedFamily) throw new HttpError(400, "That parent invite code doesn't match. Ask for a new one.");
       parentId = joinedFamily.id;
     }
 
-    let user = await storage.createUser({
-      username: data.username,
-      password: data.passwordHash,
-      role: data.role,
-      parentId,
-      email: data.email || null,
-      notifyOnSpin: data.notifyOnSpin ?? true,
-      notifyOnPending: data.notifyOnPending ?? true,
-    });
+    let user: User;
+    try {
+      user = await storage.createUser({
+        username: data.username,
+        password: data.passwordHash,
+        role: data.role,
+        parentId,
+        email: data.email || null,
+        notifyOnSpin: data.notifyOnSpin ?? true,
+        notifyOnPending: data.notifyOnPending ?? true,
+      });
+    } catch (err) {
+      if (pgCode(err) === "23505") throw new HttpError(409, "That username is already taken");
+      throw err;
+    }
+    // Two people can pick the same kid at once: the first one gets the profile.
+    if (profile && !(await storage.claimChildProfile(profile.id, user.id))) {
+      await db.delete(users).where(eq(users.id, user.id));
+      throw new HttpError(409, "Someone just made a login for that kid. Try signing in instead.");
+    }
     if (data.googleSub || data.displayName) {
       user = (await storage.updateUser(user.id, { googleSub: data.googleSub ?? null, displayName: data.displayName ?? null })) || user;
     }
@@ -597,7 +685,6 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     if (joinedFamily) {
       void notifyParents(joinedFamily.id, "New parent in your family", `${user.displayName || user.username} joined and can now help run KidSpin.`, "info", "/", "family");
     } else if (profile) {
-      await storage.updateChildProfile(profile.id, { childUserId: user.id });
       void notifyParents(parentId, "Account linked", `${profile.name} made their own account and can now sign in.`, "info", "/", "family");
     } else {
       user = await ensureJoinCode(user);
@@ -610,8 +697,9 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
   }
 
   app.post("/api/auth/register", wrap(async (req, res) => {
-    registerLimit(req.ip || "unknown");
+    registerLimit(clientIp(req));
     const data = body(registerSchema, req.body);
+    if (data.role === "parent") checkParentPassword(data.password);
     let username = data.username || "";
     if (!username) {
       if (data.role !== "child") throw new HttpError(400, "Username must be at least 3 characters");
@@ -652,11 +740,15 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     res.json({ google: googleEnabled() && (!inNativeApp(req) || android), googleViaBrowser: android });
   });
 
+  // The page's one small script, allowed by its fingerprint: the app's own policy blocks scripts written into a page.
+  const BACK_SCRIPT = `setTimeout(function(){location.replace(document.getElementById("back").href)},150)`;
+  const BACK_POLICY = `default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'sha256-${createHash("sha256").update(BACK_SCRIPT).digest("base64")}'; base-uri 'none'; frame-ancestors 'none'`;
+
   /** Page the phone's browser lands on after Google: hands the one-time code back to the app. */
   function sendBackToApp(res: Response, params: Record<string, string>) {
     const target = `${APP_RETURN_URL}?${new URLSearchParams(params)}`;
     const safe = target.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-    res.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer").type("html").send(`<!DOCTYPE html>
+    res.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer").set("Content-Security-Policy", BACK_POLICY).type("html").send(`<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Back to KidSpin</title>
 <style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:#0B0B12;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
@@ -664,7 +756,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
 <body><img src="/icon.svg?v=3" alt="" width="96" height="96" style="border-radius:22%">
 <p>${params.error ? "Google sign-in didn't finish." : "You're signed in with Google."}</p>
 <a id="back" href="${safe}">Back to KidSpin</a>
-<script>setTimeout(function(){location.replace(document.getElementById("back").href)},150)</script>
+<script>${BACK_SCRIPT}</script>
 </body></html>`);
   }
 
@@ -771,7 +863,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
 
   /** The Android app trades the one-time code (plus its PKCE verifier) for a session in its own screen. */
   app.post("/api/auth/google/app-exchange", wrap(async (req, res) => {
-    codeLimit(req.ip || "unknown");
+    codeLimit(clientIp(req));
     const { code, verifier } = body(z.object({
       code: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
       verifier: z.string().regex(/^[A-Za-z0-9_-]{43,128}$/),
@@ -815,7 +907,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
   }));
 
   app.post("/api/auth/google/complete", wrap(async (req, res) => {
-    registerLimit(req.ip || "unknown");
+    registerLimit(clientIp(req));
     const p = pendingGoogle(req);
     const data = body(z.object({
       username: z.string().trim().min(3, "Username must be at least 3 characters").max(50),
@@ -838,12 +930,18 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
       z.object({ username: z.string().trim().min(1), password: z.string().min(1) }),
       req.body,
     );
-    loginLimit(`${req.ip}|${username.toLowerCase()}`);
+    const ip = clientIp(req);
+    const name = username.toLowerCase();
+    loginLimit(`${ip}|${name}`);
+    wrongByIp.check(ip);
+    wrongByName.check(name);
     const user = await storage.getUserByUsername(username);
     if (user && !user.password) {
       throw new HttpError(401, "This account uses Sign in with Google. Tap \"Continue with Google\" instead.");
     }
     if (!user || !(await verifyPassword(password, user.password!))) {
+      wrongByIp(ip);
+      wrongByName(name);
       throw new HttpError(401, "Wrong username or password");
     }
     // Upgrade any old plain-text password on the way in.
@@ -863,10 +961,10 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
   });
 
   app.get("/api/auth/verify-parent-code", wrap(async (req, res) => {
-    codeLimit(req.ip || "unknown");
+    codeLimit(clientIp(req));
     const code = normalizeCode(req.query.code);
     const parent = code.length === 6 ? await storage.getParentByJoinCode(code) : undefined;
-    if (!parent) throw new HttpError(404, "Invalid parent code");
+    if (!parent) throw new HttpError(404, "That kid code doesn't match a family");
     const unlinked = await storage.getUnlinkedChildProfiles(parent.id);
     res.json({
       valid: true,
@@ -877,7 +975,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
 
   /** Kids in a family who already have a login (for "sign in with family code"). */
   app.get("/api/auth/family-kids", wrap(async (req, res) => {
-    codeLimit(req.ip || "unknown");
+    codeLimit(clientIp(req));
     const code = normalizeCode(req.query.code);
     const parent = code.length === 6 ? await storage.getParentByJoinCode(code) : undefined;
     if (!parent) throw new HttpError(404, "That code doesn't match a family");
@@ -891,23 +989,31 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
   /** Kid sign-in with family code + "which one are you" + PIN (their password). */
   app.post("/api/auth/kid-login", wrap(async (req, res) => {
     const data = body(z.object({
-      code: z.string().min(1, "Enter your family code"),
-      childProfileId: z.coerce.number().int().positive("Pick your name"),
+      code: z.string().min(1, "Enter your kid code"),
+      childProfileId: z.coerce.number().int().positive("Pick your name").max(MAX_ID, "Pick your name"),
       pin: z.string().min(1, "Enter your PIN"),
     }), req.body);
-    loginLimit(`${req.ip}|kid:${data.childProfileId}`);
-    kidPinLimit(String(data.childProfileId));
+    loginLimit(`${clientIp(req)}|kid:${data.childProfileId}`);
+    const ip = clientIp(req);
+    wrongByIp.check(ip);
     const parent = await storage.getParentByJoinCode(normalizeCode(data.code));
     const profile = await storage.getChildProfile(data.childProfileId);
     if (!parent || !profile || profile.userId !== parent.id || !profile.childUserId) {
-      throw new HttpError(401, "Wrong parent code or PIN");
+      wrongByIp(ip);
+      throw new HttpError(401, "Wrong kid code or PIN");
     }
+    // Counted only with the right family code, so a stranger can't lock a kid out by guessing.
+    kidPinLimit.check(String(profile.id));
     const user = await storage.getUser(profile.childUserId);
-    if (!user || user.role !== "child") throw new HttpError(401, "Wrong parent code or PIN");
+    if (!user || user.role !== "child") throw new HttpError(401, "Wrong kid code or PIN");
     if (!user.password) {
       throw new HttpError(401, "This account uses Sign in with Google. Tap \"Continue with Google\" instead.");
     }
-    if (!(await verifyPassword(data.pin, user.password))) throw new HttpError(401, "Wrong parent code or PIN");
+    if (!(await verifyPassword(data.pin, user.password))) {
+      wrongByIp(ip);
+      kidPinLimit(String(profile.id));
+      throw new HttpError(401, "Wrong kid code or PIN");
+    }
     const updates: Partial<User> = { lastLogin: new Date() };
     if (!user.password.startsWith("scrypt:")) updates.password = await hashPassword(data.pin);
     const updated = (await storage.updateUser(user.id, updates)) || user;
@@ -916,17 +1022,15 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
   }));
 
   app.get("/api/auth/verify-guardian-code", wrap(async (req, res) => {
-    codeLimit(req.ip || "unknown");
+    codeLimit(clientIp(req));
     const code = normalizeCode(req.query.code);
     const family = code.length === 8 ? await storage.getFamilyByGuardianCode(code) : undefined;
     if (!family) return res.json({ valid: false });
     res.json({ valid: true, familyOf: family.displayName || family.username });
   }));
 
-  // Everything below needs a logged-in user.
-  app.use("/api", requireAuth);
-
-  app.get("/api/auth/me", wrap(async (req, res) => {
+  // Who is signed in, or null. Signed out is a normal answer here, not an error.
+  app.get("/api/auth/me", (req, res, next) => (req.session.userId ? requireAuth(req, res, next) : void res.json(null)), wrap(async (req, res) => {
     const me = await ensureJoinCode(req.user!);
     const family = me.parentId ? await storage.getUser(me.parentId) : me;
     const [tips] = await db.select().from(appSettings).where(eq(appSettings.key, tipsSeenKey(me.id)));
@@ -936,6 +1040,9 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
       consentNeeded: me.role === "parent" && (!me.consentAt || me.consentVersion !== CONSENT_VERSION),
     });
   }));
+
+  // Everything below needs a logged-in user.
+  app.use("/api", requireAuth);
 
   // A parent agrees to the privacy notice (signed-in parents who joined before it existed, or after it changed).
   app.post("/api/auth/consent", requireParent, wrap(async (req, res) => {
@@ -971,7 +1078,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
 
   // First-time setup guide: done (or skipped) sets the time; done=false shows it again.
   app.post("/api/auth/onboarding", requireParent, wrap(async (req, res) => {
-    const { done } = z.object({ done: z.boolean() }).parse(req.body ?? {});
+    const { done } = body(z.object({ done: z.boolean() }), req.body ?? {});
     const user = await storage.updateUser(req.user!.id, { onboardedAt: done ? new Date() : null });
     res.json({ onboardedAt: user?.onboardedAt ?? null });
   }));
@@ -985,7 +1092,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
       try {
         return (await storage.updateUser(familyId, { guardianCode: newJoinCode(8) }))!.guardianCode!;
       } catch (err: any) {
-        if (err?.code !== "23505") throw err;
+        if (pgCode(err) !== "23505") throw err;
       }
     }
     throw new Error("Could not create a code");
@@ -1021,6 +1128,9 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
     await ensureJoinCode((await storage.getUser(target.id))!);
     await storage.ensureFamilyDefaults(target.id);
     await storage.getConfiguration(target.id);
+    // The invite they joined with stops working, or they could walk straight back in.
+    await storage.updateUser(familyId, { guardianCode: null });
+    await ensureGuardianCode(familyId);
     res.json({ message: "Removed" });
   }));
 
@@ -1089,7 +1199,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
   /** Turn kinds of phone notification on or off for yourself. */
   app.put("/api/auth/notify-prefs", wrap(async (req, res) => {
     const keys = NOTIFY_CATEGORIES.filter((c) => c.role === req.user!.role).map((c) => c.key) as [NotifyCategory, ...NotifyCategory[]];
-    const changes = body(z.record(z.enum(keys), z.boolean()), req.body ?? {});
+    const changes = body(z.partialRecord(z.enum(keys), z.boolean()), req.body ?? {});
     const prefs = { ...(req.user!.notifyPrefs ?? {}), ...changes };
     const user = await storage.updateUser(req.user!.id, { notifyPrefs: prefs });
     res.json({ notifyPrefs: user?.notifyPrefs ?? prefs });
@@ -1109,13 +1219,15 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
   app.post("/api/auth/password", wrap(async (req, res) => {
     const data = body(z.object({
       currentPassword: z.string().optional(),
-      newPassword: z.string().min(6, "Password must be at least 6 characters").max(200),
+      newPassword: z.string().min(4, "Password or PIN must be at least 4 characters").max(200),
     }), req.body);
     const user = req.user!;
+    if (user.role === "parent") checkParentPassword(data.newPassword);
     if (user.password && !(data.currentPassword && (await verifyPassword(data.currentPassword, user.password)))) {
       throw new HttpError(400, "Your current password is wrong");
     }
     await storage.updateUser(user.id, { password: await hashPassword(data.newPassword) });
+    await signOutElsewhere(user.id, req.sessionID);
     res.json({ message: "Password saved" });
   }));
 
@@ -1126,7 +1238,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
         const updated = await storage.updateUser(familyIdOf(req.user!), { joinCode: newJoinCode() });
         return res.json({ joinCode: updated!.joinCode });
       } catch (err: any) {
-        if (err?.code !== "23505") throw err;
+        if (pgCode(err) !== "23505") throw err;
       }
     }
     throw new Error("Could not create a join code");
@@ -1138,6 +1250,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
     if (!child.childUserId) throw new HttpError(400, "This child hasn't made an account yet");
     const { password } = body(z.object({ password: z.string().min(4, "Password must be at least 4 characters").max(200) }), req.body);
     await storage.updateUser(child.childUserId, { password: await hashPassword(password) });
+    await signOutElsewhere(child.childUserId);
     res.json({ message: "Password updated" });
   }));
 
@@ -1249,7 +1362,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
         message: result.isSpinAvailable ? `${child.name} earned a spin!` : "Good day logged",
       });
     } catch (err: any) {
-      if (err?.code === "23505") {
+      if (pgCode(err) === "23505") {
         throw new HttpError(409, day === todayKey(tz) ? "Already logged a good day today" : `Already logged a good day on ${day}`);
       }
       throw err;
@@ -1366,11 +1479,11 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
 
   app.post("/api/pending", requireParent, wrap(async (req, res) => {
     const data = body(z.object({
-      consequenceId: z.coerce.number().int().optional().nullable(),
+      consequenceId: idSchema.optional().nullable(),
       text: z.string().trim().min(1).max(200),
       type: typeSchema,
       section: z.coerce.number().int().min(0).max(50).default(0),
-      childId: z.coerce.number().int(),
+      childId: idSchema,
     }), req.body);
     const child = await loadChild(req.user!, data.childId);
     if (data.consequenceId) await loadConsequence(req.user!, data.consequenceId);
@@ -1412,7 +1525,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
 
   app.post("/api/config", requireParent, wrap(async (req, res) => {
     const data = body(z.object({
-      wheelSettings: z.any().optional(),
+      wheelSettings: z.record(z.string(), z.unknown()).refine((v) => JSON.stringify(v).length <= 20_000, "Those wheel settings are too big").optional(),
       notificationTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/).optional(),
       goodDaysRequired: z.coerce.number().int().min(1).max(60).optional(),
       tradeSpinsRequired: z.coerce.number().int().min(1).max(20).optional(),
@@ -1423,7 +1536,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
     // Lowering the goal can mean some kids have already reached it.
     if (data.goodDaysRequired) {
       for (const c of await storage.getChildProfiles(familyIdOf(req.user!))) {
-        const { newSpins } = await settleSpins(db, c.id, saved.goodDaysRequired);
+        const { newSpins } = await withChild(c.id, (tx) => settleSpins(tx, c.id, saved.goodDaysRequired));
         if (newSpins > 0) notifyUser(c.childUserId, "You earned a spin! 🎉", "Open KidSpin to spin the Good wheel.", "goodDay", "/spin", "spins");
       }
     }
@@ -1433,13 +1546,13 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
   // ----- spins (server picks the result) -----
 
   /** Earned spins not already tied up in a waiting request */
-  async function availableGoodSpins(child: ChildProfile) {
-    return child.earnedSpins - (await storage.countPendingGoodRequests(child.id));
+  async function availableGoodSpins(child: ChildProfile, tx?: ChildTx) {
+    return child.earnedSpins - (await storage.countPendingGoodRequests(child.id, tx));
   }
 
   app.post("/api/spins", wrap(async (req, res) => {
     const user = req.user!;
-    const data = body(z.object({ type: typeSchema, childId: z.coerce.number().int().optional() }), req.body);
+    const data = body(z.object({ type: typeSchema, childId: idSchema.optional() }), req.body);
 
     let child: ChildProfile;
     if (user.role === "child") {
@@ -1452,29 +1565,29 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
       child = await loadChild(user, data.childId);
     }
 
-    if (data.type === "good" && (await availableGoodSpins(child)) <= 0) {
-      throw new HttpError(403, "No earned spins available");
-    }
-
-    // Every spin is a fresh random pick, and a kid's result locks in when the wheel
-    // stops: they send it to a parent, or ask a parent for a respin. No re-rolling.
-    if (user.role === "child" && (await storage.getLockedGoodSpin(child.id, user.id))) {
-      throw new HttpError(409, "Your last spin is locked in. Send it to your parent, or ask for a respin.");
-    }
-
     const options = await storage.getConsequences(familyIdOf(user), data.type);
     if (options.length === 0) throw new HttpError(400, `There are no ${data.type} consequences on this wheel yet`);
     const pick = options[randomInt(options.length)];
 
-    const spin = await storage.createSpin({
-      id: nanoid(21),
-      familyId: familyIdOf(user),
-      childId: child.id,
-      createdBy: user.id,
-      type: pick.type,
-      section: pick.section,
-      consequenceId: pick.id,
-      text: pick.text,
+    const spin = await withChild(child.id, async (tx, fresh) => {
+      if (data.type === "good" && (await availableGoodSpins(fresh, tx)) <= 0) {
+        throw new HttpError(403, "No earned spins available");
+      }
+      // Every spin is a fresh random pick, and a kid's result locks in when the wheel
+      // stops: they send it to a parent, or ask a parent for a respin. No re-rolling.
+      if (user.role === "child" && (await storage.getLockedGoodSpin(child.id, user.id, tx))) {
+        throw new HttpError(409, "Your last spin is locked in. Send it to your parent, or ask for a respin.");
+      }
+      return storage.createSpin({
+        id: nanoid(21),
+        familyId: familyIdOf(user),
+        childId: child.id,
+        createdBy: user.id,
+        type: pick.type,
+        section: pick.section,
+        consequenceId: pick.id,
+        text: pick.text,
+      }, tx);
     });
 
     res.json({
@@ -1498,7 +1611,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
       if (!claimed) throw new HttpError(409, "This spin was already used");
 
       if (spin.type === "good") {
-        const waiting = await storage.countPendingGoodRequests(child.id);
+        const waiting = await storage.countPendingGoodRequests(child.id, tx);
         const [used] = await tx.update(childProfiles)
           .set({ earnedSpins: sql`${childProfiles.earnedSpins} - 1`, lastGoodSpinDate: new Date() })
           .where(and(eq(childProfiles.id, child.id), gt(childProfiles.earnedSpins, waiting)))
@@ -1584,12 +1697,14 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
     }), req.body ?? {});
     const options = await storage.getConsequences(familyIdOf(req.user!), data.type);
     if (options.length === 0) throw new HttpError(400, `Add some ${data.type === "bad" ? "Bad" : "Big Bad"} consequences in Setup first`);
-    const waiting = await db.select({ id: assignedSpins.id }).from(assignedSpins)
-      .where(and(eq(assignedSpins.childId, child.id), eq(assignedSpins.status, "waiting")));
-    if (waiting.length + data.count > 10) throw new HttpError(409, `${child.name} already has ${waiting.length} spins waiting`);
-    const rows = await db.insert(assignedSpins).values(
-      Array.from({ length: data.count }, () => ({ childId: child.id, type: data.type, reason: data.reason || null, assignedBy: req.user!.id })),
-    ).returning();
+    const rows = await withChild(child.id, async (tx) => {
+      const waiting = await tx.select({ id: assignedSpins.id }).from(assignedSpins)
+        .where(and(eq(assignedSpins.childId, child.id), eq(assignedSpins.status, "waiting")));
+      if (waiting.length + data.count > 10) throw new HttpError(409, `${child.name} already has ${waiting.length} spins waiting`);
+      return tx.insert(assignedSpins).values(
+        Array.from({ length: data.count }, () => ({ childId: child.id, type: data.type, reason: data.reason || null, assignedBy: req.user!.id })),
+      ).returning();
+    });
     await resetFamilyStreak(familyIdOf(req.user!), child);
     const wheel = data.type === "bad" ? "Bad" : "Big Bad";
     const what = data.count > 1 ? `${data.count} ${wheel} spins` : `a ${wheel} spin`;
@@ -1787,10 +1902,12 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
     const child = await storage.getChildProfileByUserId(user.id);
     if (!child) throw new HttpError(404, "Your profile isn't linked");
     const { reason } = body(z.object({ reason: z.string().trim().min(1, "Tell your parent what you did").max(300) }), req.body);
-    const [open] = await db.select().from(bonusRequests)
-      .where(and(eq(bonusRequests.childId, child.id), eq(bonusRequests.status, "pending")));
-    if (open) throw new HttpError(409, "You already asked. Wait for your parent to answer.");
-    const [r] = await db.insert(bonusRequests).values({ childId: child.id, userId: user.id, reason }).returning();
+    const r = await withChild(child.id, async (tx) => {
+      const [open] = await tx.select().from(bonusRequests)
+        .where(and(eq(bonusRequests.childId, child.id), eq(bonusRequests.status, "pending")));
+      if (open) throw new HttpError(409, "You already asked. Wait for your parent to answer.");
+      return (await tx.insert(bonusRequests).values({ childId: child.id, userId: user.id, reason }).returning())[0];
+    });
     void notifyParents(child.userId, `${child.name} is asking for a bonus spin`, `"${reason}" Tap to say yes or no.`, "spin", NEEDS_OK_URL, "requests");
     res.status(201).json(r);
   }));
@@ -1851,17 +1968,19 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
     const user = req.user!;
     const child = await storage.getChildProfileByUserId(user.id);
     if (!child) throw new HttpError(404, "Your profile isn't linked");
-    const { itemIds } = body(z.object({ itemIds: z.array(z.coerce.number().int()).min(1).max(20) }), req.body);
+    const { itemIds } = body(z.object({ itemIds: z.array(idSchema).min(1).max(20) }), req.body);
     const ids = Array.from(new Set(itemIds));
     const need = await tradeSize(child.userId!);
     if (ids.length !== need) throw new HttpError(400, `Pick exactly ${need} prize${need === 1 ? "" : "s"} to trade`);
     const { ok, allThere } = await tradeableItems(child.id, ids);
     if (!allThere) throw new HttpError(400, "You can only trade Good prizes that are still on your list");
-    const [open] = await db.select().from(tradeRequests)
-      .where(and(eq(tradeRequests.childId, child.id), eq(tradeRequests.status, "pending")));
-    if (open) throw new HttpError(409, "You already asked for a trade. Wait for your parent to answer.");
     const texts = ids.map((id) => ok.find((p) => p.id === id)!.text);
-    const [r] = await db.insert(tradeRequests).values({ childId: child.id, userId: user.id, itemIds: ids, itemTexts: texts }).returning();
+    const r = await withChild(child.id, async (tx) => {
+      const [open] = await tx.select().from(tradeRequests)
+        .where(and(eq(tradeRequests.childId, child.id), eq(tradeRequests.status, "pending")));
+      if (open) throw new HttpError(409, "You already asked for a trade. Wait for your parent to answer.");
+      return (await tx.insert(tradeRequests).values({ childId: child.id, userId: user.id, itemIds: ids, itemTexts: texts }).returning())[0];
+    });
     void notifyParents(child.userId, `${child.name} wants to trade for a new spin`, `Trading: ${texts.join(", ")}. Tap to say yes or no.`, "spin", NEEDS_OK_URL, "requests");
     res.status(201).json(r);
   }));
@@ -2026,8 +2145,10 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
 }
 
 export function errorHandler(err: any, _req: Request, res: Response, _next: NextFunction) {
-  const status = err instanceof HttpError ? err.status : err.status || err.statusCode || 500;
-  const message = status >= 500 ? "Something went wrong" : err.message || "Request failed";
+  // Values the database can't store (a number that's too big, a broken character) are a bad request, not a crash.
+  const badValue = ["22003", "22021", "22P02", "22P05"].includes(pgCode(err) ?? "");
+  const status = err instanceof HttpError ? err.status : badValue ? 400 : err.status || err.statusCode || 500;
+  const message = status >= 500 ? "Something went wrong" : badValue ? "That can't be saved. Check what you typed." : err.message || "Request failed";
   if (status >= 500) console.error(err);
   if (res.headersSent) return;
   res.status(status).json({ message });

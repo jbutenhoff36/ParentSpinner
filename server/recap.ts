@@ -37,7 +37,7 @@ export type Recap = {
   month: string; // YYYY-MM
   label: string; // "November 2026"
   isCurrent: boolean;
-  /** Days of the month counted so far (all of them for a past month). */
+  /** Days of the month counted so far, starting from the day the first of these kids was added. */
   daysCounted: number;
   family: RecapTotals & { allBadFreeDays: number };
   kids: KidRecap[];
@@ -99,7 +99,7 @@ export async function buildRecap(kids: ChildProfile[], month: string, doneTracke
   const isCurrent = month === current;
   const [y, m] = month.split("-").map(Number);
   const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const daysCounted = month > current ? 0 : isCurrent ? Number(dayKeyOf(now).slice(8, 10)) : daysInMonth;
+  const daysSoFar = month > current ? 0 : isCurrent ? Number(dayKeyOf(now).slice(8, 10)) : daysInMonth;
   const label = new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 
   const ids = kids.map((k) => k.id);
@@ -158,7 +158,7 @@ export async function buildRecap(kids: ChildProfile[], month: string, doneTracke
   }
 
   // Days with no Bad or Big Bad spin, counting only days the kid was in the app.
-  const monthDays = Array.from({ length: daysCounted }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
+  const monthDays = Array.from({ length: daysSoFar }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
   const allBad = new Set<string>();
   const family = { ...emptyTotals(), allBadFreeDays: 0 };
   const kidRecaps: KidRecap[] = kids.map((kid) => {
@@ -175,7 +175,9 @@ export async function buildRecap(kids: ChildProfile[], month: string, doneTracke
     };
   });
   const familyStart = kids.length ? kids.map((k) => dayKeyOf(k.createdAt)).sort()[0] : "9999";
-  family.allBadFreeDays = monthDays.filter((d) => d >= familyStart && !allBad.has(d)).length;
+  const inApp = monthDays.filter((d) => d >= familyStart);
+  const daysCounted = inApp.length;
+  family.allBadFreeDays = inApp.filter((d) => !allBad.has(d)).length;
 
   return { month, label, isCurrent, daysCounted, family, kids: kidRecaps, firstMonth, doneTrackedSince };
 }

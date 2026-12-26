@@ -54,7 +54,7 @@ export function useTipsChange() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (body: { page: TipPage } | { page?: TipPage; off: true } | { reset: true }) =>
-      (await (await apiRequest("POST", "/api/auth/tips-seen", body)).json()) as { tips: TipsState },
+      apiRequest<{ tips: TipsState }>("POST", "/api/auth/tips-seen", body),
     onMutate: (body) =>
       qc.setQueryData(["/api/auth/me"], (old: Me | null | undefined) => {
         if (!old) return old;
@@ -98,7 +98,7 @@ export function PageTips({ me }: { me: Me }) {
   const last = at === list.length - 1;
   return (
     <div
-      role="dialog"
+      role="region"
       aria-labelledby="page-tip-title"
       aria-live="polite"
       data-testid="card-page-tip"
@@ -115,7 +115,7 @@ export function PageTips({ me }: { me: Me }) {
         <button
           type="button"
           aria-label="Close tips"
-          className="-mr-1 -mt-1 rounded-full p-1.5 text-muted-foreground hover:bg-muted"
+          className="-mr-2 -mt-2 flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
           onClick={() => change.mutate({ page })}
           data-testid="button-tip-close"
         >
@@ -123,7 +123,7 @@ export function PageTips({ me }: { me: Me }) {
         </button>
       </div>
       <div className="mt-3 flex items-center gap-2">
-        <button type="button" className="text-xs font-semibold text-muted-foreground hover:underline" onClick={() => change.mutate({ page, off: true })} data-testid="button-tips-off">
+        <button type="button" className="-ml-2 h-9 rounded-full px-2 text-sm font-semibold text-muted-foreground underline" onClick={() => change.mutate({ page, off: true })} data-testid="button-tips-off">
           Turn off tips
         </button>
         {list.length > 1 && <span className="ml-auto text-xs text-muted-foreground">Tip {at + 1} of {list.length}</span>}

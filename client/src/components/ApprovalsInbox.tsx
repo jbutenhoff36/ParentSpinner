@@ -147,7 +147,7 @@ export default function ApprovalsInbox() {
               <Button variant="outline" onClick={() => decideTrade.mutate({ id: t.id, yes: false })} disabled={busy} data-testid={`button-trade-no-${t.id}`}>
                 Not now
               </Button>
-              <Button className="bg-success hover:bg-success/90 shadow-success/30" onClick={() => decideTrade.mutate({ id: t.id, yes: true })} disabled={busy} data-testid={`button-trade-yes-${t.id}`}>
+              <Button className="bg-success text-success-foreground hover:bg-success/90 shadow-success/30" onClick={() => decideTrade.mutate({ id: t.id, yes: true })} disabled={busy} data-testid={`button-trade-yes-${t.id}`}>
                 <Repeat aria-hidden="true" /> Trade
               </Button>
             </div>
@@ -171,7 +171,7 @@ export default function ApprovalsInbox() {
               <Button variant="outline" onClick={() => decideRespin.mutate({ id: r.spinId, yes: false })} disabled={busy} data-testid={`button-respin-no-${r.spinId}`}>
                 No respin
               </Button>
-              <Button className="bg-success hover:bg-success/90 shadow-success/30" onClick={() => decideRespin.mutate({ id: r.spinId, yes: true })} disabled={busy} data-testid={`button-respin-yes-${r.spinId}`}>
+              <Button className="bg-success text-success-foreground hover:bg-success/90 shadow-success/30" onClick={() => decideRespin.mutate({ id: r.spinId, yes: true })} disabled={busy} data-testid={`button-respin-yes-${r.spinId}`}>
                 <RotateCcw aria-hidden="true" /> Let them respin
               </Button>
             </div>
@@ -195,7 +195,7 @@ export default function ApprovalsInbox() {
               <Button variant="outline" onClick={() => decide.mutate({ id: a.id, yes: false })} disabled={busy} data-testid={`button-bonus-no-${a.id}`}>
                 Not now
               </Button>
-              <Button className="bg-success hover:bg-success/90 shadow-success/30" onClick={() => decide.mutate({ id: a.id, yes: true })} disabled={busy} data-testid={`button-bonus-yes-${a.id}`}>
+              <Button className="bg-success text-success-foreground hover:bg-success/90 shadow-success/30" onClick={() => decide.mutate({ id: a.id, yes: true })} disabled={busy} data-testid={`button-bonus-yes-${a.id}`}>
                 <Sparkles aria-hidden="true" /> Give a spin
               </Button>
             </div>
@@ -222,7 +222,7 @@ export default function ApprovalsInbox() {
               <Button variant="outline" onClick={() => reject.mutate(r.id)} disabled={busy} data-testid={`button-reject-${r.id}`}>
                 Not now
               </Button>
-              <Button className="bg-success hover:bg-success/90 shadow-success/30" onClick={() => approve.mutate(r.id)} disabled={busy} data-testid={`button-approve-${r.id}`}>
+              <Button className="bg-success text-success-foreground hover:bg-success/90 shadow-success/30" onClick={() => approve.mutate(r.id)} disabled={busy} data-testid={`button-approve-${r.id}`}>
                 <Check aria-hidden="true" /> Approve
               </Button>
             </div>

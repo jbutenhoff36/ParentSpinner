@@ -10,11 +10,11 @@ import { KidPhotoDialog } from "@/components/kid-dialogs";
 import { AskBonusSpin } from "@/components/bonus-spin";
 import { TradeForSpin } from "@/components/trade-spin";
 import { KidBadSpinsCard } from "@/components/assigned-spins";
-import { RecapCard } from "@/pages/recap";
+import { RecapCard } from "@/components/recap-card";
 import { Button } from "@/components/ui/button";
 import { NotificationsPrompt } from "@/components/notifications-card";
 import { InstallBanner } from "@/components/install-app";
-import { useChildren, useConfig, firstName, errorMessage, type Me } from "@/lib/api";
+import { useChildren, useConfig, errorMessage, type Me } from "@/lib/api";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { shrinkPhoto } from "@/lib/avatar";
 import { useToast } from "@/hooks/use-toast";
@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 
 const ICON: Record<string, typeof Gift> = { good: Gift, bad: Brush, fighting: Flame };
 
-export default function KidHome({ me }: { me: Me }) {
+export default function KidHome(_props: { me: Me }) {
   const { data: kids = [], isLoading, isError: kidsFailed, refetch: refetchKids, isFetching: kidsFetching } = useChildren();
   const { goodDaysRequired: goal } = useConfig();
   const { data: mine = [] } = useQuery<SpinRequest[]>({ queryKey: ["/api/spinrequests/mine"], refetchInterval: 15000 });
@@ -58,28 +58,28 @@ export default function KidHome({ me }: { me: Me }) {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#6D4AFF] via-[#8B5CF6] to-[#EC4899] p-6 text-white shadow-xl shadow-primary/20 md:p-8">
+      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#5B3DF0] via-[#7C3AED] to-[#BE2575] p-6 text-white shadow-xl shadow-primary/20 md:p-8">
         <Star className="absolute -right-6 -top-6 h-40 w-40 rotate-12 text-white/10" aria-hidden="true" />
         <div className="relative flex items-center gap-3">
           <button type="button" onClick={() => setPhoto(true)} aria-label="See or change my picture" data-testid="button-my-photo" className="shrink-0 rounded-3xl transition-transform hover:scale-[1.03]">
             <KidAvatar name={kid.name} avatar={kid.avatar} className="h-24 w-24 rounded-3xl text-4xl shadow-lg ring-4 ring-white/50" />
           </button>
           <div>
-            <p className="text-sm text-white/80">Hi</p>
-            <h1 className="text-3xl font-extrabold">{firstName(me) || kid.name}!</h1>
+            <p className="text-sm font-semibold">Hi</p>
+            <h1 className="text-3xl font-extrabold">{kid.name}!</h1>
           </div>
         </div>
 
         <div className="relative mt-6 flex items-center gap-5">
           <ProgressRing value={kid.goodDayCount} max={goal} size={112} stroke={10} className="[&_circle:first-child]:stroke-white/25 [&_circle:last-child]:stroke-white" label={`${kid.goodDayCount} of ${goal} good days`}>
             <span className="text-4xl font-extrabold leading-none tabular-nums">{kid.goodDayCount}</span>
-            <span className="text-xs font-semibold text-white/80">of {goal}</span>
+            <span className="text-xs font-semibold">of {goal}</span>
           </ProgressRing>
           <div>
             <p className="text-lg font-bold leading-snug" data-testid="text-good-days">
               {kid.goodDayCount} of {goal} good days
             </p>
-            <p className="text-white/85">{left === 1 ? "Just 1 more for a spin!" : `${left} more for your next spin`}</p>
+            <p>{left === 1 ? "Just 1 more for a spin!" : `${left} more for your next spin`}</p>
           </div>
         </div>
 
@@ -100,14 +100,10 @@ export default function KidHome({ me }: { me: Me }) {
       </section>
 
       <KidBadSpinsCard />
-      <InstallBanner />
-      <NotificationsPrompt role="child" />
-      <RecapCard />
-
       <section>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-bold">My list</h2>
-          <Link href="/todos" className="flex items-center text-sm font-semibold text-primary">See all <ChevronRight className="h-4 w-4" /></Link>
+          <Link href="/todos" className="-mr-2 flex min-h-11 items-center rounded-full px-2 text-sm font-semibold text-primary" aria-label="See all of my list">See all <ChevronRight className="h-4 w-4" /></Link>
         </div>
         {open.length === 0 ? (
           <p className="surface p-5 text-muted-foreground">Nothing on your list right now.</p>
@@ -117,7 +113,7 @@ export default function KidHome({ me }: { me: Me }) {
               const Icon = ICON[i.type] || Gift;
               return (
                 <li key={i.id} className="surface flex items-center gap-3 p-4">
-                  <span className={cn("flex h-10 w-10 items-center justify-center rounded-xl", i.type === "good" ? "bg-reward-soft text-amber-600" : i.type === "bad" ? "bg-chore-soft text-sky-600" : "bg-fight-soft text-rose-600")}>
+                  <span className={cn("flex h-10 w-10 items-center justify-center rounded-xl", i.type === "good" ? "bg-reward-soft text-amber-700 dark:text-amber-300" : i.type === "bad" ? "bg-chore-soft text-sky-700 dark:text-sky-300" : "bg-fight-soft text-rose-700 dark:text-rose-300")}>
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <span className="font-semibold">{i.text}</span>
@@ -128,6 +124,10 @@ export default function KidHome({ me }: { me: Me }) {
         )}
         <TradeForSpin className="mt-3 h-auto min-h-12 w-full whitespace-normal py-3" />
       </section>
+
+      <RecapCard />
+      <InstallBanner />
+      <NotificationsPrompt role="child" />
       <KidPhotoDialog
         open={photo} onOpenChange={setPhoto} kid={kid} square
         actions={[

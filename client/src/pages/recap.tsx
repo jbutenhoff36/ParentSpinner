@@ -1,6 +1,6 @@
 import { Link, useLocation, useSearch } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Gift, Brush, Flame, CalendarCheck, Check, Repeat2, Sparkles, Sun, BarChart3 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Gift, Brush, Flame, CalendarCheck, Check, Repeat2, Sparkles, Sun } from "lucide-react";
 import { PageHeader } from "@/components/app-shell";
 import { KidAvatar } from "@/components/kid-avatar";
 import { LoadError } from "@/components/load-error";
@@ -37,22 +37,26 @@ const STATS: { key: keyof Totals; label: string; icon: typeof Gift; tone: string
 
 function StatGrid({ totals, compact }: { totals: Totals; compact?: boolean }) {
   return (
-    <dl className={cn("grid gap-2", compact ? "grid-cols-4" : "grid-cols-2 sm:grid-cols-4")}>
+    <dl className={cn("grid gap-2", compact ? "grid-cols-4" : "grid-cols-2 lg:grid-cols-4")}>
       {STATS.map((s) => (
-        <div key={s.key} className={cn("rounded-2xl border bg-card", compact ? "p-2.5 text-center" : "flex items-center gap-3 p-3")} data-testid={`stat-${s.key}`}>
-          {!compact && (
-            <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", s.tone)}>
-              <s.icon className="h-5 w-5" aria-hidden="true" />
-            </span>
-          )}
-          <div className="min-w-0">
-            <dd className={cn("font-extrabold tabular-nums leading-none", compact ? "text-xl" : "text-2xl")}>{totals[s.key]}</dd>
-            <dt className={cn("mt-1 text-muted-foreground", compact ? "text-[11px] leading-tight" : "text-xs")}>{s.label}</dt>
-          </div>
+        <div key={s.key} className={cn("relative flex min-w-0 flex-col-reverse justify-end rounded-2xl border bg-card", compact ? "p-2.5 text-center" : "min-h-16 py-3 pl-16 pr-3")} data-testid={`stat-${s.key}`}>
+          <dt className={cn("mt-1 text-xs text-muted-foreground", compact && "leading-tight")}>
+            {!compact && (
+              <span className={cn("absolute left-3 top-3 flex h-10 w-10 items-center justify-center rounded-xl", s.tone)}>
+                <s.icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+            )}
+            {s.label}
+          </dt>
+          <dd className={cn("font-extrabold tabular-nums leading-none", compact ? "text-xl" : "text-2xl")}>{totals[s.key]}</dd>
         </div>
       ))}
     </dl>
   );
+}
+
+function PrizesHeading({ under: Tag, children }: { under: "h2" | "h3" | "h4"; children: React.ReactNode }) {
+  return <Tag className="eyebrow mb-2">{children}</Tag>;
 }
 
 export default function RecapPage({ me }: { me: Me }) {
@@ -111,13 +115,13 @@ export default function RecapPage({ me }: { me: Me }) {
         </div>
       ) : (
         <div className="space-y-6">
-          <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-emerald-500 via-teal-500 to-sky-500 p-6 text-white shadow-xl shadow-emerald-500/20" data-testid="recap-hero">
+          <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-emerald-700 via-teal-700 to-sky-700 p-6 text-white shadow-xl shadow-emerald-500/20" data-testid="recap-hero">
             <Sun className="absolute -right-6 -top-6 h-36 w-36 text-white/10" aria-hidden="true" />
-            <p className="relative text-sm font-semibold text-white/85">{isParent && kids.length > 1 ? "Days nobody got a Bad spin" : "Days with no Bad spins"}</p>
+            <p className="relative text-sm font-semibold ">{isParent && kids.length > 1 ? "Days nobody got a Bad spin" : "Days with no Bad spins"}</p>
             <p className="relative mt-1 text-5xl font-extrabold tabular-nums" data-testid="text-bad-free-days">
-              {badFree}<span className="text-2xl font-bold text-white/80"> / {days}</span>
+              {badFree}<span className="text-2xl font-bold"> / {days}</span>
             </p>
-            <p className="relative mt-2 text-white/90">
+            <p className="relative mt-2">
               {days === 0 ? "This month hasn't started yet." : badFree === days ? "A perfect month so far. Amazing! 🎉" : badFree >= days * 0.75 ? "Great month. Keep it going!" : "Every Good day counts. Next month is a fresh start."}
             </p>
           </section>
@@ -132,7 +136,7 @@ export default function RecapPage({ me }: { me: Me }) {
             </section>
           )}
 
-          <section aria-labelledby="kids-recap-heading" className="space-y-4">
+          <section aria-label={isParent ? undefined : "My month"} aria-labelledby={isParent ? "kids-recap-heading" : undefined} className="space-y-4">
             {isParent && <h2 id="kids-recap-heading" className="text-lg font-bold">{kids.length > 1 ? "Each kid" : kids[0].name}</h2>}
             {kids.map((k) => (
               <article key={k.id} className="surface p-4 md:p-5" data-testid={`recap-kid-${k.id}`}>
@@ -150,14 +154,14 @@ export default function RecapPage({ me }: { me: Me }) {
                   <p className="mt-2 text-sm text-muted-foreground">{k.totals.prizesTraded} prizes traded in for {k.totals.trades} new spin{k.totals.trades === 1 ? "" : "s"}.</p>
                 )}
                 <div className="mt-4">
-                  <h4 className="eyebrow mb-2">{isParent ? "Prizes won" : "Prizes I won"}</h4>
+                  {isParent ? <PrizesHeading under={kids.length > 1 ? "h4" : "h3"}>Prizes won</PrizesHeading> : <PrizesHeading under="h2">Prizes I won</PrizesHeading>}
                   {k.prizes.length === 0 ? (
                     <p className="text-sm text-muted-foreground">No Good spins this month{recap.isCurrent ? " yet" : ""}.</p>
                   ) : (
                     <ul className="flex flex-wrap gap-2">
                       {k.prizes.map((p) => (
-                        <li key={p.text} className="rounded-full bg-reward-soft px-3 py-1 text-sm font-semibold text-amber-700 dark:text-amber-200">
-                          {p.text}{p.count > 1 && <span className="ml-1 opacity-70">×{p.count}</span>}
+                        <li key={p.text} className="rounded-full bg-reward-soft px-3 py-1 text-sm font-semibold text-amber-800 dark:text-amber-200">
+                          {p.text}{p.count > 1 && <span className="ml-1">×{p.count}</span>}
                         </li>
                       ))}
                     </ul>
@@ -175,26 +179,5 @@ export default function RecapPage({ me }: { me: Me }) {
         </div>
       )}
     </div>
-  );
-}
-
-/** Small link card for Home: last month's recap in the first week, this month's after. */
-export function RecapCard() {
-  const now = new Date();
-  const lastMonth = now.getDate() <= 7;
-  const d = lastMonth ? new Date(now.getFullYear(), now.getMonth() - 1, 1) : now;
-  const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  const name = d.toLocaleDateString("en-US", { month: "long" });
-  return (
-    <Link href={`/recap?month=${month}`} className="surface flex items-center gap-4 p-4 transition-colors hover:bg-muted/60" data-testid="link-recap">
-      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-success-soft text-success">
-        <BarChart3 className="h-6 w-6" aria-hidden="true" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-bold">{lastMonth ? `${name} recap is ready` : `${name} so far`}</span>
-        <span className="block text-sm text-muted-foreground">Good and Bad spins, prizes and trades</span>
-      </span>
-      <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-    </Link>
   );
 }

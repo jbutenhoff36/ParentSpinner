@@ -83,7 +83,7 @@ export function NotificationsPrompt({ role }: { role: "parent" | "child" }) {
           </>
         )}
       </div>
-      <button className="absolute right-3 top-3 rounded-full p-1.5 text-muted-foreground hover:bg-muted" onClick={dismiss} aria-label="Not now">
+      <button className="absolute right-1.5 top-1.5 flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" onClick={dismiss} aria-label="Not now, hide this">
         <X className="h-4 w-4" />
       </button>
     </section>

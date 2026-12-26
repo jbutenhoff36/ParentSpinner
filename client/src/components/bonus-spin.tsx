@@ -44,7 +44,7 @@ export function BonusSpinDialog({ open, onOpenChange, kid }: { open: boolean; on
           </div>
           <div className="flex flex-wrap gap-1.5">
             {IDEAS.map((t) => (
-              <button key={t} type="button" onClick={() => setReason(t)} className="rounded-full border bg-card px-3 py-1 text-xs font-semibold hover:bg-muted">{t}</button>
+              <button key={t} type="button" onClick={() => setReason(t)} className="rounded-full border bg-card min-h-10 px-3.5 text-sm font-semibold hover:bg-muted">{t}</button>
             ))}
           </div>
           <DialogFooter className="mt-2">

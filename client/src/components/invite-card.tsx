@@ -2,13 +2,14 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Copy, RefreshCw, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { copyText } from "@/lib/copy-text";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { errorMessage, type Me } from "@/lib/api";
 import { ConfirmDialog } from "@/components/kid-dialogs";
 import { ShareInviteButton } from "@/components/share-invite";
 
-/** The parent code kids type in when they make their own login. */
+/** The kid code kids type in when they make their own login. */
 export function InviteCard({ me }: { me: Me }) {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -36,22 +37,21 @@ export function InviteCard({ me }: { me: Me }) {
             {me.joinCode}
           </span>
           <Button
-            variant="outline" size="icon" aria-label="Copy code"
+            variant="outline" size="icon" aria-label="Copy kid code"
             onClick={() => {
-              navigator.clipboard?.writeText(me.joinCode || "");
-              toast({ title: "Copied", description: `Parent code ${me.joinCode}` });
+              copyText(me.joinCode || "").then((ok) => toast({ title: ok ? "Copied" : "Couldn't copy", description: `Kid code ${me.joinCode}` }));
             }}
           >
             <Copy />
           </Button>
-          <Button variant="ghost" size="icon" aria-label="Make a new code" onClick={() => setConfirm(true)} data-testid="button-new-code">
+          <Button variant="ghost" size="icon" aria-label="Make a new kid code" onClick={() => setConfirm(true)} data-testid="button-new-code">
             <RefreshCw />
           </Button>
           <ShareInviteButton kind="kid" code={me.joinCode || ""} />
         </div>
       </div>
       <ConfirmDialog
-        open={confirm} onOpenChange={setConfirm} title="Make a new parent code?"
+        open={confirm} onOpenChange={setConfirm} title="Make a new kid code?"
         description="Use this if someone outside your family got the code. Kids who already have a login stay connected."
         confirmLabel="Make new code" onConfirm={() => rotate.mutate()}
       />

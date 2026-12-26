@@ -18,6 +18,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { PendingConsequence, SpinRequest } from "@shared/schema";
 import { authService } from "@/lib/auth-service";
 import { useToast } from "@/hooks/use-toast";
+import { copyText } from "@/lib/copy-text";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -38,9 +39,9 @@ function useNav(me: Me): NavItem[] {
   const todos = pending.filter((p) => !p.completed).length;
   if (isParent) {
     return [
-      { href: "/", label: "Home", icon: Home, badge: approvals.length + bonusAsks.length + respinAsks.length + tradeAsks.length, badgeTone: "bg-rose-500", testId: "nav-home" },
+      { href: "/", label: "Home", icon: Home, badge: approvals.length + bonusAsks.length + respinAsks.length + tradeAsks.length, badgeTone: "bg-rose-600", testId: "nav-home" },
       { href: "/spin", label: "Spin", icon: Disc3, testId: "nav-spin" },
-      { href: "/todos", label: "To-dos", icon: ListChecks, badge: todos, badgeTone: "bg-primary", testId: "nav-todos" },
+      { href: "/todos", label: "To-dos", icon: ListChecks, badge: todos, badgeTone: "bg-primary text-primary-foreground", testId: "nav-todos" },
       { href: "/setup", label: "Setup", icon: Settings2, testId: "nav-setup" },
     ];
   }
@@ -48,15 +49,15 @@ function useNav(me: Me): NavItem[] {
   const spins = Math.max(0, (children[0]?.earnedSpins || 0) - waiting) + owed.length;
   return [
     { href: "/", label: "Home", icon: Home, testId: "nav-home" },
-    { href: "/spin", label: "Spin", icon: Disc3, badge: spins, badgeTone: "bg-amber-500", testId: "nav-spin" },
-    { href: "/todos", label: "My list", icon: ListChecks, badge: todos, badgeTone: "bg-primary", testId: "nav-todos" },
+    { href: "/spin", label: "Spin", icon: Disc3, badge: spins, badgeTone: "bg-amber-700", testId: "nav-spin" },
+    { href: "/todos", label: "My list", icon: ListChecks, badge: todos, badgeTone: "bg-primary text-primary-foreground", testId: "nav-todos" },
   ];
 }
 
 function Badge({ n, tone, className }: { n?: number; tone?: string; className?: string }) {
   if (!n) return null;
   return (
-    <span className={cn("min-w-[1.25rem] h-5 px-1.5 rounded-full text-[11px] font-bold text-white flex items-center justify-center", tone, className)} data-testid="nav-badge">
+    <span aria-label={`${n} waiting`} role="img" className={cn("min-w-[1.25rem] h-5 px-1.5 rounded-full text-[0.6875rem] font-bold text-white flex items-center justify-center", tone, className)} data-testid="nav-badge">
       {n > 99 ? "99+" : n}
     </span>
   );
@@ -105,9 +106,12 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
 
   return (
     <div className="min-h-[100dvh] bg-background">
+      <a href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }} className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:font-semibold focus:text-primary-foreground">
+        Skip to main content
+      </a>
       <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-4 xl:max-w-6xl">
-          <Link href="/" className="flex min-w-0 items-center gap-2.5 whitespace-nowrap font-extrabold text-[16px] tracking-tight sm:text-[17px]">
+        <div className="mx-auto flex h-16 max-w-5xl items-center gap-2 px-[clamp(0.5rem,4vw,1rem)] sm:gap-3 xl:max-w-6xl">
+          <Link href="/" className="flex min-w-0 items-center gap-2.5 whitespace-nowrap font-extrabold text-[1rem] tracking-tight sm:text-[1.0625rem]">
             <BrandMark className="h-8 w-8 shrink-0" />
             <span className="truncate" data-testid="text-app-name">{APP_NAME}</span>
           </Link>
@@ -131,18 +135,19 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
             ))}
           </nav>
 
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             <ThemeToggle compact className="w-auto" />
             <DropdownMenu>
               <DropdownMenuTrigger
                 className="flex items-center gap-2 rounded-full border border-border bg-card p-1 text-sm font-semibold hover:bg-muted sm:pr-3"
                 data-testid="button-user-menu"
               >
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-secondary-foreground font-bold">
+                <span className="sr-only">Account menu for</span>
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground font-bold" aria-hidden="true">
                   {name.charAt(0).toUpperCase()}
                 </span>
-                <span className="hidden max-w-[7rem] truncate sm:inline">{name.split(" ")[0]}</span>
-                <ChevronDown className="hidden h-4 w-4 text-muted-foreground sm:block" />
+                <span className="sr-only max-w-[7rem] truncate sm:not-sr-only">{name.split(" ")[0]}</span>
+                <ChevronDown className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">
                 <DropdownMenuLabel className="font-normal">
@@ -158,11 +163,11 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
                 {me.role === "parent" && me.joinCode && (
                   <DropdownMenuItem
                     onClick={() => {
-                      navigator.clipboard?.writeText(me.joinCode || "");
-                      toast({ title: "Parent code copied", description: `Kids enter ${me.joinCode} when they sign up.` });
+                      copyText(me.joinCode || "").then((ok) =>
+                        toast({ title: ok ? "Kid code copied" : `Kid code: ${me.joinCode}`, description: `Kids enter ${me.joinCode} when they sign up.` }));
                     }}
                   >
-                    <Copy /> Parent code <span className="ml-auto font-mono tracking-widest">{me.joinCode}</span>
+                    <Copy /> Kid code <span className="ml-auto font-mono tracking-widest">{me.joinCode}</span>
                   </DropdownMenuItem>
                 )}
                 {me.role === "parent" && (
@@ -201,9 +206,9 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
       <NotificationsDialog open={notifying} onOpenChange={setNotifying} me={me} />
       <PageTips me={me} />
       {me.role === "parent" && <InviteFamilyDialog open={inviting} onOpenChange={setInviting} kidCode={me.joinCode} />}
-      <main className="mx-auto max-w-5xl px-4 pb-28 pt-5 md:pb-12 md:pt-8 xl:max-w-6xl">
+      <main id="main" tabIndex={-1} className="mx-auto outline-none max-w-5xl px-4 pb-28 pt-5 md:pb-12 md:pt-8 xl:max-w-6xl">
         {/* The wheel needs the whole screen, so the goal banner sits out the Spin screen. */}
-        {!location.startsWith("/spin") && !location.startsWith("/get-started") && <FamilyGoalBanner me={me} />}
+        {!location.startsWith("/spin") && !location.startsWith("/get-started") && <FamilyGoalBanner me={me} compact={location !== "/"} />}
         {children}
       </main>
 
@@ -221,9 +226,9 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
                 href={item.href}
                 data-testid={`${item.testId}-mobile`}
                 aria-current={active ? "page" : undefined}
-                className={cn("flex flex-col items-center gap-1 pt-2.5 pb-1 text-[11px] font-semibold", active ? "text-primary" : "text-muted-foreground")}
+                className={cn("flex flex-col items-center gap-1 pt-2.5 pb-1 text-[0.6875rem] font-semibold", active ? "text-primary" : "text-muted-foreground")}
               >
-                <span className={cn("relative flex h-8 w-14 items-center justify-center rounded-full transition-colors", active && "bg-secondary")}>
+                <span className={cn("relative flex h-8 w-14 max-w-full items-center justify-center rounded-full transition-colors", active && "bg-secondary")}>
                   <item.icon className="h-[22px] w-[22px]" aria-hidden="true" />
                   <Badge n={item.badge} tone={item.badgeTone} className="absolute -right-0.5 -top-1 ring-2 ring-background" />
                 </span>
@@ -243,7 +248,7 @@ export function PageHeader({ eyebrow, title, action, children }: { eyebrow?: str
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
         {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
-        <h1 className="text-[28px] font-extrabold leading-tight md:text-3xl">{title}</h1>
+        <h1 className="text-[1.75rem] font-extrabold leading-tight md:text-3xl">{title}</h1>
         {children && <div className="mt-1 text-muted-foreground">{children}</div>}
       </div>
       {action}

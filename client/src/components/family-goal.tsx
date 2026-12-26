@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trophy, PartyPopper, ChevronRight, RotateCcw } from "lucide-react";
 import { formatDistanceToNowStrict, format } from "date-fns";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/kid-dialogs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiRequest } from "@/lib/queryClient";
@@ -43,7 +44,7 @@ function daysWord(n: number) {
 }
 
 /** The family goal banner across the top of every screen, for kids and parents, once a parent sets a goal. */
-export function FamilyGoalBanner({ me }: { me: Me }) {
+export function FamilyGoalBanner({ me, compact }: { me: Me; compact?: boolean }) {
   const { data: goal } = useFamilyGoal();
   const [, setLocation] = useLocation();
   if (!goal) return null;
@@ -56,14 +57,14 @@ export function FamilyGoalBanner({ me }: { me: Me }) {
       <Wrapper
         type={openSetup ? "button" : undefined}
         onClick={openSetup}
-        className="mb-5 flex w-full items-center gap-3 rounded-3xl bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 p-4 text-left text-white shadow-lg shadow-orange-500/20 md:p-5"
+        className="mb-5 flex w-full items-center gap-3 rounded-3xl bg-gradient-to-r from-orange-700 via-rose-600 to-pink-600 p-4 text-left text-white shadow-lg shadow-orange-500/20 md:p-5"
         data-testid="banner-family-goal" data-status="won"
       >
         <PartyPopper className="h-9 w-9 shrink-0" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="text-lg font-extrabold leading-tight md:text-xl">You did it! {daysWord(goal.days)} with no Bad spins!</p>
-          <p className="font-semibold text-white/90">The whole family won: <span className="font-extrabold text-white">{goal.prize}</span> 🏆</p>
-          {isParent && <p className="mt-1 text-sm text-white/85">Tap to start a new goal when you're ready.</p>}
+          <p className="font-semibold ">The whole family won: <span className="font-extrabold text-white">{goal.prize}</span> 🏆</p>
+          {isParent && <p className="mt-1 text-sm">Tap to start a new goal when you're ready.</p>}
         </div>
         {isParent && <ChevronRight className="h-5 w-5 shrink-0 text-white/80" aria-hidden="true" />}
       </Wrapper>
@@ -78,35 +79,34 @@ export function FamilyGoalBanner({ me }: { me: Me }) {
     <Wrapper
       type={openSetup ? "button" : undefined}
       onClick={openSetup}
-      className="mb-5 block w-full rounded-3xl border border-amber-300/60 bg-gradient-to-r from-amber-50 to-orange-50 p-4 text-left shadow-sm dark:border-amber-400/30 dark:from-amber-500/10 dark:to-orange-500/10 md:p-5"
+      className="mb-4 block w-full rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-50 to-orange-50 px-3.5 py-3 text-left shadow-sm dark:border-amber-400/30 dark:from-amber-500/10 dark:to-orange-500/10"
       data-testid="banner-family-goal" data-status="active"
     >
       <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-white shadow-sm">
-          <Trophy className="h-6 w-6" aria-hidden="true" />
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-amber-950 shadow-sm">
+          <Trophy className="h-5 w-5" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">Family goal</p>
-          <p className="line-clamp-2 font-extrabold leading-tight md:text-lg" data-testid="text-goal-prize">{goal.prize}</p>
+          <p className="text-[0.6875rem] font-bold uppercase leading-tight tracking-wide text-amber-800 dark:text-amber-300">Family goal</p>
+          <p className="line-clamp-2 font-extrabold leading-tight" data-testid="text-goal-prize">{goal.prize}</p>
         </div>
         <div className="shrink-0 text-right">
-          <p className="text-2xl font-extrabold leading-none tabular-nums" data-testid="text-goal-progress">
-            {goal.streakDays}<span className="text-base font-bold text-muted-foreground">/{goal.days}</span>
+          <p className="font-extrabold leading-none tabular-nums" data-testid="text-goal-progress">
+            <span className="text-xl">{goal.streakDays}</span><span className="text-sm font-semibold text-muted-foreground"> of {goal.days} days</span>
           </p>
-          <p className="text-xs font-semibold text-muted-foreground">days</p>
         </div>
       </div>
-      <div className="mt-3 h-3 overflow-hidden rounded-full bg-amber-200/70 dark:bg-white/10" role="progressbar" aria-valuemin={0} aria-valuemax={goal.days} aria-valuenow={goal.streakDays} aria-label="Days with no Bad spins">
+      <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-amber-200/70 dark:bg-white/10" role="progressbar" aria-valuemin={0} aria-valuemax={goal.days} aria-valuenow={goal.streakDays} aria-label="Days with no Bad spins">
         <div className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all" style={{ width: `${Math.max(pct, goal.streakDays > 0 ? 3 : 0)}%` }} />
       </div>
-      <p className="mt-2 text-sm font-semibold text-muted-foreground" data-testid="text-goal-hint">
+      {(!compact || justReset) && <p className="mt-2 text-sm font-semibold text-muted-foreground" data-testid="text-goal-hint">
         {justReset
           ? `The count started over after a Bad spin${isParent && goal.lastResetBy ? ` (${goal.lastResetBy})` : ""}. You can do it!`
           : left === 1
             ? "Just 1 more day with no Bad spins!"
             : `${daysWord(left)} to go with no Bad spins for anyone`}
         {goal.bestDays > goal.streakDays && <span className="font-normal"> · Best so far: {daysWord(goal.bestDays)}</span>}
-      </p>
+      </p>}
     </Wrapper>
   );
 }
@@ -119,6 +119,7 @@ export function FamilyGoalCard() {
   const qc = useQueryClient();
   const { data: goal, isLoading } = useFamilyGoal();
   const [editing, setEditing] = useState(false);
+  const [confirmOff, setConfirmOff] = useState(false);
   const [days, setDays] = useState(30);
   const [prize, setPrize] = useState("");
   const [start, setStart] = useState(dayKey());
@@ -240,13 +241,18 @@ export function FamilyGoalCard() {
             )}
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={() => setEditing(true)} data-testid="button-edit-family-goal">Change goal</Button>
-              <Button variant="ghost" className={cn("text-destructive hover:text-destructive")} disabled={turnOff.isPending} onClick={() => turnOff.mutate()} data-testid="button-off-family-goal">
+              <Button variant="ghost" className={cn("text-destructive hover:text-destructive")} disabled={turnOff.isPending} onClick={() => setConfirmOff(true)} data-testid="button-off-family-goal">
                 Turn off
               </Button>
             </div>
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={confirmOff} onOpenChange={setConfirmOff} title="Turn off the family goal?"
+        description="The banner goes away for everyone and the days counted so far are cleared."
+        confirmLabel="Turn off" onConfirm={() => turnOff.mutate()}
+      />
     </section>
   );
 }

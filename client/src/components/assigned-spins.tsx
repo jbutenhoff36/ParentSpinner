@@ -81,7 +81,7 @@ export function AssignSpinDialog({ open, onOpenChange, kid, initialType = "bad" 
           </div>
           <div className="flex flex-wrap gap-1.5">
             {IDEAS[type].map((t) => (
-              <button key={t} type="button" onClick={() => setReason(t)} className="rounded-full border bg-card px-3 py-1 text-xs font-semibold hover:bg-muted">{t}</button>
+              <button key={t} type="button" onClick={() => setReason(t)} className="rounded-full border bg-card min-h-10 px-3.5 text-sm font-semibold hover:bg-muted">{t}</button>
             ))}
           </div>
           <DialogFooter className="mt-2">
@@ -125,7 +125,7 @@ export function WaitingBadSpins({ kid }: { kid: ChildProfile }) {
             </span>
             <button
               type="button" disabled={takeBack.isPending} onClick={() => takeBack.mutate(a.id)}
-              className="flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold text-muted-foreground hover:bg-card hover:text-foreground"
+              className="flex items-center gap-1 min-h-10 rounded-full px-3 text-xs font-semibold text-muted-foreground hover:bg-card hover:text-foreground"
               aria-label={`Take back this ${TYPE_META[t].label} spin`} data-testid={`button-take-back-${a.id}`}
             >
               <X className="h-3.5 w-3.5" /> Take back

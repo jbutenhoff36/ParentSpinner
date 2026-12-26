@@ -16,6 +16,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { initAudioSystem, playWheelStart, playWheelLand, playWheelTick, stopHeartbeat, tickPitch } from "@/lib/sound-utils";
 import { errorMessage, useChildren, useConfig, TYPE_META, type ConsequenceType, type Me } from "@/lib/api";
+import { choiceKeys, choiceTab } from "@/lib/choice-keys";
 import { cn } from "@/lib/utils";
 import { AskBonusSpin, BonusSpinDialog } from "@/components/bonus-spin";
 import { useAssignedSpins, spinWord } from "@/components/assigned-spins";
@@ -211,9 +212,9 @@ export default function SpinPage({ me }: { me: Me }) {
       <div aria-live="polite" className="sr-only">{announcement}</div>
       <PageHeader eyebrow={isChild ? `Your ${meta.long}` : "Spin"} title={isChild ? (needsSpin ? "Spin to win" : "Uh-oh. Time to spin") : `${meta.long}`} />
 
-      <div className="grid items-start gap-8 md:grid-cols-[1fr_minmax(0,360px)] xl:grid-cols-[1fr_minmax(0,400px)] xl:gap-12">
+      <div className="grid items-start gap-4 md:gap-8 md:grid-cols-[1fr_minmax(0,360px)] xl:grid-cols-[1fr_minmax(0,400px)] xl:gap-12">
         {/* Controls */}
-        <div className="order-1 space-y-5 md:order-2">
+        <div className="order-1 space-y-3 md:order-2 md:space-y-5">
           {(!isChild || kidTypes.length > 1) && (
             <div className={cn("grid gap-1 rounded-2xl bg-muted p-1", (isChild ? kidTypes.length : 3) === 2 ? "grid-cols-2" : "grid-cols-3")} role="group" aria-label="Which wheel">
               {(isChild ? kidTypes : (["good", "bad", "fighting"] as ConsequenceType[])).map((t) => {
@@ -239,27 +240,29 @@ export default function SpinPage({ me }: { me: Me }) {
 
           {!isChild && (
             <div>
-              <p className="eyebrow mb-2">Spin for</p>
+              <p className="eyebrow mb-1.5" aria-hidden="true">Spin for</p>
               {kids.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Add a kid on the Home screen first.</p>
               ) : (
-                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Spin for">
-                  {kids.map((k) => (
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Spin for" onKeyDown={choiceKeys}>
+                  {kids.map((k, i) => (
                     <button
                       key={k.id}
+                      type="button"
                       role="radio"
+                      tabIndex={choiceTab(childId === k.id, i, childId != null)}
                       aria-checked={childId === k.id}
                       disabled={spinning}
                       onClick={() => setChildId(k.id)}
                       data-testid={`chip-child-${k.id}`}
                       className={cn(
-                        "flex items-center gap-2 rounded-full border py-1 pl-1 pr-4 text-sm font-semibold transition-colors",
+                        "flex items-center gap-2 min-h-11 rounded-full border py-1 pl-1 pr-4 text-sm font-semibold transition-colors",
                         childId === k.id ? "border-primary bg-secondary text-secondary-foreground" : "bg-card hover:bg-muted",
                       )}
                     >
                       <KidAvatar name={k.name} avatar={k.avatar} className="h-8 w-8 text-sm ring-0" />
                       {k.name}
-                      {k.earnedSpins > 0 && <span className="rounded-full bg-reward px-1.5 text-[11px] font-bold text-white">{k.earnedSpins}</span>}
+                      {k.earnedSpins > 0 && <span className="rounded-full bg-reward px-1.5 text-xs font-bold text-amber-950"><span className="sr-only">, spins ready: </span>{k.earnedSpins}</span>}
                     </button>
                   ))}
                 </div>
@@ -268,7 +271,7 @@ export default function SpinPage({ me }: { me: Me }) {
           )}
 
           {kid && (
-            <div className={cn("rounded-3xl p-5", needsSpin ? "bg-reward-soft" : meta.soft)} data-testid="card-spin-status">
+            <div className={cn("rounded-3xl p-3.5 md:p-5", needsSpin ? "bg-reward-soft" : meta.soft)} data-testid="card-spin-status">
               {needsSpin ? (
                 <div className="flex items-center gap-4">
                   <ProgressRing value={kid.goodDayCount} max={goal} size={64} stroke={6} label={`${kid.goodDayCount} of ${goal} good days`}>
@@ -337,7 +340,7 @@ export default function SpinPage({ me }: { me: Me }) {
           )}
 
           <div className="hidden md:block">
-            <SpinButton canSpin={canSpin} spinning={spinning} label={!kid ? "Pick a kid" : needsSpin && spinsLeft <= 0 ? "No spins yet" : !kidOwesSpin ? "No spins to do" : lockedHere ? "Spin locked in" : "Spin!"} onClick={() => wheelRef.current?.spin()} testId="button-spin" />
+            <SpinButton canSpin={canSpin} spinning={spinning} label={!kid ? "Pick a kid" : needsSpin && spinsLeft <= 0 ? (waiting > 0 ? "Waiting for a parent" : "No spins yet") : !kidOwesSpin ? "No spins to do" : lockedHere ? "Spin locked in" : "Spin!"} onClick={() => wheelRef.current?.spin()} testId="button-spin" />
           </div>
         </div>
 
@@ -356,10 +359,10 @@ export default function SpinPage({ me }: { me: Me }) {
               ariaLabel={`${meta.long} with ${options.length} choices: ${options.map((o) => o.text).join(", ")}`}
             />
           </div>
-          <div className="mt-6 w-full max-w-xs md:hidden">
-            <SpinButton canSpin={canSpin} spinning={spinning} label={!kid ? "Pick a kid" : needsSpin && spinsLeft <= 0 ? "No spins yet" : !kidOwesSpin ? "No spins to do" : lockedHere ? "Spin locked in" : "Spin!"} onClick={() => wheelRef.current?.spin()} testId="button-spin-mobile" />
+          <div className="mt-4 w-full max-w-xs md:hidden">
+            <SpinButton canSpin={canSpin} spinning={spinning} label={!kid ? "Pick a kid" : needsSpin && spinsLeft <= 0 ? (waiting > 0 ? "Waiting for a parent" : "No spins yet") : !kidOwesSpin ? "No spins to do" : lockedHere ? "Spin locked in" : "Spin!"} onClick={() => wheelRef.current?.spin()} testId="button-spin-mobile" />
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">or grab the arrow and swipe it around</p>
+          {canSpin && <p className="mt-2 text-xs text-muted-foreground">Or grab the arrow and swipe it around</p>}
         </div>
       </div>
 
@@ -369,7 +372,7 @@ export default function SpinPage({ me }: { me: Me }) {
       <Dialog open={!!result} onOpenChange={(o) => { if (!o && !busy) closeReveal(); }}>
         <DialogContent className="overflow-hidden p-0 sm:max-w-sm" data-testid="spin-result">
           <div className={cn("px-6 pb-6 pt-8 text-center", isGood ? "bg-gradient-to-b from-reward-soft to-card" : `bg-gradient-to-b from-muted to-card`)}>
-            <div className={cn("mx-auto mb-4 flex h-16 w-16 animate-pop-in items-center justify-center rounded-3xl", isGood ? "bg-reward text-white" : "bg-card text-foreground shadow-sm")}>
+            <div className={cn("mx-auto mb-4 flex h-16 w-16 animate-pop-in items-center justify-center rounded-3xl", isGood ? "bg-reward text-amber-950" : "bg-card text-foreground shadow-sm")}>
               {isGood ? <Gift className="h-8 w-8" /> : type === "fighting" ? <Flame className="h-8 w-8" /> : <Brush className="h-8 w-8" />}
             </div>
             <DialogHeader className="space-y-1 text-center">
@@ -428,7 +431,7 @@ function SpinButton({ canSpin, spinning, label, onClick, testId }: { canSpin: bo
       disabled={spinning}
       aria-disabled={!canSpin}
       data-testid={testId}
-      className={cn("h-16 w-full text-lg font-extrabold", !canSpin && !spinning && "bg-muted text-muted-foreground shadow-none hover:bg-muted")}
+      className={cn("h-14 w-full text-lg md:h-16 font-extrabold", !canSpin && !spinning && "bg-muted text-muted-foreground shadow-none hover:bg-muted")}
     >
       {spinning ? "Spinning…" : label}
     </Button>

@@ -61,7 +61,7 @@ export function TradeForSpin({ className, variant = "outline", tone = "default" 
       <div className={cn("flex items-start gap-2 rounded-2xl px-4 py-3 text-sm font-semibold", tone === "onColor" ? "bg-white/15" : "bg-muted", className)} data-testid="text-trade-waiting">
         <Hourglass className="mt-0.5 h-4 w-4 shrink-0" />
         <span className="flex-1">You asked to trade {pending.itemTexts.join(", ")} for a new spin. Waiting for your parent.</span>
-        <button type="button" className="shrink-0 underline underline-offset-2 opacity-80 hover:opacity-100" onClick={() => cancel.mutate(pending.id)} disabled={cancel.isPending} data-testid="button-cancel-trade">
+        <button type="button" className="-my-2.5 -mr-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl px-2 underline underline-offset-2 hover:no-underline" onClick={() => cancel.mutate(pending.id)} disabled={cancel.isPending} data-testid="button-cancel-trade">
           Cancel
         </button>
       </div>
@@ -85,7 +85,7 @@ export function TradeForSpin({ className, variant = "outline", tone = "default" 
               Pick {need} Good prize{need === 1 ? "" : "s"} to give up. If your parent says yes, they come off your list and you get a new spin on the Good wheel.
             </DialogDescription>
           </DialogHeader>
-          <ul className="grid max-h-[50vh] gap-2 overflow-y-auto" role="group" aria-label="Prizes to trade">
+          <ul className="grid max-h-[50vh] gap-2 overflow-y-auto" aria-label="Prizes to trade">
             {prizes.map((p) => {
               const on = picked.includes(p.id);
               const full = !on && picked.length >= need;

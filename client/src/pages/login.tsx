@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ParentConsent } from "@/components/parent-consent";
 import { AuthLayout, KidJoinFields, KidSignIn, rememberFamilyCode, ParentJoinFields, RolePicker, readInvite, type ParentJoin, type Role } from "@/components/auth-parts";
-import { GoogleG } from "@/pages/setup";
+import { GoogleG } from "@/components/google-g";
+import { PasswordInput } from "@/components/ui/password-input";
 import { apiRequest } from "@/lib/queryClient";
 import { errorMessage, type Me } from "@/lib/api";
 import { startAppGoogleSignIn } from "@/lib/native-google";
@@ -65,8 +66,14 @@ export default function LoginPage() {
   const busy = signIn.isPending || signUp.isPending;
   const u = username.trim();
   const canSignUp = role === "parent"
-    ? u.length >= 3 && password.length >= 6 && pjoin.valid && consent
+    ? u.length >= 3 && password.length >= 8 && pjoin.valid && consent
     : (u === "" || u.length >= 3) && password.length >= 4 && !!join.profileId;
+
+  // Says what is still needed, so a gray button is never a mystery.
+  const missing = (role === "parent"
+    ? [u.length < 3 && "a username (3 or more characters)", password.length < 8 && "a password (8 or more characters)", !pjoin.valid && "a working parent invite code", !consent && "the box above ticked"]
+    : [!join.profileId && "your kid code and your name", password.length < 4 && "a PIN (4 or more numbers)", u !== "" && u.length < 3 && "a longer username"]
+  ).filter((x): x is string => !!x);
 
   return (
     <AuthLayout>
@@ -78,7 +85,7 @@ export default function LoginPage() {
           <button
             key={m} type="button" onClick={() => { setMode(m); setError(""); }} aria-pressed={mode === m}
             data-testid={`tab-${m}`}
-            className={cn("rounded-xl py-2 text-sm font-semibold", mode === m ? "bg-card shadow-sm" : "text-muted-foreground")}
+            className={cn("min-h-11 rounded-xl text-sm font-semibold", mode === m ? "bg-card shadow-sm" : "text-muted-foreground")}
           >
             {m === "signin" ? "Sign in" : "Sign up"}
           </button>
@@ -94,12 +101,12 @@ export default function LoginPage() {
       {providers?.google && (
         <>
           {providers.googleViaBrowser ? (
-            <Button type="button" variant="outline" size="lg" className="mt-5 h-12 w-full text-[15px]" data-testid="button-google"
+            <Button type="button" variant="outline" size="lg" className="mt-5 h-12 w-full text-[0.9375rem]" data-testid="button-google"
               onClick={() => { setError(""); startAppGoogleSignIn().catch(() => setError("Couldn't open Google sign-in. Please try again.")); }}>
               <GoogleG /> Continue with Google
             </Button>
           ) : (
-            <Button asChild variant="outline" size="lg" className="mt-5 h-12 w-full text-[15px]" data-testid="button-google">
+            <Button asChild variant="outline" size="lg" className="mt-5 h-12 w-full text-[0.9375rem]" data-testid="button-google">
               <a href="/api/auth/google"><GoogleG /> Continue with Google</a>
             </Button>
           )}
@@ -112,7 +119,7 @@ export default function LoginPage() {
       {mode === "signin" && kidSignIn ? (
         <div className={cn(!providers?.google && "mt-6")}>
           <KidSignIn onSignedIn={done} onError={setError} />
-          <button type="button" className="mt-4 w-full text-center text-sm font-semibold text-primary hover:underline" onClick={() => { setKidSignIn(false); setError(""); }} data-testid="button-use-username">
+          <button type="button" className="mt-2 min-h-11 w-full text-center text-sm font-semibold text-primary hover:underline" onClick={() => { setKidSignIn(false); setError(""); }} data-testid="button-use-username">
             Sign in with a username instead
           </button>
         </div>
@@ -124,15 +131,22 @@ export default function LoginPage() {
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="login-password">Password</Label>
-            <Input id="login-password" name="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <PasswordInput id="login-password" name="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
           <Button type="submit" size="lg" className="mt-1 h-12" disabled={busy || !username || !password} data-testid="button-login">
             {signIn.isPending ? <Loader2 className="animate-spin" /> : "Sign in"}
           </Button>
-          <button type="button" className="text-center text-sm font-semibold text-primary hover:underline" onClick={() => { setKidSignIn(true); setError(""); }} data-testid="button-kid-signin">
-            I'm a kid: sign in with my parent code + PIN
+          <button type="button" className="min-h-11 text-center text-sm font-semibold text-primary hover:underline" onClick={() => { setKidSignIn(true); setError(""); }} data-testid="button-kid-signin">
+            I'm a kid: sign in with my kid code and PIN
           </button>
-          <p className="text-center text-xs text-muted-foreground">Kid forgot their password or PIN? A parent can set a new one from their Home screen.</p>
+          <details className="rounded-xl border p-3 text-sm">
+            <summary className="cursor-pointer font-semibold text-muted-foreground">Forgot a password or PIN?</summary>
+            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-muted-foreground">
+              <li><span className="font-semibold text-foreground">Kids:</span> a parent can set a new one. On Home, tap More on your card.</li>
+              {providers?.google && <li><span className="font-semibold text-foreground">Parents:</span> if you connected Google, tap Continue with Google.</li>}
+              <li><span className="font-semibold text-foreground">{providers?.google ? "No Google?" : "Parents:"}</span> another parent in your family can invite you again from Setup, and you make a new login.</li>
+            </ul>
+          </details>
         </form>
       ) : (
         <form className={cn("grid gap-4", !providers?.google && "mt-6")} onSubmit={(e) => { e.preventDefault(); setError(""); if (canSignUp) signUp.mutate(); }}>
@@ -143,12 +157,12 @@ export default function LoginPage() {
             <>
               <div className="grid gap-1.5">
                 <Label htmlFor="register-password">Make a secret PIN</Label>
-                <Input
-                  id="register-password" type="password" inputMode="numeric" autoComplete="new-password" value={password}
+                <PasswordInput
+                  id="register-password" what="PIN" inputMode="numeric" autoComplete="new-password" value={password}
                   onChange={(e) => setPassword(e.target.value)} placeholder="4 or more numbers" className="font-mono text-lg tracking-[0.3em]"
                   data-testid="input-kid-pin"
                 />
-                <p className="text-xs text-muted-foreground">Next time: parent code, tap your name, type your PIN. A password works too.</p>
+                <p className="text-xs text-muted-foreground">Next time: type the kid code, tap your name, type your PIN. A password works too.</p>
               </div>
               <details className="group rounded-xl border border-border p-3 text-sm">
                 <summary className="cursor-pointer font-semibold text-muted-foreground">More options (optional)</summary>
@@ -172,7 +186,7 @@ export default function LoginPage() {
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="register-password">Password</Label>
-                <Input id="register-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" />
+                <PasswordInput id="register-password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="register-email">Email <span className="font-normal text-muted-foreground">(optional)</span></Label>
@@ -181,7 +195,10 @@ export default function LoginPage() {
               <ParentConsent checked={consent} onChange={setConsent} />
             </>
           )}
-          <Button type="submit" size="lg" className="mt-1 h-12" disabled={busy || !canSignUp} data-testid="button-register">
+          <p id="signup-missing" role="status" className={cn("text-sm text-muted-foreground", canSignUp && "sr-only")} data-testid="text-signup-missing">
+            {missing.length > 0 ? `Still needed: ${missing.join(", ")}.` : "Ready to go."}
+          </p>
+          <Button type="submit" size="lg" className="h-12" disabled={busy || !canSignUp} aria-describedby="signup-missing" data-testid="button-register">
             {signUp.isPending ? <Loader2 className="animate-spin" /> : role === "parent" ? (pjoin.mode === "join" ? "Join this family" : "Create family account") : "Join my family"}
           </Button>
         </form>
