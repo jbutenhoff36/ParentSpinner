@@ -340,7 +340,7 @@ export default function SpinPage({ me }: { me: Me }) {
           )}
 
           <div className="hidden md:block">
-            <SpinButton canSpin={canSpin} spinning={spinning} label={!kid ? "Pick a kid" : needsSpin && spinsLeft <= 0 ? "No spins yet" : !kidOwesSpin ? "No spins to do" : lockedHere ? "Spin locked in" : "Spin!"} onClick={() => wheelRef.current?.spin()} testId="button-spin" />
+            <SpinButton canSpin={canSpin} spinning={spinning} label={!kid ? "Pick a kid" : needsSpin && spinsLeft <= 0 ? (waiting > 0 ? "Waiting for a parent" : "No spins yet") : !kidOwesSpin ? "No spins to do" : lockedHere ? "Spin locked in" : "Spin!"} onClick={() => wheelRef.current?.spin()} testId="button-spin" />
           </div>
         </div>
 
@@ -360,9 +360,9 @@ export default function SpinPage({ me }: { me: Me }) {
             />
           </div>
           <div className="mt-4 w-full max-w-xs md:hidden">
-            <SpinButton canSpin={canSpin} spinning={spinning} label={!kid ? "Pick a kid" : needsSpin && spinsLeft <= 0 ? "No spins yet" : !kidOwesSpin ? "No spins to do" : lockedHere ? "Spin locked in" : "Spin!"} onClick={() => wheelRef.current?.spin()} testId="button-spin-mobile" />
+            <SpinButton canSpin={canSpin} spinning={spinning} label={!kid ? "Pick a kid" : needsSpin && spinsLeft <= 0 ? (waiting > 0 ? "Waiting for a parent" : "No spins yet") : !kidOwesSpin ? "No spins to do" : lockedHere ? "Spin locked in" : "Spin!"} onClick={() => wheelRef.current?.spin()} testId="button-spin-mobile" />
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">Or grab the arrow and swipe it around</p>
+          {canSpin && <p className="mt-2 text-xs text-muted-foreground">Or grab the arrow and swipe it around</p>}
         </div>
       </div>
 

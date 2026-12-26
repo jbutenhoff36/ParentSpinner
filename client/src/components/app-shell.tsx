@@ -147,7 +147,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
                   {name.charAt(0).toUpperCase()}
                 </span>
                 <span className="sr-only max-w-[7rem] truncate sm:not-sr-only">{name.split(" ")[0]}</span>
-                <ChevronDown className="hidden h-4 w-4 text-muted-foreground sm:block" />
+                <ChevronDown className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">
                 <DropdownMenuLabel className="font-normal">

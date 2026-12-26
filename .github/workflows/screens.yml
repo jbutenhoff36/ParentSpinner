@@ -30,9 +30,11 @@ jobs:
       - run: npm install --no-save playwright-core@1 axe-core@4 lighthouse@12
       - run: tests/support/start.sh
       - run: node --test tests/api.test.mjs
+      - run: node tests/flows.mjs
+        if: always()
       - run: node tests/screens.mjs
+        if: always()
         env:
-          STRICT: "false"
           SMALL_DIR: small
       - name: Small pictures (temporary, for this review)
         if: always()

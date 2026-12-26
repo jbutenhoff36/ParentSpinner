@@ -125,6 +125,21 @@ function rateLimiter(limit: number, windowMs: number, message: string) {
   return hit;
 }
 
+/**
+ * Whose connection this is, for the limits below. Render has several proxies in front of the app, so the
+ * nearest address is one that every family shares; the outermost proxy puts the real one in its own header.
+ */
+export function clientIp(req: Pick<Request, "ip" | "headers">): string {
+  let ip = req.ip;
+  if (process.env.RENDER) {
+    const first = (v: string | string[] | undefined) => String(v ?? "").split(",")[0].trim();
+    ip = first(req.headers["cf-connecting-ip"]) || first(req.headers["true-client-ip"]) || first(req.headers["x-forwarded-for"]) || ip;
+  }
+  if (!ip) return "unknown";
+  // One home gets a whole block of IPv6 addresses, so count the block.
+  return ip.includes(":") && !ip.includes(".") ? ip.split(":").slice(0, 4).join(":") : ip.slice(0, 64);
+}
+
 const loginLimit = rateLimiter(10, 15 * 60 * 1000, "Too many login attempts. Please wait 15 minutes and try again.");
 // Wrong passwords from one connection across all usernames, and for one username across all connections.
 const wrongByIp = rateLimiter(50, 15 * 60 * 1000, "Too many login attempts. Please wait 15 minutes and try again.");
@@ -682,7 +697,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
   }
 
   app.post("/api/auth/register", wrap(async (req, res) => {
-    registerLimit(req.ip || "unknown");
+    registerLimit(clientIp(req));
     const data = body(registerSchema, req.body);
     if (data.role === "parent") checkParentPassword(data.password);
     let username = data.username || "";
@@ -844,7 +859,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
 
   /** The Android app trades the one-time code (plus its PKCE verifier) for a session in its own screen. */
   app.post("/api/auth/google/app-exchange", wrap(async (req, res) => {
-    codeLimit(req.ip || "unknown");
+    codeLimit(clientIp(req));
     const { code, verifier } = body(z.object({
       code: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
       verifier: z.string().regex(/^[A-Za-z0-9_-]{43,128}$/),
@@ -888,7 +903,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
   }));
 
   app.post("/api/auth/google/complete", wrap(async (req, res) => {
-    registerLimit(req.ip || "unknown");
+    registerLimit(clientIp(req));
     const p = pendingGoogle(req);
     const data = body(z.object({
       username: z.string().trim().min(3, "Username must be at least 3 characters").max(50),
@@ -911,7 +926,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
       z.object({ username: z.string().trim().min(1), password: z.string().min(1) }),
       req.body,
     );
-    const ip = req.ip || "unknown";
+    const ip = clientIp(req);
     const name = username.toLowerCase();
     loginLimit(`${ip}|${name}`);
     wrongByIp.check(ip);
@@ -942,7 +957,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
   });
 
   app.get("/api/auth/verify-parent-code", wrap(async (req, res) => {
-    codeLimit(req.ip || "unknown");
+    codeLimit(clientIp(req));
     const code = normalizeCode(req.query.code);
     const parent = code.length === 6 ? await storage.getParentByJoinCode(code) : undefined;
     if (!parent) throw new HttpError(404, "That kid code doesn't match a family");
@@ -956,7 +971,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
 
   /** Kids in a family who already have a login (for "sign in with family code"). */
   app.get("/api/auth/family-kids", wrap(async (req, res) => {
-    codeLimit(req.ip || "unknown");
+    codeLimit(clientIp(req));
     const code = normalizeCode(req.query.code);
     const parent = code.length === 6 ? await storage.getParentByJoinCode(code) : undefined;
     if (!parent) throw new HttpError(404, "That code doesn't match a family");
@@ -974,8 +989,8 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
       childProfileId: z.coerce.number().int().positive("Pick your name").max(MAX_ID, "Pick your name"),
       pin: z.string().min(1, "Enter your PIN"),
     }), req.body);
-    loginLimit(`${req.ip}|kid:${data.childProfileId}`);
-    const ip = req.ip || "unknown";
+    loginLimit(`${clientIp(req)}|kid:${data.childProfileId}`);
+    const ip = clientIp(req);
     wrongByIp.check(ip);
     const parent = await storage.getParentByJoinCode(normalizeCode(data.code));
     const profile = await storage.getChildProfile(data.childProfileId);
@@ -1003,7 +1018,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
   }));
 
   app.get("/api/auth/verify-guardian-code", wrap(async (req, res) => {
-    codeLimit(req.ip || "unknown");
+    codeLimit(clientIp(req));
     const code = normalizeCode(req.query.code);
     const family = code.length === 8 ? await storage.getFamilyByGuardianCode(code) : undefined;
     if (!family) return res.json({ valid: false });
@@ -1180,7 +1195,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
   /** Turn kinds of phone notification on or off for yourself. */
   app.put("/api/auth/notify-prefs", wrap(async (req, res) => {
     const keys = NOTIFY_CATEGORIES.filter((c) => c.role === req.user!.role).map((c) => c.key) as [NotifyCategory, ...NotifyCategory[]];
-    const changes = body(z.record(z.enum(keys), z.boolean()), req.body ?? {});
+    const changes = body(z.partialRecord(z.enum(keys), z.boolean()), req.body ?? {});
     const prefs = { ...(req.user!.notifyPrefs ?? {}), ...changes };
     const user = await storage.updateUser(req.user!.id, { notifyPrefs: prefs });
     res.json({ notifyPrefs: user?.notifyPrefs ?? prefs });
@@ -1343,7 +1358,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
         message: result.isSpinAvailable ? `${child.name} earned a spin!` : "Good day logged",
       });
     } catch (err: any) {
-      if (err?.code === "23505") {
+      if (pgCode(err) === "23505") {
         throw new HttpError(409, day === todayKey(tz) ? "Already logged a good day today" : `Already logged a good day on ${day}`);
       }
       throw err;
@@ -1506,7 +1521,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
 
   app.post("/api/config", requireParent, wrap(async (req, res) => {
     const data = body(z.object({
-      wheelSettings: z.record(z.unknown()).refine((v) => JSON.stringify(v).length <= 20_000, "Those wheel settings are too big").optional(),
+      wheelSettings: z.record(z.string(), z.unknown()).refine((v) => JSON.stringify(v).length <= 20_000, "Those wheel settings are too big").optional(),
       notificationTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/).optional(),
       goodDaysRequired: z.coerce.number().int().min(1).max(60).optional(),
       tradeSpinsRequired: z.coerce.number().int().min(1).max(20).optional(),

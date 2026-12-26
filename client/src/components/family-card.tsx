@@ -62,7 +62,7 @@ export function FamilyCard() {
       </ul>
 
       <div className="mt-4 rounded-2xl bg-muted p-4">
-        <p className="flex items-center gap-2 font-semibold"><UserPlus className="h-4 w-4" /> Invite another parent, grandparent or guardian</p>
+        <p className="flex items-center gap-2 font-semibold"><UserPlus className="h-4 w-4 shrink-0" aria-hidden="true" /> Invite another parent, grandparent or guardian</p>
         <p className="mt-1 text-sm text-muted-foreground">
           They sign up, choose "I'm a parent", then "Join a family", and enter this code. Don't share it with kids, since it gives full parent access.
         </p>

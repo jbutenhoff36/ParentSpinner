@@ -118,3 +118,10 @@ test("security headers are on", async () => {
   assert.match(headers.get("content-security-policy") || "", /default-src 'self'/);
   assert.equal(headers.get("x-powered-by"), null);
 });
+
+test("a new family's recap counts from the day they started, not the 1st", async () => {
+  const { parent } = await makeFamily(BASE);
+  const recap = (await parent.get("/api/recap")).body;
+  assert.equal(recap.daysCounted, 1);
+  assert.equal(recap.family.allBadFreeDays, 1);
+});

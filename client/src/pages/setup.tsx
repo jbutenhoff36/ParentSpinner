@@ -22,6 +22,8 @@ import { choiceKeys, choiceTab } from "@/lib/choice-keys";
 import { useUndoRemove } from "@/hooks/use-undo-remove";
 import { cn } from "@/lib/utils";
 
+/** How many of a wheel's choices to list before "Show all". */
+const WHEEL_PREVIEW = 6;
 const ICONS: Record<ConsequenceType, typeof Gift> = { good: Gift, bad: Brush, fighting: Flame };
 
 export default function SetupPage({ me }: { me: Me }) {
@@ -58,15 +60,19 @@ export function WheelsEditor() {
   const [type, setType] = useState<ConsequenceType>("good");
   const [newText, setNewText] = useState("");
   const [editing, setEditing] = useState<{ id: number; text: string } | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const { data: all = [] } = useQuery<Consequence[]>({ queryKey: ["/api/consequences"] });
   const { hidden, removeWithUndo } = useUndoRemove((id) => remove.mutateAsync(id));
   const list = all.filter((c) => c.type === type && !hidden.has(c.id)).sort((a, b) => a.section - b.section);
+  // A full wheel is a long list on a phone, so show the start of it until they ask for the rest.
+  const shown = showAll || list.length <= WHEEL_PREVIEW + 2 ? list : list.slice(0, WHEEL_PREVIEW);
   const refresh = () => qc.invalidateQueries({ queryKey: ["/api/consequences"] });
 
   const add = useMutation({
     mutationFn: () => apiRequest("POST", "/api/consequences", { text: newText.trim(), type }),
     onSuccess: () => {
       setNewText("");
+      setShowAll(true);
       refresh();
     },
     onError: (e) => toast({ title: "Couldn't add it", description: errorMessage(e), variant: "destructive" }),
@@ -92,7 +98,7 @@ export function WheelsEditor() {
           const Icon = ICONS[t];
           return (
             <button
-              key={t} type="button" role="tab" id={`wheel-tab-${t}`} aria-controls="wheel-panel" tabIndex={choiceTab(type === t, i, true)} aria-selected={type === t} onClick={() => { setType(t); setEditing(null); }}
+              key={t} type="button" role="tab" id={`wheel-tab-${t}`} aria-controls="wheel-panel" tabIndex={choiceTab(type === t, i, true)} aria-selected={type === t} onClick={() => { setType(t); setEditing(null); setShowAll(false); }}
               data-testid={`tab-wheel-${t}`}
               className={cn("flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold", type === t ? "bg-card shadow-sm" : "text-muted-foreground")}
             >
@@ -107,7 +113,7 @@ export function WheelsEditor() {
       {type !== "fighting" && <WheelBalanceNotice className="mb-4" />}
       <p className="eyebrow mb-2">{list.length} on this wheel</p>
       <ul className="divide-y rounded-2xl border" data-testid="wheel-items">
-        {list.map((c) => (
+        {shown.map((c) => (
           <li key={c.id} className="flex items-center gap-2 px-3 py-2">
             {editing?.id === c.id ? (
               <form className="flex flex-1 items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (editing.text.trim()) save.mutate(editing); }}>
@@ -125,6 +131,16 @@ export function WheelsEditor() {
             )}
           </li>
         ))}
+        {shown.length < list.length && (
+          <li className="p-1">
+            <Button type="button" variant="ghost" className="w-full" onClick={(e) => {
+              const listEl = e.currentTarget.closest("ul");
+              setShowAll(true);
+              // Keep the keyboard where it was: on the first choice that just appeared.
+              requestAnimationFrame(() => listEl?.children[WHEEL_PREVIEW]?.querySelector("button")?.focus());
+            }} data-testid="button-show-all-items">Show all {list.length}</Button>
+          </li>
+        )}
         {list.length === 0 && <li className="px-4 py-6 text-center text-sm text-muted-foreground">Nothing here yet. Add the first one below.</li>}
       </ul>
 
