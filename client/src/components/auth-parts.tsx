@@ -341,7 +341,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
       </aside>
       <main className="relative flex flex-col items-center justify-center px-5 py-10">
         <ThemeToggle compact className="absolute right-4 top-4 w-auto" />
-        <div className="mb-8 flex flex-col items-center text-center lg:hidden">
+        <div className="under-corner mb-8 flex flex-col items-center text-center lg:hidden">
           <BrandMark className="h-16 w-16" />
           <p className="mt-3 text-2xl font-extrabold">{APP_NAME}</p>
           <p className="max-w-xs text-sm text-muted-foreground">{APP_TAGLINE}</p>

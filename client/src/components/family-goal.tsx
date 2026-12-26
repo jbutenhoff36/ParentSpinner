@@ -87,7 +87,7 @@ export function FamilyGoalBanner({ me, compact }: { me: Me; compact?: boolean })
           <Trophy className="h-5 w-5" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold uppercase leading-tight tracking-wide text-amber-800 dark:text-amber-300">Family goal</p>
+          <p className="text-[0.6875rem] font-bold uppercase leading-tight tracking-wide text-amber-800 dark:text-amber-300">Family goal</p>
           <p className="line-clamp-2 font-extrabold leading-tight" data-testid="text-goal-prize">{goal.prize}</p>
         </div>
         <div className="shrink-0 text-right">

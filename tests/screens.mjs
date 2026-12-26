@@ -79,7 +79,11 @@ for (const view of VIEWS) {
         if (el.closest("p, li") && el.tagName === "A") continue;
         if (r.height < 32 || r.width < 24) small.push(`${(el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 40)} ${Math.round(r.width)}x${Math.round(r.height)}`);
       }
-      return { title: document.title, wide: document.documentElement.scrollWidth - window.innerWidth, small: [...new Set(small)].slice(0, 25) };
+      const over = [...document.querySelectorAll("body *")].filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 1 && r.right > window.innerWidth + 1 && !el.closest("[aria-hidden=true]") && ![...el.children].some((c) => c.getBoundingClientRect().right >= r.right);
+      }).map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} "${(el.textContent || "").trim().slice(0, 30)}"`);
+      return { title: document.title, over: over.slice(0, 6), wide: document.documentElement.scrollWidth - window.innerWidth, small: [...new Set(small)].slice(0, 25) };
     });
     const wcag = res.filter((v) => v.tags.some((t) => t.startsWith("wcag")));
     serious += wcag.length;
@@ -94,6 +98,7 @@ for (const r of report) {
   console.log(`${r.screen.padEnd(28)} axe: ${v || "clean"} | small: ${r.small.length} | errors: ${r.errors.length} | wide: ${r.wide}`);
   for (const a of r.axe) for (const n of a.nodes) console.log(`    ${a.id}: ${n}`);
   if (r.small.length) console.log(`    small: ${r.small.join("; ")}`);
+  if (r.wide > 0) for (const o of r.over) console.log(`    runs off the side: ${o}`);
   for (const e of r.errors) console.log(`    error: ${e}`);
 }
 console.log(`WCAG problems: ${serious}`);

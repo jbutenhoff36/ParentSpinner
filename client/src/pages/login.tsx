@@ -101,12 +101,12 @@ export default function LoginPage() {
       {providers?.google && (
         <>
           {providers.googleViaBrowser ? (
-            <Button type="button" variant="outline" size="lg" className="mt-5 h-12 w-full text-[15px]" data-testid="button-google"
+            <Button type="button" variant="outline" size="lg" className="mt-5 h-12 w-full text-[0.9375rem]" data-testid="button-google"
               onClick={() => { setError(""); startAppGoogleSignIn().catch(() => setError("Couldn't open Google sign-in. Please try again.")); }}>
               <GoogleG /> Continue with Google
             </Button>
           ) : (
-            <Button asChild variant="outline" size="lg" className="mt-5 h-12 w-full text-[15px]" data-testid="button-google">
+            <Button asChild variant="outline" size="lg" className="mt-5 h-12 w-full text-[0.9375rem]" data-testid="button-google">
               <a href="/api/auth/google"><GoogleG /> Continue with Google</a>
             </Button>
           )}
