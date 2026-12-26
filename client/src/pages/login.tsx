@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { AuthLayout, KidJoinFields, KidSignIn, rememberFamilyCode, ParentJoinFie
 import { GoogleG } from "@/components/google-g";
 import { PasswordInput } from "@/components/ui/password-input";
 import { apiRequest } from "@/lib/queryClient";
-import { errorMessage, type Me } from "@/lib/api";
+import { errorMessage, type Me, type Providers } from "@/lib/api";
 import { startAppGoogleSignIn } from "@/lib/native-google";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +29,7 @@ export default function LoginPage() {
   const [kidSignIn, setKidSignIn] = useState(false);
   const [join, setJoin] = useState<{ code: string; profileId: number | null }>({ code: "", profileId: null });
   const [pjoin, setPjoin] = useState<ParentJoin>({ mode: "new", code: "", valid: true });
-  const { data: providers } = useQuery<{ google: boolean; googleViaBrowser?: boolean }>({ queryKey: ["/api/auth/providers"] });
+  const { data: providers } = useQuery<Providers>({ queryKey: ["/api/auth/providers"] });
 
   useEffect(() => {
     if (window.location.search) window.history.replaceState(null, "", "/login");
@@ -143,8 +143,14 @@ export default function LoginPage() {
             <summary className="cursor-pointer font-semibold text-muted-foreground">Forgot a password or PIN?</summary>
             <ul className="mt-2 list-disc space-y-1.5 pl-5 text-muted-foreground">
               <li><span className="font-semibold text-foreground">Kids:</span> a parent can set a new one. On Home, tap More on your card.</li>
+<<<<<<< HEAD
               {providers?.google && <li><span className="font-semibold text-foreground">Parents:</span> if you connected Google, tap Continue with Google.</li>}
               <li><span className="font-semibold text-foreground">{providers?.google ? "No Google?" : "Parents:"}</span> another parent in your family can invite you again from Setup, and you make a new login.</li>
+=======
+              {providers?.passwordReset && <li><span className="font-semibold text-foreground">Parents:</span> <Link href="/forgot" className="font-semibold text-primary underline" data-testid="link-forgot">get a link by email</Link> to choose a new password.</li>}
+              {providers?.google && <li><span className="font-semibold text-foreground">Parents:</span> if you connected Google, tap Continue with Google.</li>}
+              <li><span className="font-semibold text-foreground">{providers?.passwordReset ? "No email on your account?" : providers?.google ? "No Google?" : "Parents:"}</span> another parent in your family can invite you again from Setup, and you make a new login.</li>
+>>>>>>> claude/password-reset
             </ul>
           </details>
         </form>
@@ -191,6 +197,7 @@ export default function LoginPage() {
               <div className="grid gap-1.5">
                 <Label htmlFor="register-email">Email <span className="font-normal text-muted-foreground">(optional)</span></Label>
                 <Input id="register-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                {providers?.passwordReset && <p className="text-xs text-muted-foreground">So you can get back in if you forget your password. Confirm it in Setup afterwards.</p>}
               </div>
               <ParentConsent checked={consent} onChange={setConsent} />
             </>

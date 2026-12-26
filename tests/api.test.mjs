@@ -1,10 +1,25 @@
 // Checks the family rules against a running server (tests/support/start.sh). Made-up families only.
+<<<<<<< HEAD
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { Client, makeFamily, unique, dayKey, PARENT_PASSWORD } from "./support/client.mjs";
 
 const BASE = process.env.BASE_URL || "http://127.0.0.1:5055";
+=======
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { Client, makeFamily, unique, dayKey, PARENT_PASSWORD } from "./support/client.mjs";
+import { openMailbox, confirmEmail, codeIn, linksIn, tokenIn } from "./support/mailbox.mjs";
+
+const BASE = process.env.BASE_URL || "http://127.0.0.1:5055";
+let box;
+before(async () => { box = await openMailbox(); });
+after(() => box.close());
+const address = () => `${unique("parent")}@example.com`;
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+>>>>>>> claude/password-reset
 const statuses = (rs) => rs.map((r) => r.status).sort();
 const times = (n, f) => Promise.all(Array.from({ length: n }, (_, i) => f(i)));
 
@@ -141,3 +156,89 @@ test("scripts written into a page are only the ones its security policy allows",
     }
   }
 });
+<<<<<<< HEAD
+=======
+
+test("a forgotten password: the emailed link works once and signs every device out", async () => {
+  const f = await makeFamily(BASE);
+  const email = address();
+  await confirmEmail(f.parent, box, email, PARENT_PASSWORD);
+  assert.equal((await f.parent.get("/api/auth/me")).body.emailConfirmed, true);
+  const phone = new Client(BASE);
+  // A made-up Host header must not end up in the link.
+  await phone.req("POST", "/api/auth/forgot", { email: email.toUpperCase() }, { "X-Forwarded-Host": "evil.example" });
+  const mail = await box.next(email, 2);
+  assert.ok(linksIn(mail)[0].startsWith("http://127.0.0.1:5055/reset#"));
+  const token = tokenIn(mail);
+  assert.deepEqual((await phone.post("/api/auth/reset/check", { token })).body, { username: f.username });
+  assert.equal((await phone.post("/api/auth/reset", { token, password: "short" })).status, 400);
+  const tries = await times(4, (i) => phone.post("/api/auth/reset", { token, password: `Brand-new-pass-${i}` }));
+  assert.deepEqual(statuses(tries), [200, 410, 410, 410]);
+  const password = `Brand-new-pass-${tries.findIndex((r) => r.status === 200)}`;
+  assert.equal((await f.parent.get("/api/children")).status, 401);
+  assert.equal((await phone.post("/api/auth/login", { username: f.username, password: PARENT_PASSWORD })).status, 401);
+  assert.equal((await phone.post("/api/auth/login", { username: f.username, password })).status, 200);
+  assert.match((await box.next(email, 3)).subject, /was changed/);
+  assert.equal((await f.kids[0].client.get("/api/children")).status, 200); // the kids stay signed in
+});
+
+test("asking for a reset never says who has an account, and only proved addresses get a link", async () => {
+  const [known, typed, nobody] = [address(), address(), address()];
+  const f = await makeFamily(BASE);
+  await confirmEmail(f.parent, box, known, PARENT_PASSWORD);
+  const p = new Client(BASE);
+  // An address typed at sign-up but never confirmed, and one on a kid's login.
+  await p.ok("POST", "/api/auth/register", { username: unique("p"), password: PARENT_PASSWORD, role: "parent", consent: true, email: typed });
+  const kidMail = address();
+  const profile = await f.parent.ok("POST", "/api/children", { name: "Jo" });
+  await new Client(BASE).ok("POST", "/api/auth/register", { role: "child", password: "2468", parentCode: f.me.joinCode, childProfileId: profile.id, email: kidMail });
+  const asker = new Client(BASE);
+  const answers = [];
+  for (const email of [known, typed, nobody, kidMail]) answers.push(await asker.post("/api/auth/forgot", { email }));
+  assert.deepEqual(answers.map((r) => [r.status, r.body.message]), answers.map(() => [200, answers[0].body.message]));
+  await box.next(known, 2);
+  await pause(400);
+  assert.deepEqual([typed, nobody, kidMail].map((e) => box.to(e).length), [0, 0, 0]);
+  assert.equal((await f.kids[0].client.post("/api/auth/email", { email: kidMail })).status, 403);
+});
+
+test("changing the reset email needs the password and the right code, and ends old links", async () => {
+  const f = await makeFamily(BASE);
+  const [first, second] = [address(), address()];
+  assert.equal((await f.parent.post("/api/auth/email", { email: first })).status, 400);
+  assert.equal((await f.parent.post("/api/auth/email", { email: first, currentPassword: "wrong-one" })).status, 400);
+  assert.equal(box.to(first).length, 0);
+  await confirmEmail(f.parent, box, first, PARENT_PASSWORD);
+  await new Client(BASE).post("/api/auth/forgot", { email: first });
+  const oldToken = tokenIn(await box.next(first, 2));
+  await f.parent.ok("POST", "/api/auth/email", { email: second, currentPassword: PARENT_PASSWORD });
+  const code = codeIn(await box.next(second));
+  const wrong = String((Number(code) + 1) % 1e6).padStart(6, "0");
+  assert.equal((await f.parent.post("/api/auth/email/confirm", { code: wrong })).status, 400);
+  assert.equal((await f.parent.get("/api/auth/me")).body.email, first); // nothing changes until the code is right
+  await f.parent.ok("POST", "/api/auth/email/confirm", { code });
+  assert.equal((await f.parent.post("/api/auth/email/confirm", { code })).status, 400);
+  assert.equal((await new Client(BASE).post("/api/auth/reset/check", { token: oldToken })).status, 410);
+  assert.match((await box.next(first, 3)).subject, /email was changed/);
+});
+
+test("guessing codes and links, and flooding an inbox, are stopped", async () => {
+  const f = await makeFamily(BASE);
+  const email = address();
+  await confirmEmail(f.parent, box, email, PARENT_PASSWORD);
+  await f.parent.ok("POST", "/api/auth/email", { email: address(), currentPassword: PARENT_PASSWORD });
+  const guesses = await times(12, (i) => f.parent.post("/api/auth/email/confirm", { code: String(i).padStart(6, "0") }));
+  assert.equal(guesses.filter((r) => r.status === 429).length, 6);
+  for (let i = 0; i < 9; i++) await new Client(BASE).post("/api/auth/forgot", { email });
+  await pause(600);
+  assert.equal(box.to(email).length, 1 + 5);
+  for (const token of ["", "1.x", `${f.me.id}.${"A".repeat(43)}`, "%' OR 1=1", "0".repeat(200)]) {
+    const r = await new Client(BASE).post("/api/auth/reset", { token, password: "Long-enough-1" });
+    assert.ok([400, 410].includes(r.status), token);
+  }
+  // A password changed in Setup ends links that were already sent, and a deleted account leaves nothing behind.
+  const token = tokenIn(box.to(email).at(-1));
+  await f.parent.ok("POST", "/api/auth/password", { currentPassword: PARENT_PASSWORD, newPassword: "Another-pass-1" });
+  assert.equal((await new Client(BASE).post("/api/auth/reset/check", { token })).status, 410);
+});
+>>>>>>> claude/password-reset

@@ -1,8 +1,12 @@
 name: Screens
 # Pictures and accessibility checks of every main screen, with a made-up family.
 on:
+<<<<<<< HEAD
   push:
     branches: ["claude/kidspin-pictures"]
+=======
+  pull_request:
+>>>>>>> claude/password-reset
 permissions:
   contents: read
 jobs:
@@ -33,8 +37,11 @@ jobs:
         if: always()
       - run: node tests/screens.mjs
         if: always()
+<<<<<<< HEAD
       - if: always()
         run: for f in small/*.jpg; do echo "IMG $(basename $f) $(base64 -w0 $f)"; done
+=======
+>>>>>>> claude/password-reset
       - name: Lighthouse (sign-in page, phone)
         if: always()
         run: |

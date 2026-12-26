@@ -2,10 +2,19 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { demoFamily } from "./support/demo.mjs";
+<<<<<<< HEAD
+=======
+import { PARENT_PASSWORD, makeFamily } from "./support/client.mjs";
+import { openMailbox, codeIn, linksIn } from "./support/mailbox.mjs";
+>>>>>>> claude/password-reset
 
 const base = process.env.BASE_URL || "http://127.0.0.1:5055";
 const fam = await demoFamily(base);
 const [robin, sam, alex] = fam.kids;
+<<<<<<< HEAD
+=======
+const box = await openMailbox();
+>>>>>>> claude/password-reset
 const browser = await chromium.launch({ channel: "chrome" });
 
 async function open(client, path, opts = {}) {
@@ -88,6 +97,45 @@ const FLOWS = {
     await p.goto(base + "/recap");
     await p.getByTestId("app-error").waitFor({ timeout: 20_000 });
   },
+<<<<<<< HEAD
+=======
+  "a parent adds an email, forgets the password and gets back in": async () => {
+    const f = await makeFamily(base, { kids: ["Robin"] });
+    await f.parent.ok("POST", "/api/auth/onboarding", { done: true }).catch(() => {});
+    const email = `parent${Date.now()}@example.com`;
+    const p = await open(f.parent, "/setup");
+    await noTips(p);
+    await p.getByTestId("button-recovery-email").click();
+    await p.getByLabel("Email", { exact: true }).fill(email);
+    await p.getByLabel("Your current password").fill(PARENT_PASSWORD);
+    await p.getByTestId("button-send-code").click();
+    await p.getByLabel("Code from the email").fill(codeIn(await box.next(email)));
+    await p.getByTestId("button-confirm-code").click();
+    await p.waitForFunction((e) => document.querySelector('[data-testid="text-recovery-email"]')?.textContent === e, email);
+
+    const q = await open(null, "/login");
+    await q.getByText("Forgot a password or PIN?").click();
+    await q.getByTestId("link-forgot").click();
+    await q.getByLabel("Your email").fill(email);
+    await q.getByTestId("button-send-reset").click();
+    await q.getByTestId("text-reset-sent").waitFor();
+    const [link] = linksIn(await box.next(email, 2));
+    const r = await open(null, link.slice(base.length));
+    await r.getByText(f.username).waitFor();
+    assert.equal(await r.evaluate(() => location.hash), ""); // the secret doesn't stay in the address bar
+    await r.getByLabel("New password", { exact: true }).fill("Remember-this-1");
+    await r.getByTestId("button-save-reset").click();
+    await r.getByTestId("text-reset-done").waitFor();
+    await r.getByRole("button", { name: "Go to sign in" }).click();
+    await r.getByLabel("Username", { exact: true }).fill(f.username);
+    await r.getByLabel("Password", { exact: true }).fill("Remember-this-1");
+    await r.getByTestId("button-login").click();
+    await r.waitForURL(base + "/**", { timeout: 10_000 });
+    await r.waitForFunction(() => !location.pathname.startsWith("/login"));
+    const again = await open(null, link.slice(base.length));
+    await again.getByText("This link doesn't work anymore").waitFor();
+  },
+>>>>>>> claude/password-reset
 };
 
 let failed = 0;
@@ -101,4 +149,8 @@ for (const [name, run] of Object.entries(FLOWS)) {
   }
 }
 await browser.close();
+<<<<<<< HEAD
+=======
+await box.close();
+>>>>>>> claude/password-reset
 process.exit(failed ? 1 : 0);

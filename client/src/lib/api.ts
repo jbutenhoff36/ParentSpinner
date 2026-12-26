@@ -19,11 +19,16 @@ export type Me = {
   familyStarter?: boolean;
   /** Parents: true until they agree to the current privacy notice (shared/consent.ts). */
   consentNeeded?: boolean;
+  /** Parents: their email was proved with a code, so it can reset their password. */
+  emailConfirmed?: boolean;
   /** Which screens' quick tips they've closed, and whether tips are off. */
   tips?: TipsState;
   /** Kinds of phone notification this person turned off (false). */
   notifyPrefs?: Record<string, boolean>;
 };
+
+/** Ways to sign in or get back in that this site has set up. */
+export type Providers = { google: boolean; googleViaBrowser?: boolean; passwordReset?: boolean };
 
 /** "fighting" is the stored name of the Big Bad wheel (kept so existing data keeps working). */
 export type ConsequenceType = "good" | "bad" | "fighting";
