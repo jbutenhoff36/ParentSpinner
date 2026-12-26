@@ -740,11 +740,15 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     res.json({ google: googleEnabled() && (!inNativeApp(req) || android), googleViaBrowser: android });
   });
 
+  // The page's one small script, allowed by its fingerprint: the app's own policy blocks scripts written into a page.
+  const BACK_SCRIPT = `setTimeout(function(){location.replace(document.getElementById("back").href)},150)`;
+  const BACK_POLICY = `default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'sha256-${createHash("sha256").update(BACK_SCRIPT).digest("base64")}'; base-uri 'none'; frame-ancestors 'none'`;
+
   /** Page the phone's browser lands on after Google: hands the one-time code back to the app. */
   function sendBackToApp(res: Response, params: Record<string, string>) {
     const target = `${APP_RETURN_URL}?${new URLSearchParams(params)}`;
     const safe = target.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-    res.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer").type("html").send(`<!DOCTYPE html>
+    res.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer").set("Content-Security-Policy", BACK_POLICY).type("html").send(`<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Back to KidSpin</title>
 <style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:#0B0B12;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
@@ -752,7 +756,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
 <body><img src="/icon.svg?v=3" alt="" width="96" height="96" style="border-radius:22%">
 <p>${params.error ? "Google sign-in didn't finish." : "You're signed in with Google."}</p>
 <a id="back" href="${safe}">Back to KidSpin</a>
-<script>setTimeout(function(){location.replace(document.getElementById("back").href)},150)</script>
+<script>${BACK_SCRIPT}</script>
 </body></html>`);
   }
 

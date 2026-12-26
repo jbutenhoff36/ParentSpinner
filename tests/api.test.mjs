@@ -1,6 +1,7 @@
 // Checks the family rules against a running server (tests/support/start.sh). Made-up families only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { Client, makeFamily, unique, dayKey, PARENT_PASSWORD } from "./support/client.mjs";
 
 const BASE = process.env.BASE_URL || "http://127.0.0.1:5055";
@@ -124,4 +125,19 @@ test("a new family's recap counts from the day they started, not the 1st", async
   const recap = (await parent.get("/api/recap")).body;
   assert.equal(recap.daysCounted, 1);
   assert.equal(recap.family.allBadFreeDays, 1);
+});
+
+test("scripts written into a page are only the ones its security policy allows", async () => {
+  const phone = new Client(BASE);
+  await phone.get(`/api/auth/google?app=1&challenge=${"a".repeat(43)}`);
+  for (const path of ["/login", "/api/auth/google/callback?error=access_denied"]) {
+    const page = await phone.get(path);
+    assert.equal(page.status, 200, path);
+    const scripts = [...page.body.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    assert.ok(scripts.length > 0, path);
+    for (const [, code] of scripts) {
+      const hash = createHash("sha256").update(code).digest("base64");
+      assert.ok(page.headers.get("content-security-policy").includes(`'sha256-${hash}'`), path);
+    }
+  }
 });
