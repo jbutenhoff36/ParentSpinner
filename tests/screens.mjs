@@ -32,6 +32,14 @@ const SCREENS = [
   ["reset", "out", `/reset#${resetToken}`],
   ["reset-expired", "out", "/reset"],
   ["setup-email", "fresh", "/setup", async (p) => { await p.getByRole("button", { name: "Turn off tips" }).click({ timeout: 2000 }).catch(() => {}); await p.getByTestId("button-recovery-email").click(); await p.getByTestId("setting-recovery-email").scrollIntoViewIfNeeded(); }],
+  ["setup-code", "parent", "/setup", async (p) => {
+    await p.getByRole("button", { name: "Turn off tips" }).click({ timeout: 2000 }).catch(() => {});
+    await p.getByTestId("button-recovery-email").click();
+    await p.getByLabel("Email", { exact: true }).fill("a.long.sample.address@example.com");
+    await p.getByLabel("Your current password").fill(PARENT_PASSWORD);
+    await p.getByTestId("button-send-code").click();
+    await p.getByLabel("Code from the email").waitFor();
+  }],
   ["privacy", "out", "/privacy"],
   ["get-started", "fresh", "/"],
   ["parent-home", "parent", "/"],

@@ -69,13 +69,13 @@ export function RecoveryEmail({ me }: { me: Me }) {
         )}
       </div>
       {step === "email" && (
-        <form className="mt-4 grid gap-3" onSubmit={(e) => { e.preventDefault(); remove.reset(); send.mutate(); }}>
-          <div className="grid gap-1.5">
+        <form className="mt-4 grid grid-cols-1 gap-3" onSubmit={(e) => { e.preventDefault(); remove.reset(); send.mutate(); }}>
+          <div className="grid min-w-0 grid-cols-1 gap-1.5">
             <Label htmlFor="recovery-address">Email</Label>
             <Input id="recovery-address" type="email" required autoComplete="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           {me.hasPassword && (
-            <div className="grid gap-1.5">
+            <div className="grid min-w-0 grid-cols-1 gap-1.5">
               <Label htmlFor="recovery-password">Your current password</Label>
               <PasswordInput id="recovery-password" what="current password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             </div>
@@ -91,9 +91,9 @@ export function RecoveryEmail({ me }: { me: Me }) {
         </form>
       )}
       {step === "code" && (
-        <form className="mt-4 grid gap-3" onSubmit={(e) => { e.preventDefault(); confirm.mutate(); }}>
+        <form className="mt-4 grid grid-cols-1 gap-3" onSubmit={(e) => { e.preventDefault(); confirm.mutate(); }}>
           <p role="status" className="break-words text-sm">We sent a 6-number code to <span className="font-semibold">{sentTo}</span>. It can take a minute, so check your spam folder too.</p>
-          <div className="grid gap-1.5">
+          <div className="grid min-w-0 grid-cols-1 gap-1.5">
             <Label htmlFor="recovery-code">Code from the email</Label>
             <Input id="recovery-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} className="font-mono text-lg tracking-[0.3em]" />
           </div>
