@@ -29,10 +29,9 @@ async function save(key: string, value: string) {
 
 /** Clears used-up links and codes, so they don't pile up. */
 async function clearExpired() {
-  await db.delete(appSettings).where(and(
-    or(like(appSettings.key, "pw\\_reset:%"), like(appSettings.key, "email\\_code:%")),
-    sql`(${appSettings.value}::json->>'exp')::bigint < ${Date.now()}`,
-  ));
+  // CASE, because other settings aren't JSON and the database may check conditions in any order.
+  const ours = or(like(appSettings.key, "pw\\_reset:%"), like(appSettings.key, "email\\_code:%"));
+  await db.delete(appSettings).where(sql`CASE WHEN ${ours} THEN (${appSettings.value}::json->>'exp')::bigint < ${Date.now()} ELSE false END`);
 }
 
 // ----- the recovery email -----
