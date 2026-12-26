@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/app-shell";
 import ApprovalsInbox from "@/components/ApprovalsInbox";
 import { NotificationsPrompt } from "@/components/notifications-card";
 import { InstallBanner } from "@/components/install-app";
+import { RecoveryPrompt } from "@/components/recovery-email";
 import { InviteCard } from "@/components/invite-card";
 import { RecapCard } from "@/components/recap-card";
 import { KidAvatar } from "@/components/kid-avatar";
@@ -188,6 +189,7 @@ export default function ParentHome({ me }: { me: Me }) {
           <InstallBanner />
           <NotificationsPrompt role="parent" />
           <RecapCard />
+          <RecoveryPrompt me={me} />
         </div>
       )}
 

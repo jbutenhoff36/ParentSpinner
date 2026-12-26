@@ -59,7 +59,8 @@ and updates its tables on start):
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional. Turns on "Continue with Google" (see below) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Optional. Keys for phone notifications. If unset, the app makes a pair and keeps it in the database |
 | `VITE_SUPPORT_EMAIL` | Optional. Contact email shown on /privacy and /terms (used at build time, so redeploy after setting it) |
-| `APP_URL` | Optional. Public address, e.g. `https://spin.example.com`, if Google sign-in builds the wrong return link |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Optional. Turns on password reset by email (see below) |
+| `APP_URL` | Optional. Public address, e.g. `https://spin.example.com`, used for Google's return link and the links in emails. Render's own address is used for emails if this is blank; any other host needs it set |
 
 In production, login cookies are HTTPS-only. If you serve over plain HTTP (for example
 on a home network), also set `COOKIE_SECURE=false`.
@@ -87,6 +88,24 @@ The button only appears once both Google settings are filled in.
 People who sign in with Google for the first time choose "I'm a parent" (start a new family,
 or join one with a family invite code) or "I'm a kid" (enters the kid code). A parent who already has a username can link
 Google under Setup > Your account.
+
+## Turn on password reset by email
+
+Parents can add an email under Setup, prove it with a 6-number code, and use it to get a link
+that sets a new password. All of it stays hidden until both settings are filled in.
+
+1. Own a domain (for example from Cloudflare or Namecheap). An `onrender.com` address can't be used for
+   sending, and without a verified domain Resend only delivers to the email you signed up to Resend with.
+2. Make a free account at https://resend.com. Under **Domains**, add your domain or a part of it such as
+   `mail.example.com`, and copy the records it shows into your domain's DNS settings. Wait for **Verified**.
+3. Under **API Keys**, create a key with **Sending access** only.
+4. In Render, open the web service, go to **Environment**, and add `RESEND_API_KEY` (the key) and `EMAIL_FROM`,
+   e.g. `KidSpin <hello@mail.example.com>`. If you use your own web address for the app, set `APP_URL` too. Save.
+5. Sign in as a parent, open **Setup > Your account > Email for password reset**, and add your email. Then sign out
+   and try **Forgot a password or PIN?** on the sign-in page.
+
+If an email doesn't arrive, Render's log says "Email not sent" with Resend's reason. Kids are never emailed: a parent sets a new PIN for them.
+Links work once, for an hour, and only a fingerprint of each is stored.
 
 ## How it works
 

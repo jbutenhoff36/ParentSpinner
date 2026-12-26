@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, like, or, sql } from "drizzle-orm";
 import { db } from "./db";
+import { recoveryKeys } from "./recovery";
 import {
   users, childProfiles, consequences, appSettings, pendingConsequences, goodDayLog, configurations, spinRequests, spins,
   type User, type InsertUser, type ChildProfile, type Consequence, type PendingConsequence,
@@ -150,7 +151,7 @@ export const storage = {
       }
       // Their settings flags and any saved logins on other devices.
       for (const id of removed) {
-        await tx.delete(appSettings).where(or(like(appSettings.key, `recap_sent:${id}:%`), eq(appSettings.key, wheelsSeededKey(id)), eq(appSettings.key, tipsSeenKey(id))));
+        await tx.delete(appSettings).where(or(like(appSettings.key, `recap_sent:${id}:%`), eq(appSettings.key, wheelsSeededKey(id)), eq(appSettings.key, tipsSeenKey(id)), recoveryKeys(id)));
       }
       await tx.execute(sql`delete from "session" where (sess->>'userId') in (${sql.join(removed.map((id) => sql`${String(id)}`), sql`, `)})`);
       return removed;

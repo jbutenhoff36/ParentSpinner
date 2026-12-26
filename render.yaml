@@ -23,6 +23,11 @@ services:
         sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
+      # Password reset by email: a key from resend.com and an address on a domain verified there (see README)
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
       # Optional: contact email shown on the Privacy and Terms pages
       - key: VITE_SUPPORT_EMAIL
         sync: false
