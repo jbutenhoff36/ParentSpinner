@@ -14,10 +14,12 @@ const LoginPage = lazy(() => import("@/pages/login"));
 const WelcomePage = lazy(() => import("@/pages/welcome"));
 const PrivacyPage = lazy(() => import("@/pages/legal").then((m) => ({ default: m.PrivacyPage })));
 const TermsPage = lazy(() => import("@/pages/legal").then((m) => ({ default: m.TermsPage })));
+const ForgotPage = lazy(() => import("@/pages/reset").then((m) => ({ default: m.ForgotPage })));
+const ResetPage = lazy(() => import("@/pages/reset").then((m) => ({ default: m.ResetPage })));
 const loadSignedIn = () => import("./signed-in");
 const SignedIn = lazy(loadSignedIn);
 // Most visits are families who are already signed in: start that download right away.
-if (!/^\/(login|welcome|privacy|terms|auth)\b/.test(window.location.pathname)) void loadSignedIn().catch(() => {});
+if (!/^\/(login|welcome|privacy|terms|auth|forgot|reset)\b/.test(window.location.pathname)) void loadSignedIn().catch(() => {});
 
 /** Same launch screen as index.html, so opening the app shows one steady logo. */
 function Splash() {
@@ -30,7 +32,7 @@ function Splash() {
 
 const TITLES: Record<string, string> = {
   "/": "Home", "/spin": "Spin", "/todos": "To-dos", "/recap": "Monthly recap", "/setup": "Setup", "/get-started": "Setup guide",
-  "/login": "Sign in", "/welcome": "Welcome", "/privacy": "Privacy policy", "/terms": "Terms",
+  "/login": "Sign in", "/forgot": "Forgot password", "/reset": "New password", "/welcome": "Welcome", "/privacy": "Privacy policy", "/terms": "Terms",
 };
 
 /** On each new screen: name it in the tab, start at the top, and move screen readers and keyboards to it. */
@@ -94,6 +96,8 @@ function AppContent() {
       <Switch>
         <Route path="/login" component={LoginPage} />
         <Route path="/welcome" component={WelcomePage} />
+        <Route path="/forgot" component={ForgotPage} />
+        <Route path="/reset" component={ResetPage} />
         <Route path="/privacy" component={PrivacyPage} />
         <Route path="/terms" component={TermsPage} />
         <Route path="/auth"><Redirect to="/login" /></Route>

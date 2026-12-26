@@ -5,7 +5,8 @@ import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { chromium } from "playwright-core";
 import { demoFamily } from "./support/demo.mjs";
-import { makeFamily } from "./support/client.mjs";
+import { makeFamily, PARENT_PASSWORD } from "./support/client.mjs";
+import { openMailbox, confirmEmail, tokenIn } from "./support/mailbox.mjs";
 
 const base = process.env.BASE_URL || "http://127.0.0.1:5055";
 const out = process.env.OUT_DIR || "screens";
@@ -17,9 +18,28 @@ const fresh = await makeFamily(base, { kids: [] });
 const [robin, sam, alex] = fam.kids;
 const who = { out: null, parent: fam.parent, robin: robin.client, sam: sam.client, alex: alex.client, fresh: fresh.parent };
 
+// A parent with a confirmed email and an unused reset link, for the password reset screens.
+const box = await openMailbox();
+await confirmEmail(fresh.parent, box, "sample.parent@example.com", PARENT_PASSWORD);
+await fresh.parent.ok("POST", "/api/auth/forgot", { email: "sample.parent@example.com" });
+const resetToken = tokenIn(await box.next("sample.parent@example.com", 2));
+
 const SCREENS = [
   ["login", "out", "/login"],
   ["signup", "out", "/login", async (p) => { await p.getByRole("tab", { name: "Sign up" }).or(p.getByRole("button", { name: "Sign up" })).first().click(); }],
+  ["forgot", "out", "/forgot"],
+  ["forgot-sent", "out", "/forgot", async (p) => { await p.getByLabel("Your email").fill("nobody@example.com"); await p.getByTestId("button-send-reset").click(); await p.getByTestId("text-reset-sent").waitFor(); }],
+  ["reset", "out", `/reset#${resetToken}`],
+  ["reset-expired", "out", "/reset"],
+  ["setup-email", "fresh", "/setup", async (p) => { await p.getByRole("button", { name: "Turn off tips" }).click({ timeout: 2000 }).catch(() => {}); await p.getByTestId("button-recovery-email").click(); await p.getByTestId("setting-recovery-email").scrollIntoViewIfNeeded(); }],
+  ["setup-code", "parent", "/setup", async (p) => {
+    await p.getByRole("button", { name: "Turn off tips" }).click({ timeout: 2000 }).catch(() => {});
+    await p.getByTestId("button-recovery-email").click();
+    await p.getByLabel("Email", { exact: true }).fill("a.long.sample.address@example.com");
+    await p.getByLabel("Your current password").fill(PARENT_PASSWORD);
+    await p.getByTestId("button-send-code").click();
+    await p.getByLabel("Code from the email").waitFor();
+  }],
   ["privacy", "out", "/privacy"],
   ["get-started", "fresh", "/"],
   ["parent-home", "parent", "/"],
@@ -92,6 +112,7 @@ for (const view of VIEWS) {
   }
 }
 await browser.close();
+await box.close();
 writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 1));
 for (const r of report) {
   const v = r.axe.map((a) => `${a.id}${a.tags.includes("best-practice") ? "(bp)" : ""}x${a.count}`).join(", ");

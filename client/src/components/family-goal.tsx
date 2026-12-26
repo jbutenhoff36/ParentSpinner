@@ -190,7 +190,7 @@ export function FamilyGoalCard() {
       </div>
       <div>
         <Label htmlFor="goal-start">Counting from</Label>
-        <Input id="goal-start" type="date" className="mt-2 w-48" max={dayKey()} value={start} onChange={(e) => setStart(e.target.value || dayKey())} data-testid="input-goal-start" />
+        <Input id="goal-start" type="date" className="mt-2 w-48 max-w-full" max={dayKey()} value={start} onChange={(e) => setStart(e.target.value || dayKey())} data-testid="input-goal-start" />
         <p className="mt-1 text-xs text-muted-foreground">Leave it on today, or pick the day your streak really started. You can also use this to undo a Bad spin given by mistake.</p>
       </div>
       <div className="flex flex-wrap gap-2">

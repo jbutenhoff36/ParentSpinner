@@ -8,6 +8,7 @@ import { InviteCard } from "@/components/invite-card";
 import { FamilyCard } from "@/components/family-card";
 import { FamilyGoalCard } from "@/components/family-goal";
 import { NotificationsSetting, NotifyPrefs } from "@/components/notifications-card";
+import { RecoveryEmail } from "@/components/recovery-email";
 import { DeleteAccountDialog } from "@/components/delete-account";
 import { WheelBalanceNotice } from "@/components/wheel-balance";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,7 @@ import { GoogleG } from "@/components/google-g";
 import { Label } from "@/components/ui/label";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { errorMessage, useConfig, TYPE_META, TYPE_HELP, type ConsequenceType, type Me } from "@/lib/api";
+import { errorMessage, useConfig, TYPE_META, TYPE_HELP, type ConsequenceType, type Me, type Providers } from "@/lib/api";
 import { choiceKeys, choiceTab } from "@/lib/choice-keys";
 import { useUndoRemove } from "@/hooks/use-undo-remove";
 import { cn } from "@/lib/utils";
@@ -228,7 +229,7 @@ export function TradeCard() {
 function AccountCard({ me }: { me: Me }) {
   const { toast } = useToast();
   const qc = useQueryClient();
-  const { data: providers } = useQuery<{ google: boolean; googleViaBrowser?: boolean }>({ queryKey: ["/api/auth/providers"] });
+  const { data: providers } = useQuery<Providers>({ queryKey: ["/api/auth/providers"] });
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -252,7 +253,7 @@ function AccountCard({ me }: { me: Me }) {
   });
 
   return (
-    <Section title="Your account" description={`Signed in as @${me.username}${me.email ? ` · ${me.email}` : ""}`}>
+    <Section title="Your account" description={`Signed in as @${me.username}${me.email && !providers?.passwordReset ? ` · ${me.email}` : ""}`}>
       <div className="mb-4 grid gap-3"><NotificationsSetting /><NotifyPrefs me={me} /></div>
       {providers?.google && (
         <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border p-4">
@@ -274,6 +275,7 @@ function AccountCard({ me }: { me: Me }) {
           )}
         </div>
       )}
+      <RecoveryEmail me={me} />
       <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); setPw.mutate(); }}>
         <p className="font-semibold">{me.hasPassword ? "Change password" : "Add a password"}</p>
         {me.hasPassword && (

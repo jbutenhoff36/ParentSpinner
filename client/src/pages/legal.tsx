@@ -1,9 +1,11 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { ArrowLeft } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { APP_NAME } from "@/lib/brand";
+import type { Providers } from "@/lib/api";
 
-const UPDATED = "December 18, 2026";
+const UPDATED = "December 26, 2026";
 // Set these on the host (they're read at build time). Children's privacy rules expect the
 // operator's name and a way to reach them; leave one blank and the page says so plainly.
 const SUPPORT_EMAIL = (import.meta.env.VITE_SUPPORT_EMAIL as string | undefined) || "";
@@ -44,6 +46,9 @@ function LegalLayout({ title, children }: { title: string; children: React.React
 }
 
 export function PrivacyPage() {
+  // Email is only sent once it's set up on the host, so the policy mentions it only then.
+  const { data: providers } = useQuery<Providers>({ queryKey: ["/api/auth/providers"] });
+  const mail = !!providers?.passwordReset;
   return (
     <LegalLayout title="Privacy Policy">
       <p>{APP_NAME} helps a family track good days, earn spins, and keep a list of rewards and chores. It's made for parents to run with their kids, including kids under 13. This page explains what we keep, who can see it, and what parents can do about it. We only keep what the app needs to work, and we never sell it, show ads, or share it for advertising.</p>
@@ -53,7 +58,7 @@ export function PrivacyPage() {
 
       <h2>What we keep about parents</h2>
       <ul>
-        <li>Username, a securely hashed password (if you set one), an optional email, and the name you show your family.</li>
+        <li>Username, a securely hashed password (if you set one), an optional email{mail && " (used only to help you reset your password)"}, and the name you show your family.</li>
         <li>If you use Sign in with Google: your Google account ID, name, and email. We don't get your Google password or anything else in your Google account.</li>
         <li>A record of each time you agree to this policy: when, which version, and whether it was at sign-up or later. We also keep the exact words of each version you saw.</li>
       </ul>
@@ -86,6 +91,7 @@ export function PrivacyPage() {
       <ul>
         <li>Render hosts the app, and Neon hosts its database.</li>
         <li>Google, when someone chooses Sign in with Google.</li>
+        {mail && <li>Resend delivers the emails we send to parents who add an email: password reset links, codes, and notes that their password or email changed. Kids are never emailed.</li>}
         <li>Your device's push service (for example Google or Apple) delivers notifications you turn on. Messages are encrypted so the push service can't read them.</li>
       </ul>
       <p>We may also share information if the law requires it.</p>

@@ -12,6 +12,10 @@ import { TIP_PAGES, parseTips, withSeen, type TipsState } from "@shared/tips";
 import { CONSENT_POINTS, CONSENT_STATEMENT, CONSENT_VERSION } from "@shared/consent";
 import { z } from "zod";
 import { storage, db, tipsSeenKey } from "./storage";
+import { mailReady, publicUrl, sendMail, type MailLine } from "./mail";
+import {
+  CODE_MINUTES, checkEmailCode, cleanEmail, dropResetLinks, emailConfirmed, newEmailCode, newResetToken, parentsWithEmail, removeEmail, resetTokenUser, setConfirmedEmail, spendResetToken,
+} from "./recovery";
 import {
   childProfiles, goodDayLog, spinRequests, spins, pendingConsequences, users, pushSubscriptions, bonusRequests, assignedSpins, tradeRequests, appSettings, familyGoals, consentLog, consentNotices,
   type ChildProfile, type User, type FamilyGoal,
@@ -122,6 +126,8 @@ function rateLimiter(limit: number, windowMs: number, message: string) {
     const entry = hits.get(key);
     if (entry && entry.resetAt > Date.now() && entry.count >= limit) throw new HttpError(429, message);
   };
+  /** Starts this one's count again. */
+  hit.clear = (key: string) => void hits.delete(key);
   return hit;
 }
 
@@ -147,6 +153,13 @@ const wrongByName = rateLimiter(100, 15 * 60 * 1000, "Too many login attempts. P
 const registerLimit = rateLimiter(20, 60 * 60 * 1000, "Too many sign-ups from this device. Please try again later.");
 /** Caps PIN guesses per kid profile from all devices together. */
 const kidPinLimit = rateLimiter(20, 15 * 60 * 1000, "Too many tries. Please wait 15 minutes, or ask a parent to reset your PIN.");
+const forgotLimit = rateLimiter(10, 60 * 60 * 1000, "Too many tries. Please wait an hour and try again.");
+/** Reset emails to one address. Past this they're quietly skipped, so nobody can fill a parent's inbox. */
+const resetMailLimit = rateLimiter(5, 60 * 60 * 1000, "");
+const resetTryLimit = rateLimiter(30, 15 * 60 * 1000, "Too many tries. Please wait 15 minutes and try again.");
+const emailCodeLimit = rateLimiter(5, 60 * 60 * 1000, "That's a lot of codes. Please wait an hour and try again.");
+const emailCodeByIp = rateLimiter(15, 60 * 60 * 1000, "That's a lot of codes. Please wait an hour and try again.");
+const emailCodeTries = rateLimiter(6, 15 * 60 * 1000, "Too many wrong codes. Please wait 15 minutes, then ask for a new one.");
 const codeLimit = rateLimiter(30, 15 * 60 * 1000, "Too many code checks. Please wait a few minutes and try again.");
 
 function publicUser(user: User) {
@@ -737,7 +750,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
 
   app.get("/api/auth/providers", (req, res) => {
     const android = inAndroidApp(req);
-    res.json({ google: googleEnabled() && (!inNativeApp(req) || android), googleViaBrowser: android });
+    res.json({ google: googleEnabled() && (!inNativeApp(req) || android), googleViaBrowser: android, passwordReset: mailReady() });
   });
 
   // The page's one small script, allowed by its fingerprint: the app's own policy blocks scripts written into a page.
@@ -922,6 +935,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
     const user = await createAccount(req, {
       ...data, passwordHash: null, googleSub: p.sub, displayName: p.name, email: p.email,
     });
+    if (user.role === "parent" && p.email) await setConfirmedEmail(user.id, p.email); // Google already checked it
     res.status(201).json(publicUser(user));
   }));
 
@@ -950,6 +964,64 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
     const updated = (await storage.updateUser(user.id, updates)) || user;
     await startSession(req, user.id);
     res.json(publicUser(updated));
+  }));
+
+  // ----- forgotten password (parents) -----
+
+  /** Runs after the answer has gone out, so how long it takes says nothing about who has an account. */
+  async function sendResetLinks(email: string) {
+    const parents = await parentsWithEmail(email);
+    if (!parents.length) return;
+    try {
+      resetMailLimit(email);
+    } catch {
+      return;
+    }
+    const lines: MailLine[] = ["Someone asked to reset the password for your KidSpin account. If that was you, choose a new one here:"];
+    for (const p of parents) {
+      lines.push({ button: `New password for ${p.username}`, url: `${publicUrl()}/reset#${await newResetToken(p.id)}` });
+    }
+    lines.push("The link works once, for the next hour.", "If you didn't ask for this, you can ignore this email. Your password hasn't changed.");
+    await sendMail(parents[0].email!, "Reset your KidSpin password", lines);
+  }
+
+  app.post("/api/auth/forgot", wrap(async (req, res) => {
+    if (!mailReady()) throw new HttpError(404, "Password reset by email isn't set up on this site");
+    forgotLimit(clientIp(req));
+    const { email } = body(z.object({ email: z.string().trim().max(254).email("Enter your email address") }), req.body);
+    // The same answer whether or not there's an account, so nobody can use this to find out who has one.
+    res.json({ message: "If that address belongs to a parent's account, a link is on its way." });
+    void sendResetLinks(cleanEmail(email)).catch((err) => console.error("Reset email failed:", err instanceof Error ? err.message : err));
+  }));
+
+  const linkExpired = () => new HttpError(410, "This link was already used or is too old. Please ask for a new one.");
+  const tokenSchema = z.string().max(100);
+
+  /** Which login a link is for, so the page can say so before they pick a password. */
+  app.post("/api/auth/reset/check", wrap(async (req, res) => {
+    resetTryLimit(clientIp(req));
+    const { token } = body(z.object({ token: tokenSchema }), req.body);
+    const user = await resetTokenUser(token);
+    if (!user) throw linkExpired();
+    res.json({ username: user.username });
+  }));
+
+  app.post("/api/auth/reset", wrap(async (req, res) => {
+    resetTryLimit(clientIp(req));
+    const { token, password } = body(z.object({ token: tokenSchema, password: z.string().max(200) }), req.body);
+    checkParentPassword(password);
+    if (!(await resetTokenUser(token))) throw linkExpired();
+    const user = await spendResetToken(token, await hashPassword(password));
+    if (!user) throw linkExpired();
+    await signOutElsewhere(user.id);
+    // The wrong guesses that led here shouldn't keep them out now.
+    loginLimit.clear(`${clientIp(req)}|${user.username.toLowerCase()}`);
+    wrongByName.clear(user.username.toLowerCase());
+    res.json({ username: user.username });
+    if (user.email) void sendMail(user.email, "Your KidSpin password was changed", [
+      `The password for ${user.username} was just changed, and every device was signed out.`,
+      "If that wasn't you, reset it again from the sign-in page and change the password of this email account too.",
+    ]);
   }));
 
   app.post("/api/auth/logout", (req, res, next) => {
@@ -1038,6 +1110,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
       ...publicUser(me), joinCode: me.role === "parent" ? family?.joinCode ?? null : null, familyStarter: !me.parentId, tips: parseTips(tips?.value),
       // Parents who haven't agreed to the current privacy notice see it before anything else.
       consentNeeded: me.role === "parent" && (!me.consentAt || me.consentVersion !== CONSENT_VERSION),
+      emailConfirmed: me.role === "parent" && (await emailConfirmed(me)),
     });
   }));
 
@@ -1227,8 +1300,58 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
       throw new HttpError(400, "Your current password is wrong");
     }
     await storage.updateUser(user.id, { password: await hashPassword(data.newPassword) });
+    await dropResetLinks(user.id);
     await signOutElsewhere(user.id, req.sessionID);
     res.json({ message: "Password saved" });
+  }));
+
+  // ----- the email a parent can reset their password with -----
+
+  /** Changing it is as good as changing the password, so it asks for the password first. */
+  async function checkCurrentPassword(user: User, given?: string) {
+    if (user.password && !(given && (await verifyPassword(given, user.password)))) throw new HttpError(400, "Your current password is wrong");
+  }
+
+  app.post("/api/auth/email", requireParent, wrap(async (req, res) => {
+    if (!mailReady()) throw new HttpError(404, "Email isn't set up on this site");
+    const user = req.user!;
+    const { email, currentPassword } = body(z.object({
+      email: z.string().trim().max(254).email("Enter your email address"), currentPassword: z.string().max(200).optional(),
+    }), req.body);
+    emailCodeLimit(String(user.id));
+    emailCodeByIp(clientIp(req));
+    await checkCurrentPassword(user, currentPassword);
+    const sent = await sendMail(email, "Your KidSpin code", [
+      "Type this code in KidSpin to use this email for resetting your password:",
+      { code: await newEmailCode(user.id, email) },
+      `It works for ${CODE_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
+    ]);
+    if (!sent) throw new HttpError(502, "We couldn't send the email. Check the address and try again in a few minutes.");
+    res.json({ sentTo: email });
+  }));
+
+  app.post("/api/auth/email/confirm", requireParent, wrap(async (req, res) => {
+    const user = req.user!;
+    const { code } = body(z.object({ code: z.string().trim().regex(/^\d{6}$/, "The code is 6 numbers") }), req.body);
+    emailCodeTries(String(user.id));
+    const email = await checkEmailCode(user.id, code);
+    if (!email) throw new HttpError(400, "That code isn't right, or it's too old. Check the newest email.");
+    const old = user.email && (await emailConfirmed(user)) && cleanEmail(user.email) !== cleanEmail(email) ? user.email : null;
+    await setConfirmedEmail(user.id, email);
+    emailCodeTries.clear(String(user.id));
+    res.json({ email });
+    if (old) void sendMail(old, "Your KidSpin email was changed", [
+      `Password resets for ${user.username} no longer come to this address.`,
+      "If that wasn't you, sign in to KidSpin and change your password and email now.",
+    ]);
+  }));
+
+  app.post("/api/auth/email/remove", requireParent, wrap(async (req, res) => {
+    const { currentPassword } = body(z.object({ currentPassword: z.string().max(200).optional() }), req.body ?? {});
+    emailCodeByIp(clientIp(req));
+    await checkCurrentPassword(req.user!, currentPassword);
+    await removeEmail(req.user!.id);
+    res.json({ message: "Email removed" });
   }));
 
   // Parent: get a fresh join code (the old one stops working)
