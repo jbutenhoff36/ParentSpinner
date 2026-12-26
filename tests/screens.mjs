@@ -5,12 +5,8 @@ import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { chromium } from "playwright-core";
 import { demoFamily } from "./support/demo.mjs";
-<<<<<<< HEAD
-import { makeFamily } from "./support/client.mjs";
-=======
 import { makeFamily, PARENT_PASSWORD } from "./support/client.mjs";
 import { openMailbox, confirmEmail, tokenIn } from "./support/mailbox.mjs";
->>>>>>> claude/password-reset
 
 const base = process.env.BASE_URL || "http://127.0.0.1:5055";
 const out = process.env.OUT_DIR || "screens";
@@ -22,11 +18,6 @@ const fresh = await makeFamily(base, { kids: [] });
 const [robin, sam, alex] = fam.kids;
 const who = { out: null, parent: fam.parent, robin: robin.client, sam: sam.client, alex: alex.client, fresh: fresh.parent };
 
-<<<<<<< HEAD
-const SCREENS = [
-  ["login", "out", "/login"],
-  ["signup", "out", "/login", async (p) => { await p.getByRole("tab", { name: "Sign up" }).or(p.getByRole("button", { name: "Sign up" })).first().click(); }],
-=======
 // A parent with a confirmed email and an unused reset link, for the password reset screens.
 const box = await openMailbox();
 await confirmEmail(fresh.parent, box, "sample.parent@example.com", PARENT_PASSWORD);
@@ -49,7 +40,6 @@ const SCREENS = [
     await p.getByTestId("button-send-code").click();
     await p.getByLabel("Code from the email").waitFor();
   }],
->>>>>>> claude/password-reset
   ["privacy", "out", "/privacy"],
   ["get-started", "fresh", "/"],
   ["parent-home", "parent", "/"],
@@ -96,10 +86,7 @@ for (const view of VIEWS) {
     const close = page.getByRole("button", { name: /^(Got it|Close tip.*|Turn off tips)$/ }).first();
     if (await close.isVisible().catch(() => false)) { await page.getByRole("button", { name: "Turn off tips" }).click().catch(() => {}); await page.waitForTimeout(400); }
     await page.screenshot({ path: `${out}/${view.name}-${name}.png`, fullPage: true });
-<<<<<<< HEAD
-    if (/forgot|reset|setup-|login|parent-home|privacy/.test(name) && view.name !== "desktop-light") { mkdirSync("small", { recursive: true }); await page.screenshot({ path: `small/${view.name}-${name}.jpg`, fullPage: true, type: "jpeg", quality: 50, scale: "css" }); }
-=======
->>>>>>> claude/password-reset
+    if (/forgot|reset|setup-|login|fresh|parent-home|privacy/.test(name)) { mkdirSync("small", { recursive: true }); await page.screenshot({ path: `small/${view.name}-${name}.jpg`, fullPage: true, type: "jpeg", quality: 45, scale: "css" }); }
     await page.evaluate(axe);
     const res = await page.evaluate(async () => {
       const r = await window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] });
@@ -126,10 +113,7 @@ for (const view of VIEWS) {
   }
 }
 await browser.close();
-<<<<<<< HEAD
-=======
 await box.close();
->>>>>>> claude/password-reset
 writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 1));
 for (const r of report) {
   const v = r.axe.map((a) => `${a.id}${a.tags.includes("best-practice") ? "(bp)" : ""}x${a.count}`).join(", ");

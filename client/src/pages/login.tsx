@@ -143,14 +143,9 @@ export default function LoginPage() {
             <summary className="cursor-pointer font-semibold text-muted-foreground">Forgot a password or PIN?</summary>
             <ul className="mt-2 list-disc space-y-1.5 pl-5 text-muted-foreground">
               <li><span className="font-semibold text-foreground">Kids:</span> a parent can set a new one. On Home, tap More on your card.</li>
-<<<<<<< HEAD
-              {providers?.google && <li><span className="font-semibold text-foreground">Parents:</span> if you connected Google, tap Continue with Google.</li>}
-              <li><span className="font-semibold text-foreground">{providers?.google ? "No Google?" : "Parents:"}</span> another parent in your family can invite you again from Setup, and you make a new login.</li>
-=======
               {providers?.passwordReset && <li><span className="font-semibold text-foreground">Parents:</span> <Link href="/forgot" className="font-semibold text-primary underline" data-testid="link-forgot">get a link by email</Link> to choose a new password.</li>}
               {providers?.google && <li><span className="font-semibold text-foreground">Parents:</span> if you connected Google, tap Continue with Google.</li>}
               <li><span className="font-semibold text-foreground">{providers?.passwordReset ? "No email on your account?" : providers?.google ? "No Google?" : "Parents:"}</span> another parent in your family can invite you again from Setup, and you make a new login.</li>
->>>>>>> claude/password-reset
             </ul>
           </details>
         </form>

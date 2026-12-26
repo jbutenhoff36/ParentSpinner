@@ -126,11 +126,8 @@ function rateLimiter(limit: number, windowMs: number, message: string) {
     const entry = hits.get(key);
     if (entry && entry.resetAt > Date.now() && entry.count >= limit) throw new HttpError(429, message);
   };
-<<<<<<< HEAD
-=======
   /** Starts this one's count again. */
   hit.clear = (key: string) => void hits.delete(key);
->>>>>>> claude/password-reset
   return hit;
 }
 
@@ -1303,10 +1300,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
       throw new HttpError(400, "Your current password is wrong");
     }
     await storage.updateUser(user.id, { password: await hashPassword(data.newPassword) });
-<<<<<<< HEAD
-=======
     await dropResetLinks(user.id);
->>>>>>> claude/password-reset
     await signOutElsewhere(user.id, req.sessionID);
     res.json({ message: "Password saved" });
   }));

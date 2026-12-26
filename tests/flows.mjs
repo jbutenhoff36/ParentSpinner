@@ -2,19 +2,13 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { demoFamily } from "./support/demo.mjs";
-<<<<<<< HEAD
-=======
 import { PARENT_PASSWORD, makeFamily } from "./support/client.mjs";
 import { openMailbox, codeIn, linksIn } from "./support/mailbox.mjs";
->>>>>>> claude/password-reset
 
 const base = process.env.BASE_URL || "http://127.0.0.1:5055";
 const fam = await demoFamily(base);
 const [robin, sam, alex] = fam.kids;
-<<<<<<< HEAD
-=======
 const box = await openMailbox();
->>>>>>> claude/password-reset
 const browser = await chromium.launch({ channel: "chrome" });
 
 async function open(client, path, opts = {}) {
@@ -97,8 +91,6 @@ const FLOWS = {
     await p.goto(base + "/recap");
     await p.getByTestId("app-error").waitFor({ timeout: 20_000 });
   },
-<<<<<<< HEAD
-=======
   "a parent adds an email, forgets the password and gets back in": async () => {
     const f = await makeFamily(base, { kids: ["Robin"] });
     await f.parent.ok("POST", "/api/auth/onboarding", { done: true }).catch(() => {});
@@ -135,7 +127,6 @@ const FLOWS = {
     const again = await open(null, link.slice(base.length));
     await again.getByText("This link doesn't work anymore").waitFor();
   },
->>>>>>> claude/password-reset
 };
 
 let failed = 0;
@@ -149,8 +140,5 @@ for (const [name, run] of Object.entries(FLOWS)) {
   }
 }
 await browser.close();
-<<<<<<< HEAD
-=======
 await box.close();
->>>>>>> claude/password-reset
 process.exit(failed ? 1 : 0);

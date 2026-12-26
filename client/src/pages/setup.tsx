@@ -18,11 +18,7 @@ import { GoogleG } from "@/components/google-g";
 import { Label } from "@/components/ui/label";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-<<<<<<< HEAD
-import { errorMessage, useConfig, TYPE_META, TYPE_HELP, type ConsequenceType, type Me } from "@/lib/api";
-=======
 import { errorMessage, useConfig, TYPE_META, TYPE_HELP, type ConsequenceType, type Me, type Providers } from "@/lib/api";
->>>>>>> claude/password-reset
 import { choiceKeys, choiceTab } from "@/lib/choice-keys";
 import { useUndoRemove } from "@/hooks/use-undo-remove";
 import { cn } from "@/lib/utils";

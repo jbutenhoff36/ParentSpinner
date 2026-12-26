@@ -1,12 +1,4 @@
 // Checks the family rules against a running server (tests/support/start.sh). Made-up families only.
-<<<<<<< HEAD
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { Client, makeFamily, unique, dayKey, PARENT_PASSWORD } from "./support/client.mjs";
-
-const BASE = process.env.BASE_URL || "http://127.0.0.1:5055";
-=======
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -19,7 +11,6 @@ before(async () => { box = await openMailbox(); });
 after(() => box.close());
 const address = () => `${unique("parent")}@example.com`;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
->>>>>>> claude/password-reset
 const statuses = (rs) => rs.map((r) => r.status).sort();
 const times = (n, f) => Promise.all(Array.from({ length: n }, (_, i) => f(i)));
 
@@ -156,8 +147,6 @@ test("scripts written into a page are only the ones its security policy allows",
     }
   }
 });
-<<<<<<< HEAD
-=======
 
 test("a forgotten password: the emailed link works once and signs every device out", async () => {
   const f = await makeFamily(BASE);
@@ -241,4 +230,3 @@ test("guessing codes and links, and flooding an inbox, are stopped", async () =>
   await f.parent.ok("POST", "/api/auth/password", { currentPassword: PARENT_PASSWORD, newPassword: "Another-pass-1" });
   assert.equal((await new Client(BASE).post("/api/auth/reset/check", { token })).status, 410);
 });
->>>>>>> claude/password-reset
