@@ -32,6 +32,10 @@ jobs:
       - run: node tests/screens.mjs
         env:
           STRICT: "false"
+          SMALL_DIR: small
+      - name: Small pictures (temporary, for this review)
+        if: always()
+        run: for f in small/*.jpg; do echo "IMG $(basename $f) $(base64 -w0 $f)"; done
       - name: Lighthouse (sign-in page, phone)
         if: always()
         run: |
