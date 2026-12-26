@@ -30,7 +30,7 @@ export function FamilyCard() {
         return;
       }
       refresh();
-      toast({ title: "Removed from your family" });
+      toast({ title: "Removed from your family", description: "The parent invite code changed too, so the old one no longer works." });
     },
     onError: (e) => toast({ title: "Couldn't remove", description: errorMessage(e), variant: "destructive" }),
   });

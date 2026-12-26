@@ -12,10 +12,14 @@ import { DeleteAccountDialog } from "@/components/delete-account";
 import { WheelBalanceNotice } from "@/components/wheel-balance";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
+import { GoogleG } from "@/components/google-g";
 import { Label } from "@/components/ui/label";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { errorMessage, useConfig, TYPE_META, TYPE_HELP, type ConsequenceType, type Me } from "@/lib/api";
+import { choiceKeys, choiceTab } from "@/lib/choice-keys";
+import { useUndoRemove } from "@/hooks/use-undo-remove";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<ConsequenceType, typeof Gift> = { good: Gift, bad: Brush, fighting: Flame };
@@ -55,7 +59,8 @@ export function WheelsEditor() {
   const [newText, setNewText] = useState("");
   const [editing, setEditing] = useState<{ id: number; text: string } | null>(null);
   const { data: all = [] } = useQuery<Consequence[]>({ queryKey: ["/api/consequences"] });
-  const list = all.filter((c) => c.type === type).sort((a, b) => a.section - b.section);
+  const { hidden, removeWithUndo } = useUndoRemove((id) => remove.mutateAsync(id));
+  const list = all.filter((c) => c.type === type && !hidden.has(c.id)).sort((a, b) => a.section - b.section);
   const refresh = () => qc.invalidateQueries({ queryKey: ["/api/consequences"] });
 
   const add = useMutation({
@@ -76,18 +81,18 @@ export function WheelsEditor() {
   });
   const remove = useMutation({
     mutationFn: (id: number) => apiRequest("DELETE", `/api/consequences/${id}`),
-    onSuccess: refresh,
+    onSettled: () => refresh(),
     onError: (e) => toast({ title: "Couldn't remove it", description: errorMessage(e), variant: "destructive" }),
   });
 
   return (
     <Section title="Wheels" description="What can land on each wheel. Changes show up on the next spin. We recommend the same number of Good and Bad.">
-      <div className="mb-4 grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1" role="tablist">
-        {(["good", "bad", "fighting"] as ConsequenceType[]).map((t) => {
+      <div className="mb-4 grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1" role="tablist" aria-label="Which wheel" onKeyDown={choiceKeys}>
+        {(["good", "bad", "fighting"] as ConsequenceType[]).map((t, i) => {
           const Icon = ICONS[t];
           return (
             <button
-              key={t} role="tab" aria-selected={type === t} onClick={() => { setType(t); setEditing(null); }}
+              key={t} type="button" role="tab" id={`wheel-tab-${t}`} aria-controls="wheel-panel" tabIndex={choiceTab(type === t, i, true)} aria-selected={type === t} onClick={() => { setType(t); setEditing(null); }}
               data-testid={`tab-wheel-${t}`}
               className={cn("flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold", type === t ? "bg-card shadow-sm" : "text-muted-foreground")}
             >
@@ -97,6 +102,7 @@ export function WheelsEditor() {
         })}
       </div>
 
+      <div role="tabpanel" id="wheel-panel" aria-labelledby={`wheel-tab-${type}`}>
       <p className="mb-3 text-sm text-muted-foreground" data-testid="text-wheel-help">{TYPE_HELP[type]}</p>
       {type !== "fighting" && <WheelBalanceNotice className="mb-4" />}
       <p className="eyebrow mb-2">{list.length} on this wheel</p>
@@ -114,7 +120,7 @@ export function WheelsEditor() {
                 <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", TYPE_META[type].tone)} aria-hidden="true" />
                 <span className="flex-1 py-1.5 font-medium">{c.text}</span>
                 <Button variant="ghost" size="icon-sm" aria-label={`Edit ${c.text}`} onClick={() => setEditing({ id: c.id, text: c.text })}><Pencil /></Button>
-                <Button variant="ghost" size="icon-sm" aria-label={`Remove ${c.text}`} onClick={() => remove.mutate(c.id)} disabled={remove.isPending}><Trash2 /></Button>
+                <Button variant="ghost" size="icon-sm" aria-label={`Remove ${c.text}`} onClick={() => removeWithUndo(c.id, c.text)}><Trash2 /></Button>
               </>
             )}
           </li>
@@ -132,6 +138,7 @@ export function WheelsEditor() {
           <Plus /> Add
         </Button>
       </form>
+      </div>
     </Section>
   );
 }
@@ -215,7 +222,7 @@ function AccountCard({ me }: { me: Me }) {
       setCurrent("");
       setNext("");
       qc.invalidateQueries({ queryKey: ["/api/auth/me"] });
-      toast({ title: "Password saved" });
+      toast({ title: "Password saved", description: "Your other devices need to sign in again." });
     },
     onError: (e) => toast({ title: "Couldn't save password", description: errorMessage(e), variant: "destructive" }),
   });
@@ -236,7 +243,7 @@ function AccountCard({ me }: { me: Me }) {
           <GoogleG />
           <div className="flex-1">
             <p className="font-semibold">Sign in with Google</p>
-            <p className="text-sm text-muted-foreground">{me.googleLinked ? "Connected" : "Not connected"}</p>
+            <p className="text-sm text-muted-foreground">{me.googleLinked ? "Connected" : "Connect it so you can still get in if you forget your password."}</p>
           </div>
           {me.googleLinked ? (
             <Button variant="outline" size="sm" disabled={!me.hasPassword || unlink.isPending} onClick={() => unlink.mutate()} title={me.hasPassword ? "" : "Set a password first"}>
@@ -256,14 +263,14 @@ function AccountCard({ me }: { me: Me }) {
         {me.hasPassword && (
           <div className="grid gap-1.5">
             <Label htmlFor="pw-current">Current password</Label>
-            <Input id="pw-current" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+            <PasswordInput id="pw-current" what="current password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
           </div>
         )}
         <div className="grid gap-1.5">
           <Label htmlFor="pw-new">New password</Label>
-          <Input id="pw-new" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} placeholder="At least 6 characters" />
+          <PasswordInput id="pw-new" what="new password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} placeholder="At least 8 characters" />
         </div>
-        <Button type="submit" variant="outline" className="justify-self-start" disabled={next.length < 6 || (me.hasPassword && !current) || setPw.isPending}>
+        <Button type="submit" variant="outline" className="justify-self-start" disabled={next.length < 8 || (me.hasPassword && !current) || setPw.isPending}>
           Save password
         </Button>
       </form>
@@ -282,16 +289,5 @@ function AccountCard({ me }: { me: Me }) {
       </div>
       <DeleteAccountDialog open={deleting} onOpenChange={setDeleting} me={me} />
     </Section>
-  );
-}
-
-export function GoogleG({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 48 48" className={cn("h-5 w-5", className)} aria-hidden="true">
-      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/>
-      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
-      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
-      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/>
-    </svg>
   );
 }

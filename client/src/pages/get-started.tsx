@@ -72,19 +72,21 @@ export default function GetStartedPage({ me }: { me: Me }) {
 
   return (
     <div className="mx-auto max-w-2xl" data-testid="page-get-started">
-      <div className="mb-6 flex items-center justify-between gap-3">
+      <div className="mb-2 flex items-center justify-between gap-3">
         <p className="eyebrow">Setup guide · Step {i + 1} of {steps.length}</p>
         <Button variant="ghost" size="sm" onClick={() => finish.mutate()} disabled={finish.isPending} data-testid="button-skip-guide">
           Skip for now
         </Button>
       </div>
-      <ol className="mb-8 flex gap-1.5" aria-label="Steps">
+      <ol className="mb-4 flex gap-1.5" aria-label="Steps">
         {steps.map((s, n) => (
           <li key={s.id} className="flex-1">
             <button
-              onClick={() => setI(n)} aria-current={n === i ? "step" : undefined} aria-label={s.title}
-              className={cn("block h-1.5 w-full rounded-full transition-colors", n <= i ? "bg-primary" : "bg-muted")}
-            />
+              type="button" onClick={() => setI(n)} aria-current={n === i ? "step" : undefined} aria-label={s.title}
+              className="flex h-11 w-full items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className={cn("block h-2 w-full rounded-full transition-colors", n <= i ? "bg-primary" : "bg-muted")} />
+            </button>
           </li>
         ))}
       </ol>

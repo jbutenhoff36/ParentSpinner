@@ -9,7 +9,7 @@ import ApprovalsInbox from "@/components/ApprovalsInbox";
 import { NotificationsPrompt } from "@/components/notifications-card";
 import { InstallBanner } from "@/components/install-app";
 import { InviteCard } from "@/components/invite-card";
-import { RecapCard } from "@/pages/recap";
+import { RecapCard } from "@/components/recap-card";
 import { KidAvatar } from "@/components/kid-avatar";
 import { LoadError } from "@/components/load-error";
 import { ProgressRing } from "@/components/progress-ring";
@@ -139,9 +139,6 @@ export default function ParentHome({ me }: { me: Me }) {
       </PageHeader>
 
       <ApprovalsInbox />
-      <InstallBanner />
-      {kids.length > 0 && <NotificationsPrompt role="parent" />}
-
       <section aria-labelledby="kids-heading">
         <div className="mb-3 flex items-center justify-between">
           <h2 id="kids-heading" className="text-lg font-bold">Your kids</h2>
@@ -187,7 +184,9 @@ export default function ParentHome({ me }: { me: Me }) {
       </section>
 
       {kids.length > 0 && (
-        <div className="mt-6">
+        <div className="mt-6 grid gap-4">
+          <InstallBanner />
+          <NotificationsPrompt role="parent" />
           <RecapCard />
         </div>
       )}
@@ -267,13 +266,13 @@ function KidCard({
   const left = goal - kid.goodDayCount;
 
   return (
-    <article className="surface flex min-w-0 flex-col p-5" data-testid={`card-child-${kid.id}`}>
+    <article className="surface flex min-w-0 flex-col p-4 sm:p-5" data-testid={`card-child-${kid.id}`}>
       <div className="flex items-center gap-4">
         <button
           type="button" onClick={() => onMenu("edit")} aria-label={`Edit ${kid.name}'s name or photo`} data-testid={`button-kid-photo-${kid.id}`}
           className="group relative shrink-0 rounded-3xl transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
-          <KidAvatar name={kid.name} avatar={kid.avatar} className="h-24 w-24 rounded-3xl text-4xl shadow-md md:h-28 md:w-28" />
+          <KidAvatar name={kid.name} avatar={kid.avatar} className="h-[4.5rem] w-[4.5rem] rounded-3xl text-3xl shadow-md md:h-24 md:w-24 md:text-4xl" />
           <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow" aria-hidden="true">
             <Pencil className="h-3.5 w-3.5" />
           </span>
@@ -287,14 +286,14 @@ function KidCard({
         <KidMenu kid={kid} onMenu={onMenu} />
       </div>
 
-      <div className="mt-5 flex items-center gap-4">
-        <ProgressRing value={kid.goodDayCount} max={goal} size={84} stroke={8} label={`${kid.goodDayCount} of ${goal} good days`}>
+      <div className="mt-4 flex items-center gap-4">
+        <ProgressRing value={kid.goodDayCount} max={goal} size={72} stroke={8} label={`${kid.goodDayCount} of ${goal} good days`}>
           <span className="text-2xl font-extrabold leading-none tabular-nums" data-testid={`text-good-days-${kid.id}`}>{kid.goodDayCount}</span>
           <span className="text-[11px] font-semibold text-muted-foreground">of {goal}</span>
         </ProgressRing>
         <div className="min-w-0">
           {kid.earnedSpins > 0 ? (
-            <p className="inline-flex items-center gap-1.5 rounded-full bg-reward-soft px-3 py-1 text-sm font-bold text-amber-700 dark:text-amber-300" data-testid={`text-spins-${kid.id}`}>
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-reward-soft px-3 py-1 text-sm font-bold text-amber-800 dark:text-amber-300" data-testid={`text-spins-${kid.id}`}>
               <Sparkles className="h-4 w-4" aria-hidden="true" /> {kid.earnedSpins} spin{kid.earnedSpins > 1 ? "s" : ""} ready
             </p>
           ) : (
@@ -307,8 +306,8 @@ function KidCard({
       </div>
 
       {/* Last 7 days: tap to log a missed day, tap a logged day to remove it */}
-      <div className="mt-5">
-        <p className="eyebrow mb-2">This week</p>
+      <div className="mt-4">
+        <p className="eyebrow mb-2">Last 7 days <span className="font-medium normal-case tracking-normal">· tap a day to change it</span></p>
         <ol className="grid grid-cols-7 gap-1.5">
           {days.map((d) => {
             const key = dayKey(d);
@@ -320,17 +319,16 @@ function KidCard({
                   type="button"
                   disabled={busy}
                   onClick={() => (on ? onUndo(key) : onLog(key))}
-                  aria-pressed={on}
-                  aria-label={`${format(d, "EEEE MMM d")}: ${on ? "good day, tap to remove" : "tap to log a good day"}`}
                   data-testid={`day-${kid.id}-${key}`}
                   className={cn(
-                    "flex w-full flex-col items-center gap-1 rounded-2xl py-2 text-[11px] font-semibold transition-colors",
-                    on ? "bg-success text-white" : "bg-muted text-muted-foreground hover:bg-secondary",
-                    isToday && !on && "ring-2 ring-primary/40",
+                    "flex w-full flex-col items-center gap-1 rounded-2xl py-2 text-xs font-semibold transition-colors",
+                    on ? "bg-success text-success-foreground" : "bg-muted text-muted-foreground hover:bg-secondary",
+                    isToday && !on && "ring-2 ring-primary/60",
                   )}
                 >
-                  <span>{format(d, "EEEEE")}</span>
-                  <span className="flex h-5 items-center">{on ? <Check className="h-4 w-4" strokeWidth={3} /> : <span className="text-sm">{format(d, "d")}</span>}</span>
+                  <span className="sr-only">{`${format(d, "EEEE MMM d")}: ${on ? "good day. Remove it" : "log a good day"}`}</span>
+                  <span aria-hidden="true">{format(d, "EEEEE")}</span>
+                  <span aria-hidden="true" className="flex h-5 items-center">{on ? <Check className="h-4 w-4" strokeWidth={3} /> : <span className="text-sm">{format(d, "d")}</span>}</span>
                 </button>
               </li>
             );
@@ -338,10 +336,10 @@ function KidCard({
         </ol>
       </div>
 
-      <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         <Button
           size="lg"
-          className={cn("h-12 px-4", loggedToday && "bg-success-soft text-success shadow-none hover:bg-success-soft")}
+          className={cn("h-12 px-4", loggedToday && "bg-success-soft text-success shadow-none hover:bg-success-soft disabled:opacity-100")}
           disabled={busy || loggedToday}
           onClick={() => onLog(today)}
           data-testid={`button-good-day-${kid.id}`}
@@ -358,17 +356,17 @@ function KidCard({
       </div>
       <WaitingBadSpins kid={kid} />
       <KidTodos kid={kid} />
-      <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-        <Button variant="ghost" size="sm" className="h-auto flex-col gap-1 bg-reward-soft py-2 text-xs text-amber-800 hover:bg-reward-soft/70 dark:text-amber-300" onClick={() => onMenu("bonus")} data-testid={`button-bonus-${kid.id}`}>
+      <div className="mt-3 grid grid-cols-4 gap-1.5">
+        <Button variant="ghost" size="sm" className="h-auto min-h-14 flex-col gap-1 whitespace-normal bg-reward-soft px-1 py-2 leading-tight text-xs text-amber-800 hover:bg-reward-soft/70 dark:text-amber-300" onClick={() => onMenu("bonus")} data-testid={`button-bonus-${kid.id}`}>
           <Sparkles /> Bonus spin
         </Button>
-        <Button variant="ghost" size="sm" className="h-auto flex-col gap-1 bg-chore-soft py-2 text-xs text-sky-800 hover:bg-chore-soft/70 dark:text-sky-300" onClick={() => onMenu("assignBad")} data-testid={`button-assign-bad-${kid.id}`}>
+        <Button variant="ghost" size="sm" className="h-auto min-h-14 flex-col gap-1 whitespace-normal bg-chore-soft px-1 py-2 leading-tight text-xs text-sky-800 hover:bg-chore-soft/70 dark:text-sky-300" onClick={() => onMenu("assignBad")} data-testid={`button-assign-bad-${kid.id}`}>
           <Brush /> Give Bad
         </Button>
-        <Button variant="ghost" size="sm" className="h-auto flex-col gap-1 bg-fight-soft py-2 text-xs text-rose-800 hover:bg-fight-soft/70 dark:text-rose-300" onClick={() => onMenu("assignBigBad")} data-testid={`button-assign-bigbad-${kid.id}`}>
+        <Button variant="ghost" size="sm" className="h-auto min-h-14 flex-col gap-1 whitespace-normal bg-fight-soft px-1 py-2 leading-tight text-xs text-rose-800 hover:bg-fight-soft/70 dark:text-rose-300" onClick={() => onMenu("assignBigBad")} data-testid={`button-assign-bigbad-${kid.id}`}>
           <Flame /> Give Big Bad
         </Button>
-        <Button variant="ghost" size="sm" className="h-auto flex-col gap-1 bg-muted py-2 text-xs hover:bg-muted/70" onClick={() => onMenu("stats")} data-testid={`button-edit-spins-${kid.id}`}>
+        <Button variant="ghost" size="sm" className="h-auto min-h-14 flex-col gap-1 whitespace-normal bg-muted px-1 py-2 leading-tight text-xs hover:bg-muted/70" onClick={() => onMenu("stats")} data-testid={`button-edit-spins-${kid.id}`}>
           <SlidersHorizontal /> Edit spins
         </Button>
       </div>

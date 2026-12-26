@@ -91,6 +91,9 @@ writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 1));
 for (const r of report) {
   const v = r.axe.map((a) => `${a.id}${a.tags.includes("best-practice") ? "(bp)" : ""}x${a.count}`).join(", ");
   console.log(`${r.screen.padEnd(28)} axe: ${v || "clean"} | small: ${r.small.length} | errors: ${r.errors.length} | wide: ${r.wide}`);
+  for (const a of r.axe) for (const n of a.nodes) console.log(`    ${a.id}: ${n}`);
+  if (r.small.length) console.log(`    small: ${r.small.join("; ")}`);
+  for (const e of r.errors) console.log(`    error: ${e}`);
 }
 console.log(`WCAG problems: ${serious}`);
 const broken = report.some((r) => r.errors.length || r.wide > 0);

@@ -29,6 +29,7 @@ jobs:
       - run: npm run build
       - run: npm install --no-save playwright-core@1 axe-core@4 lighthouse@12
       - run: tests/support/start.sh
+      - run: node --test tests/api.test.mjs
       - run: node tests/screens.mjs
         env:
           STRICT: "false"

@@ -85,7 +85,7 @@ export function TradeForSpin({ className, variant = "outline", tone = "default" 
               Pick {need} Good prize{need === 1 ? "" : "s"} to give up. If your parent says yes, they come off your list and you get a new spin on the Good wheel.
             </DialogDescription>
           </DialogHeader>
-          <ul className="grid max-h-[50vh] gap-2 overflow-y-auto" role="group" aria-label="Prizes to trade">
+          <ul className="grid max-h-[50vh] gap-2 overflow-y-auto" aria-label="Prizes to trade">
             {prizes.map((p) => {
               const on = picked.includes(p.id);
               const full = !on && picked.length >= need;

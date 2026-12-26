@@ -28,7 +28,7 @@ export default {
         reward: { DEFAULT: "hsl(var(--reward))", soft: "hsl(var(--reward-soft))" },
         chore: { DEFAULT: "hsl(var(--chore))", soft: "hsl(var(--chore-soft))" },
         fight: { DEFAULT: "hsl(var(--fight))", soft: "hsl(var(--fight-soft))" },
-        success: { DEFAULT: "hsl(var(--success))", soft: "hsl(var(--success-soft))" },
+        success: { DEFAULT: "hsl(var(--success))", foreground: "hsl(var(--success-foreground))", soft: "hsl(var(--success-soft))" },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

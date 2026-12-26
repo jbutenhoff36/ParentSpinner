@@ -25,9 +25,9 @@ function Contact() {
 
 function LegalLayout({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="min-h-[100dvh] px-5 py-8">
+    <main id="main" tabIndex={-1} className="min-h-[100dvh] px-5 py-8 outline-none">
       <article className="surface mx-auto max-w-2xl p-6 md:p-10">
-        <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground">
+        <Link href="/" className="inline-flex items-center gap-2 min-h-11 text-sm font-semibold text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Back to {APP_NAME}
         </Link>
         <div className="mt-6 flex items-center gap-3">
@@ -39,7 +39,7 @@ function LegalLayout({ title, children }: { title: string; children: React.React
           {children}
         </div>
       </article>
-    </div>
+    </main>
   );
 }
 
@@ -120,7 +120,7 @@ export function TermsPage() {
       <h2>Your account</h2>
       <ul>
         <li>Parents and guardians are responsible for their family's accounts, including the kids they add.</li>
-        <li>Keep your password and invite codes private. Anyone with the family invite code can join as a parent.</li>
+        <li>Keep your password and invite codes private. Anyone with the parent invite code can join as a parent.</li>
         <li>Don't use the app for anything unlawful or to harm others.</li>
       </ul>
       <h2>Your content</h2>

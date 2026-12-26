@@ -33,7 +33,7 @@ export function KidFormDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{kid ? `Edit ${kid.name}` : "Add a kid"}</DialogTitle>
-          <DialogDescription>{kid ? "Change their name or photo." : "They'll get their own wheel progress. They can make a login later with your parent code."}</DialogDescription>
+          <DialogDescription>{kid ? "Change their name or photo." : "They'll get their own wheel progress. They can make a login later with your kid code."}</DialogDescription>
         </DialogHeader>
         <form
           className="grid gap-5"
@@ -46,8 +46,8 @@ export function KidFormDialog({
             <div className="relative">
               <KidAvatar name={name || "?"} avatar={avatar} className="h-20 w-20 text-2xl" />
               {avatar && (
-                <button type="button" onClick={() => setAvatar(null)} className="absolute -right-1 -top-1 rounded-full bg-foreground p-1 text-background" aria-label="Remove photo">
-                  <X className="h-3 w-3" />
+                <button type="button" onClick={() => setAvatar(null)} className="absolute -right-2 -top-2 flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-background" aria-label="Remove photo">
+                  <X className="h-4 w-4" />
                 </button>
               )}
             </div>
@@ -56,7 +56,7 @@ export function KidFormDialog({
                 <Camera /> {avatar ? "Change photo" : "Add photo"}
               </Button>
               <p className="mt-1.5 text-xs text-muted-foreground">Optional</p>
-              {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
+              {error && <p className="mt-1 text-sm text-destructive" role="alert">{error}</p>}
             </div>
             <input
               ref={fileRef} type="file" accept="image/*" className="hidden"
@@ -163,7 +163,8 @@ export function PasswordDialog({
           <DialogDescription>For when they forget it. Tell them the new one.</DialogDescription>
         </DialogHeader>
         <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (pw.length >= 4) onSave(pw); }}>
-          <Input type="text" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="4+ numbers or characters" autoFocus data-testid="input-child-password" />
+          <Label htmlFor="kid-new-pin" className="-mb-2">New PIN or password</Label>
+          <Input id="kid-new-pin" type="text" autoComplete="off" autoCapitalize="none" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="4+ numbers or characters" autoFocus data-testid="input-child-password" />
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={pw.length < 4 || saving} data-testid="button-save-child-password">{saving ? "Saving…" : "Save"}</Button>

@@ -1,77 +1,59 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { Switch, Route, Redirect, useLocation } from "wouter";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
 import { Toaster } from "@/components/ui/toaster";
-import NotFound from "@/pages/not-found";
-import LoginPage from "@/pages/login";
-import WelcomePage from "@/pages/welcome";
-import ParentHome from "@/pages/parent-home";
-import KidHome from "@/pages/kid-home";
-import SpinPage from "@/pages/spin";
-import TodosPage from "@/pages/todos";
-import SetupPage from "@/pages/setup";
-import RecapPage from "@/pages/recap";
-import GetStartedPage from "@/pages/get-started";
-import { PrivacyPage, TermsPage } from "@/pages/legal";
-import { AppShell } from "@/components/app-shell";
-import { LoadError } from "@/components/load-error";
-import { ConsentGate } from "@/components/parent-consent";
 import { NotificationProvider, useNotificationContext } from "./context/notification-context";
 import { WebSocketProvider } from "./context/websocket-context";
 import { NotificationCenter } from "./components/ui/notification";
 import { useMobileKeyboard } from "@/hooks/use-mobile-keyboard";
-import { useMe } from "@/lib/api";
+import { APP_NAME } from "@/lib/brand";
 import { openAppLink, scrollToSection } from "@/lib/open-link";
 
-/** Everything behind sign-in shares the app frame. */
-function SignedIn() {
-  const { data: me, isLoading, isError, refetch, isFetching } = useMe();
-  const [, setLocation] = useLocation();
+const LoginPage = lazy(() => import("@/pages/login"));
+const WelcomePage = lazy(() => import("@/pages/welcome"));
+const PrivacyPage = lazy(() => import("@/pages/legal").then((m) => ({ default: m.PrivacyPage })));
+const TermsPage = lazy(() => import("@/pages/legal").then((m) => ({ default: m.TermsPage })));
+const loadSignedIn = () => import("./signed-in");
+const SignedIn = lazy(loadSignedIn);
+// Most visits are families who are already signed in: start that download right away.
+if (!/^\/(login|welcome|privacy|terms|auth)\b/.test(window.location.pathname)) void loadSignedIn().catch(() => {});
 
-  // Only a real "not signed in" answer goes to the login page. A dropped connection or a
-  // server that is still waking up shows "Try again" instead of logging the person out.
-  useEffect(() => {
-    if (!isLoading && !isError && !me) setLocation("/login");
-  }, [isLoading, isError, me, setLocation]);
-
-  if (isError && !me) {
-    return (
-      <main className="mx-auto flex min-h-[100dvh] max-w-md items-center px-4">
-        <LoadError className="w-full" onRetry={() => void refetch()} retrying={isFetching} />
-      </main>
-    );
-  }
-
-  if (isLoading || !me) {
-    return (
-      // Same launch screen as index.html, so opening the app shows one steady logo, not a logo then a spinner.
-      <div className="ks-splash" role="status" aria-label="Loading KidSpin">
-        <img src="/icon.svg?v=3" alt="" />
-      </div>
-    );
-  }
-  const isParent = me.role === "parent";
-  // Parents agree to the privacy notice for their kids before anything else.
-  if (isParent && me.consentNeeded) return <ConsentGate />;
-  // New parents land on the setup guide the first time (until they finish or skip it).
-  const needsGuide = isParent && !me.onboardedAt;
+/** Same launch screen as index.html, so opening the app shows one steady logo. */
+function Splash() {
   return (
-    <AppShell me={me}>
-      <Switch>
-        <Route path="/">{needsGuide ? <Redirect to="/get-started" /> : isParent ? <ParentHome me={me} /> : <KidHome me={me} />}</Route>
-        <Route path="/get-started">{isParent ? <GetStartedPage me={me} /> : <Redirect to="/" />}</Route>
-        <Route path="/spin"><SpinPage me={me} /></Route>
-        <Route path="/todos"><TodosPage me={me} /></Route>
-        <Route path="/recap"><RecapPage me={me} /></Route>
-        <Route path="/setup">{isParent ? <SetupPage me={me} /> : <Redirect to="/" />}</Route>
-        {/* Old addresses */}
-        <Route path="/parent-dashboard"><Redirect to="/" /></Route>
-        <Route path="/child-dashboard"><Redirect to="/" /></Route>
-        <Route component={NotFound} />
-      </Switch>
-    </AppShell>
+    <div className="ks-splash" role="status" aria-label="Loading KidSpin">
+      <img src="/icon.svg?v=3" alt="" />
+    </div>
   );
+}
+
+const TITLES: Record<string, string> = {
+  "/": "Home", "/spin": "Spin", "/todos": "To-dos", "/recap": "Monthly recap", "/setup": "Setup", "/get-started": "Setup guide",
+  "/login": "Sign in", "/welcome": "Welcome", "/privacy": "Privacy policy", "/terms": "Terms",
+};
+
+/** On each new screen: name it in the tab, start at the top, and move screen readers and keyboards to it. */
+function useScreenChange() {
+  const [location] = useLocation();
+  const first = useRef(true);
+  const wentBack = useRef(false);
+  useEffect(() => {
+    const onPop = () => { wentBack.current = true; };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  useEffect(() => {
+    document.title = TITLES[location] ? `${TITLES[location]} · ${APP_NAME}` : APP_NAME;
+    const back = wentBack.current;
+    wentBack.current = false;
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (!back && !window.location.hash) window.scrollTo({ top: 0 });
+    document.getElementById("main")?.focus({ preventScroll: true });
+  }, [location]);
 }
 
 /** Reopening the app after a while shows fresh numbers, not what was on screen when it was put away. */
@@ -91,6 +73,7 @@ function AppContent() {
   const { notifications, dismissNotification } = useNotificationContext();
   useMobileKeyboard();
   useRefreshOnReturn();
+  useScreenChange();
 
   // A tapped phone notification: the service worker asks this open window to go to its screen.
   useEffect(() => {
@@ -107,6 +90,7 @@ function AppContent() {
   }, []);
   return (
     <>
+      <Suspense fallback={<Splash />}>
       <Switch>
         <Route path="/login" component={LoginPage} />
         <Route path="/welcome" component={WelcomePage} />
@@ -115,6 +99,7 @@ function AppContent() {
         <Route path="/auth"><Redirect to="/login" /></Route>
         <Route component={SignedIn} />
       </Switch>
+      </Suspense>
       <NotificationCenter notifications={notifications} onDismiss={dismissNotification} />
       <Toaster />
     </>

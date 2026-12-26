@@ -622,7 +622,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     if (data.role === "child") {
       const code = normalizeCode(data.parentCode);
       const parent = code ? await storage.getParentByJoinCode(code) : undefined;
-      if (!parent) throw new HttpError(400, "Invalid parent code");
+      if (!parent) throw new HttpError(400, "That kid code doesn't match a family");
       profile = data.childProfileId ? await storage.getChildProfile(Number(data.childProfileId)) : undefined;
       if (!profile || profile.userId !== parent.id || profile.childUserId) {
         throw new HttpError(400, "Please pick one of your parent's unclaimed child profiles");
@@ -636,7 +636,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     let joinedFamily: User | undefined;
     if (data.role === "parent" && data.guardianCode) {
       joinedFamily = await storage.getFamilyByGuardianCode(normalizeCode(data.guardianCode));
-      if (!joinedFamily) throw new HttpError(400, "That family invite code doesn't match. Ask for a new one.");
+      if (!joinedFamily) throw new HttpError(400, "That parent invite code doesn't match. Ask for a new one.");
       parentId = joinedFamily.id;
     }
 
@@ -945,7 +945,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
     codeLimit(req.ip || "unknown");
     const code = normalizeCode(req.query.code);
     const parent = code.length === 6 ? await storage.getParentByJoinCode(code) : undefined;
-    if (!parent) throw new HttpError(404, "Invalid parent code");
+    if (!parent) throw new HttpError(404, "That kid code doesn't match a family");
     const unlinked = await storage.getUnlinkedChildProfiles(parent.id);
     res.json({
       valid: true,
@@ -970,7 +970,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
   /** Kid sign-in with family code + "which one are you" + PIN (their password). */
   app.post("/api/auth/kid-login", wrap(async (req, res) => {
     const data = body(z.object({
-      code: z.string().min(1, "Enter your family code"),
+      code: z.string().min(1, "Enter your kid code"),
       childProfileId: z.coerce.number().int().positive("Pick your name").max(MAX_ID, "Pick your name"),
       pin: z.string().min(1, "Enter your PIN"),
     }), req.body);
@@ -981,19 +981,19 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
     const profile = await storage.getChildProfile(data.childProfileId);
     if (!parent || !profile || profile.userId !== parent.id || !profile.childUserId) {
       wrongByIp(ip);
-      throw new HttpError(401, "Wrong parent code or PIN");
+      throw new HttpError(401, "Wrong kid code or PIN");
     }
     // Counted only with the right family code, so a stranger can't lock a kid out by guessing.
     kidPinLimit.check(String(profile.id));
     const user = await storage.getUser(profile.childUserId);
-    if (!user || user.role !== "child") throw new HttpError(401, "Wrong parent code or PIN");
+    if (!user || user.role !== "child") throw new HttpError(401, "Wrong kid code or PIN");
     if (!user.password) {
       throw new HttpError(401, "This account uses Sign in with Google. Tap \"Continue with Google\" instead.");
     }
     if (!(await verifyPassword(data.pin, user.password))) {
       wrongByIp(ip);
       kidPinLimit(String(profile.id));
-      throw new HttpError(401, "Wrong parent code or PIN");
+      throw new HttpError(401, "Wrong kid code or PIN");
     }
     const updates: Partial<User> = { lastLogin: new Date() };
     if (!user.password.startsWith("scrypt:")) updates.password = await hashPassword(data.pin);
@@ -1010,10 +1010,8 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
     res.json({ valid: true, familyOf: family.displayName || family.username });
   }));
 
-  // Everything below needs a logged-in user.
-  app.use("/api", requireAuth);
-
-  app.get("/api/auth/me", wrap(async (req, res) => {
+  // Who is signed in, or null. Signed out is a normal answer here, not an error.
+  app.get("/api/auth/me", (req, res, next) => (req.session.userId ? requireAuth(req, res, next) : void res.json(null)), wrap(async (req, res) => {
     const me = await ensureJoinCode(req.user!);
     const family = me.parentId ? await storage.getUser(me.parentId) : me;
     const [tips] = await db.select().from(appSettings).where(eq(appSettings.key, tipsSeenKey(me.id)));
@@ -1023,6 +1021,9 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
       consentNeeded: me.role === "parent" && (!me.consentAt || me.consentVersion !== CONSENT_VERSION),
     });
   }));
+
+  // Everything below needs a logged-in user.
+  app.use("/api", requireAuth);
 
   // A parent agrees to the privacy notice (signed-in parents who joined before it existed, or after it changed).
   app.post("/api/auth/consent", requireParent, wrap(async (req, res) => {

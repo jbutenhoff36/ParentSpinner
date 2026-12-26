@@ -61,36 +61,15 @@ export const WebSocketProvider = ({ children }: { children: ReactNode }) => {
 
           // Every alert opens its screen when tapped (the server sends where to go).
           const url: string = data.data.url || data.data.data?.action || '/';
-          // Tapping either the alert card or the pop-up opens the screen and closes both.
-          let closePopup = () => {};
-          const alertId = addNotification({
-            title: data.data.title || 'New Notification',
+          addNotification({
+            title: data.data.title || 'New notification',
             message: data.data.message,
             type: (data.data.notificationType || 'info') as 'info' | 'success' | 'warning' | 'spin' | 'goodDay',
             timestamp: new Date(),
             clickable: true,
             action: url,
-            onOpen: () => closePopup(),
           });
-
-          const isCelebration = data.data.notificationType === 'goodDay';
-          if (isCelebration) playNotificationChime(0.45);
-          const shown = toast({
-            title: data.data.title || (isCelebration ? 'Celebration!' : 'New Notification'),
-            description: data.data.message,
-            ...(isCelebration
-              ? { duration: 8000 }
-              : { variant: data.data.notificationType === 'warning' ? ('destructive' as const) : ('default' as const) }),
-            className: 'cursor-pointer',
-            onClick: (e: React.MouseEvent) => {
-              // The close (x) button shouldn't navigate.
-              if ((e.target as HTMLElement).closest('[toast-close]')) return;
-              openAppLink(url);
-              shown.dismiss();
-              dismissNotification(alertId);
-            },
-          });
-          closePopup = shown.dismiss;
+          if (data.data.notificationType === 'goodDay') playNotificationChime(0.45);
 
           queryClient.invalidateQueries({ queryKey: ['/api/pending'] });
           queryClient.invalidateQueries({ queryKey: ['/api/children'] });

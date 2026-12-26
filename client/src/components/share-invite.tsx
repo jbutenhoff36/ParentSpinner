@@ -14,8 +14,8 @@ export function inviteMessage(kind: InviteKind, code: string) {
   const url = `${window.location.origin}/login?${kind === "kid" ? "kid" : "family"}=${encodeURIComponent(code)}`;
   const pretty = kind === "parent" && code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code;
   const text = kind === "kid"
-    ? `Join our family on ${APP_NAME}! Open the link, choose "I'm a kid", and pick your name. Our parent code is ${pretty}.`
-    : `Join our family on ${APP_NAME} so we can log good days and spin together. Open the link to sign up. Our family invite code is ${pretty}.`;
+    ? `Join our family on ${APP_NAME}! Open the link, choose "I'm a kid", and pick your name. Our kid code is ${pretty}.`
+    : `Join our family on ${APP_NAME} so we can log good days and spin together. Open the link to sign up. Our parent invite code is ${pretty}.`;
   return { url, text, title: kind === "kid" ? `Join our family on ${APP_NAME}` : `Help run our family on ${APP_NAME}` };
 }
 
@@ -98,7 +98,7 @@ function ShareDialog({ open, onOpenChange, kind, code }: { open: boolean; onOpen
   );
 }
 
-/** One place to invite everyone: kids (kid code) and other grown-ups (family invite code). */
+/** One place to invite everyone: kids (kid code) and other grown-ups (parent invite code). */
 export function InviteFamilyDialog({ open, onOpenChange, kidCode }: { open: boolean; onOpenChange: (o: boolean) => void; kidCode: string | null }) {
   const { data } = useQuery<{ guardianCode: string }>({ queryKey: ["/api/family"], enabled: open });
   return (

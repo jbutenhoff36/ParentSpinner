@@ -34,7 +34,8 @@
     --chore-soft: 199 70% 94%;
     --fight: 340 70% 52%;
     --fight-soft: 340 80% 96%;
-    --success: 152 60% 38%;
+    --success: 152 68% 28%;
+    --success-foreground: 0 0% 100%;
     --success-soft: 150 55% 93%;
   }
 
@@ -67,6 +68,7 @@
     --fight: 340 85% 68%;
     --fight-soft: 340 45% 16%;
     --success: 152 58% 54%;
+    --success-foreground: 152 60% 8%;
     --success-soft: 152 42% 14%;
     color-scheme: dark;
   }

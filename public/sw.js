@@ -1,6 +1,16 @@
 // KidSpin service worker: shows phone notifications and opens the app when one is tapped.
+// When there is no connection it shows a short offline page. It never stores family data.
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+const OFFLINE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KidSpin is offline</title>
+<style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;font:17px/1.5 system-ui,sans-serif;background:#f4f2fb;color:#1d1733}main{padding:24px;text-align:center;max-width:22rem}h1{margin:0 0 8px;font-size:1.6rem}a{display:inline-block;margin-top:20px;padding:14px 28px;border-radius:999px;background:#5b3df0;color:#fff;font-weight:700;text-decoration:none}@media(prefers-color-scheme:dark){body{background:#14102a;color:#f3f0ff}}</style></head>
+<body><main><h1>You're offline</h1><p>KidSpin needs a connection. Your family's days and spins are safe.</p><a href="">Try again</a></main></body></html>`;
+
+self.addEventListener("fetch", (event) => {
+  if (event.request.mode !== "navigate" || event.request.method !== "GET") return;
+  event.respondWith(fetch(event.request).catch(() => new Response(OFFLINE_PAGE, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } })));
+});
 
 self.addEventListener("push", (event) => {
   let data = {};

@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { KidAvatar } from "@/components/kid-avatar";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { PasswordInput } from "@/components/ui/password-input";
+import { choiceKeys, choiceTab } from "@/lib/choice-keys";
 import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
@@ -19,10 +21,10 @@ export function RolePicker({ role, onChange }: { role: Role; onChange: (r: Role)
     { value: "child", title: "I'm a kid", sub: "Join with a code", icon: Smile },
   ];
   return (
-    <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Account type">
+    <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Account type" onKeyDown={choiceKeys}>
       {opts.map((o) => (
         <button
-          key={o.value} type="button" role="radio" aria-checked={role === o.value} onClick={() => onChange(o.value)}
+          key={o.value} type="button" role="radio" aria-checked={role === o.value} tabIndex={role === o.value ? 0 : -1} onClick={() => onChange(o.value)}
           data-testid={`role-${o.value}`}
           className={cn(
             "relative flex flex-col items-start gap-2 rounded-2xl border-2 p-4 text-left transition-colors",
@@ -88,13 +90,13 @@ export function KidJoinFields({ onChange, initialCode = "" }: { onChange: (v: { 
   return (
     <div className="grid gap-4">
       <div className="grid gap-1.5">
-        <Label htmlFor="parent-code">Parent code</Label>
+        <Label htmlFor="parent-code">Kid code</Label>
         <Input
           id="parent-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8}
           placeholder="ABC123" autoCapitalize="characters" autoComplete="off" spellCheck={false}
           className="font-mono text-lg tracking-[0.3em] uppercase" data-testid="input-parent-code"
         />
-        <p className={cn("text-xs", status === "bad" ? "text-destructive" : "text-muted-foreground")}>
+        <p role="status" className={cn("text-xs", status === "bad" ? "text-destructive" : "text-muted-foreground")}>
           {status === "checking" ? <><Loader2 className="mr-1 inline h-3 w-3 animate-spin" />Checking…</>
             : status === "bad" ? "That code doesn't match a family. Check with your parent."
             : profiles ? `Found ${parentName}'s family` : "Your parent can find it on their Home screen."}
@@ -102,14 +104,14 @@ export function KidJoinFields({ onChange, initialCode = "" }: { onChange: (v: { 
       </div>
       {profiles && (
         <div className="grid gap-2">
-          <Label>Which one are you?</Label>
+          <p id="which-kid" className="text-sm font-medium">Which one are you?</p>
           {profiles.length === 0 ? (
             <p className="rounded-xl bg-muted p-3 text-sm">Every kid in this family already has a login. Ask your parent to add you first.</p>
           ) : (
-            <div className="flex flex-wrap gap-2" role="radiogroup">
-              {profiles.map((p) => (
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="which-kid" onKeyDown={choiceKeys}>
+              {profiles.map((p, i) => (
                 <button
-                  key={p.id} type="button" role="radio" aria-checked={picked === p.id} onClick={() => setPicked(p.id)}
+                  key={p.id} type="button" role="radio" aria-checked={picked === p.id} tabIndex={choiceTab(picked === p.id, i, picked != null)} onClick={() => setPicked(p.id)}
                   data-testid={`profile-${p.id}`}
                   className={cn("flex items-center gap-2 rounded-full border-2 py-1 pl-1 pr-4 font-semibold", picked === p.id ? "border-primary bg-secondary" : "bg-card")}
                 >
@@ -201,13 +203,13 @@ export function KidSignIn({ onSignedIn, onError }: { onSignedIn: (u: Me) => void
   return (
     <form className="grid gap-4" onSubmit={submit}>
       <div className="grid gap-1.5">
-        <Label htmlFor="kid-family-code">Parent code</Label>
+        <Label htmlFor="kid-family-code">Kid code</Label>
         <Input
           id="kid-family-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8}
           placeholder="ABC123" autoCapitalize="characters" autoComplete="off" spellCheck={false}
           className="font-mono text-lg tracking-[0.3em] uppercase" data-testid="input-kid-family-code"
         />
-        <p className={cn("text-xs", status === "bad" ? "text-destructive" : "text-muted-foreground")}>
+        <p role="status" className={cn("text-xs", status === "bad" ? "text-destructive" : "text-muted-foreground")}>
           {status === "checking" ? <><Loader2 className="mr-1 inline h-3 w-3 animate-spin" />Checking…</>
             : status === "bad" ? "That code doesn't match a family. Check with your parent."
             : kids ? `${familyOf}'s family` : "The same code you used to join. Your parent has it."}
@@ -215,14 +217,14 @@ export function KidSignIn({ onSignedIn, onError }: { onSignedIn: (u: Me) => void
       </div>
       {kids && (
         <div className="grid gap-2">
-          <Label>Who's spinning?</Label>
+          <p id="which-kid" className="text-sm font-medium">Who's spinning?</p>
           {kids.length === 0 ? (
             <p className="rounded-xl bg-muted p-3 text-sm">No kids have joined yet. Tap Sign up, then "I'm a kid".</p>
           ) : (
-            <div className="flex flex-wrap gap-2" role="radiogroup">
-              {kids.map((p) => (
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="which-kid" onKeyDown={choiceKeys}>
+              {kids.map((p, i) => (
                 <button
-                  key={p.id} type="button" role="radio" aria-checked={picked === p.id} onClick={() => setPicked(p.id)}
+                  key={p.id} type="button" role="radio" aria-checked={picked === p.id} tabIndex={choiceTab(picked === p.id, i, picked != null)} onClick={() => setPicked(p.id)}
                   data-testid={`kid-signin-${p.id}`}
                   className={cn("flex items-center gap-2 rounded-full border-2 py-1 pl-1 pr-4 font-semibold", picked === p.id ? "border-primary bg-secondary" : "bg-card")}
                 >
@@ -236,8 +238,8 @@ export function KidSignIn({ onSignedIn, onError }: { onSignedIn: (u: Me) => void
       {picked && (
         <div className="grid gap-1.5">
           <Label htmlFor="kid-pin">Your PIN</Label>
-          <Input
-            id="kid-pin" type="password" inputMode="numeric" autoComplete="current-password" autoFocus value={pin}
+          <PasswordInput
+            what="PIN" id="kid-pin" inputMode="numeric" autoComplete="current-password" autoFocus value={pin}
             onChange={(e) => setPin(e.target.value)} className="font-mono text-lg tracking-[0.3em]" data-testid="input-kid-signin-pin"
           />
         </div>
@@ -287,7 +289,7 @@ export function ParentJoinFields({ onChange, initialCode = "" }: { onChange: (v:
 
   const tab = (m: "new" | "join", label: string) => (
     <button
-      type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)} data-testid={`parent-mode-${m}`}
+      type="button" role="radio" aria-checked={mode === m} tabIndex={mode === m ? 0 : -1} onClick={() => setMode(m)} data-testid={`parent-mode-${m}`}
       className={cn("flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors", mode === m ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground")}
     >
       {label}
@@ -296,19 +298,19 @@ export function ParentJoinFields({ onChange, initialCode = "" }: { onChange: (v:
 
   return (
     <div className="grid gap-3">
-      <div className="flex gap-1 rounded-xl bg-muted p-1" role="radiogroup" aria-label="Family">
+      <div className="flex gap-1 rounded-xl bg-muted p-1" role="radiogroup" aria-label="Family" onKeyDown={choiceKeys}>
         {tab("new", "Start a new family")}
         {tab("join", "Join a family")}
       </div>
       {mode === "join" && (
         <div className="grid gap-1.5">
-          <Label htmlFor="guardian-code">Family invite code</Label>
+          <Label htmlFor="guardian-code">Parent invite code</Label>
           <Input
             id="guardian-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={9}
             placeholder="ABCD-1234" autoCapitalize="characters" autoComplete="off" spellCheck={false}
             className="font-mono text-lg tracking-[0.2em] uppercase" data-testid="input-guardian-code"
           />
-          <p className={cn("text-xs", status === "bad" ? "text-destructive" : status === "ok" ? "font-semibold text-primary" : "text-muted-foreground")} data-testid="text-guardian-status">
+          <p role="status" className={cn("text-xs", status === "bad" ? "text-destructive" : status === "ok" ? "font-semibold text-primary" : "text-muted-foreground")} data-testid="text-guardian-status">
             {status === "checking" ? <><Loader2 className="mr-1 inline h-3 w-3 animate-spin" />Checking…</>
               : status === "bad" ? "That code doesn't match a family. Ask for a fresh one."
               : status === "ok" ? `Joining ${familyOf}'s family as a parent`
@@ -327,7 +329,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
       <aside className="relative hidden overflow-hidden bg-gradient-to-br from-[#5B3DF0] via-[#8B5CF6] to-[#EC4899] p-12 text-white lg:flex lg:flex-col">
         <div className="flex items-center gap-3 text-xl font-extrabold"><BrandMark className="h-10 w-10" /> {APP_NAME}</div>
         <div className="my-auto max-w-md">
-          <h1 className="text-5xl font-extrabold leading-[1.05] tracking-tight">Good choices get rewards. Bad choices get consequences.</h1>
+          <p className="text-5xl font-extrabold leading-[1.05] tracking-tight">Good choices get rewards. Bad choices get consequences.</p>
           <p className="mt-5 text-lg text-white/85">Turn your family's rules into wheels. Good days earn kids a spin for a reward, and misbehavior gets a fair spin for a consequence. Clear, consistent, and even a little fun.</p>
           <ul className="mt-8 space-y-3 text-white/90">
             {["Good days earn a spin on the Good wheel", "Misbehavior gets a spin on the Bad wheel", "The Big Bad wheel handles the serious stuff", "You approve every result"].map((t) => (
@@ -346,9 +348,9 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
           <WheelChips />
         </div>
         <div className="w-full max-w-sm">{children}</div>
-        <nav className="mt-10 flex gap-4 text-xs text-muted-foreground" aria-label="Legal">
-          <a href="/privacy" className="hover:text-foreground hover:underline">Privacy</a>
-          <a href="/terms" className="hover:text-foreground hover:underline">Terms</a>
+        <nav className="mt-10 flex gap-2 text-xs text-muted-foreground" aria-label="Legal">
+          <a href="/privacy" className="px-2 py-1.5 underline hover:text-foreground">Privacy</a>
+          <a href="/terms" className="px-2 py-1.5 underline hover:text-foreground">Terms</a>
         </nav>
       </main>
     </div>
