@@ -66,6 +66,7 @@ for (const view of VIEWS) {
     const close = page.getByRole("button", { name: /^(Got it|Close tip.*|Turn off tips)$/ }).first();
     if (await close.isVisible().catch(() => false)) { await page.getByRole("button", { name: "Turn off tips" }).click().catch(() => {}); await page.waitForTimeout(400); }
     await page.screenshot({ path: `${out}/${view.name}-${name}.png`, fullPage: true });
+    if (/zoomed|large/.test(view.name) || name === "login") { mkdirSync("small", { recursive: true }); await page.screenshot({ path: `small/${view.name}-${name}.jpg`, fullPage: true, type: "jpeg", quality: 50, scale: "css" }); }
     await page.evaluate(axe);
     const res = await page.evaluate(async () => {
       const r = await window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] });
