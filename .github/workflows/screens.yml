@@ -2,8 +2,6 @@ name: Screens
 # Pictures and accessibility checks of every main screen, with a made-up family.
 on:
   pull_request:
-  push:
-    branches: ["claude/kidspin-grade-8"]
 permissions:
   contents: read
 jobs:
@@ -34,11 +32,6 @@ jobs:
         if: always()
       - run: node tests/screens.mjs
         if: always()
-        env:
-          SMALL_DIR: small
-      - name: Small pictures (temporary, for this review)
-        if: always()
-        run: for f in small/*.jpg; do echo "IMG $(basename $f) $(base64 -w0 $f)"; done
       - name: Lighthouse (sign-in page, phone)
         if: always()
         run: |
