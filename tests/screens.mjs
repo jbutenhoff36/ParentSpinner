@@ -37,6 +37,10 @@ const SCREENS = [
 const VIEWS = [
   { name: "phone-light", viewport: { width: 390, height: 844 }, colorScheme: "light" },
   { name: "phone-dark", viewport: { width: 390, height: 844 }, colorScheme: "dark" },
+  // The same as a 1280-wide window zoomed in to 400%: nothing may run off the side.
+  { name: "zoomed-in", viewport: { width: 320, height: 640 }, colorScheme: "light" },
+  // Text at twice the size, for people who set large text on their phone.
+  { name: "large-text", viewport: { width: 390, height: 844 }, colorScheme: "light", css: "html { font-size: 200% !important }" },
   { name: "desktop-light", viewport: { width: 1280, height: 800 }, colorScheme: "light" },
 ];
 
@@ -56,6 +60,7 @@ for (const view of VIEWS) {
     page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
     await page.goto(base + path, { waitUntil: "load" });
     await page.waitForTimeout(1500);
+    if (view.css) { await page.addStyleTag({ content: view.css }); await page.waitForTimeout(300); }
     if (act) { await act(page); await page.waitForTimeout(500); }
     await page.screenshot({ path: `${out}/${view.name}-${name}-1-first.png` });
     const close = page.getByRole("button", { name: /^(Got it|Close tip.*|Turn off tips)$/ }).first();
