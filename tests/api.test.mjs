@@ -2,7 +2,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { Client, makeFamily, dayKey, unique, dayKey, PARENT_PASSWORD } from "./support/client.mjs";
+import { Client, makeFamily, unique, dayKey, PARENT_PASSWORD } from "./support/client.mjs";
 import { openMailbox, confirmEmail, codeIn, linksIn, tokenIn } from "./support/mailbox.mjs";
 
 const BASE = process.env.BASE_URL || "http://127.0.0.1:5055";
@@ -138,7 +138,7 @@ test("good days marked from before a kid was added count in the recap", async ()
   const now = new Date();
   const back = new Date(now.getTime() - 2 * 864e5);
   if (back.getMonth() !== now.getMonth()) return; // the days would be in last month
-  await parent.ok("POST", `/api/children/${kids[0].id}/goodday`, { day: dayKey(back) });
+  await parent.ok("POST", `/api/children/${kids[0].id}/goodday`, { day: dayKey(2) });
   assert.equal((await parent.get("/api/recap")).body.daysCounted, 3);
 });
 

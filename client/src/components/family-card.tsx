@@ -68,7 +68,7 @@ export function FamilyCard() {
           They sign up, choose "I'm a parent", then "Join a family", and enter this code. Don't share it with kids, since it gives full parent access.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="rounded-xl bg-card px-4 py-2 whitespace-nowrap font-mono text-lg font-bold tracking-[0.1em] md:tracking-[0.2em]" data-testid="text-guardian-code">{pretty}</span>
+          <span className="rounded-xl bg-card px-2.5 py-2 whitespace-nowrap font-mono text-base font-bold tracking-[0.06em] md:px-4 md:text-lg md:tracking-[0.2em]" data-testid="text-guardian-code">{pretty}</span>
           <Button variant="outline" size="icon" aria-label="Copy invite code" onClick={() => void copyText(code).then((ok) => toast(ok ? { title: "Invite code copied" } : { title: "Couldn't copy it", description: `The code is ${pretty}.` }))}>
             <Copy />
           </Button>

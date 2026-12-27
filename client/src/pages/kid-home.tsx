@@ -126,7 +126,7 @@ export default function KidHome(_props: { me: Me }) {
             {open.length > 4 && <li><Link href="/todos" className="flex min-h-12 items-center justify-center text-sm font-semibold text-primary">+{open.length - 4} more</Link></li>}
           </ul>
         )}
-        {open.length > 0 && <p className="mt-2 text-sm text-muted-foreground">Did it, or used a prize? Tell your parent and they'll check it off.</p>}
+        {open.length > 0 && <p className="mt-2 text-balance text-sm text-muted-foreground">Did it, or used a prize? Tell your parent and they'll check it off.</p>}
         <TradeForSpin className="mt-3 h-auto min-h-12 w-full whitespace-normal py-3" />
       </section>
 

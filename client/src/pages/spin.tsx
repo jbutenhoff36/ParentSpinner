@@ -380,9 +380,9 @@ export default function SpinPage({ me }: { me: Me }) {
               ariaLabel={`${meta.long} with ${options.length} choices: ${options.map((o) => o.text).join(", ")}`}
             />
           </div>
-          {/* Stays just above the tab bar, so it can always be reached however tall the phone is. Small phones have it beside the spin count instead. */}
+          {/* Stays just above the tab bar, so it can always be reached however tall the phone is. Small phones have it beside the spin count instead, and the kid buttons say "Who is this spin for?" until one is picked. */}
           {showSpin && (
-            <div className={cn("sticky bottom-[calc(var(--tabs)+0.75rem)] z-10 mt-3 w-full max-w-sm lg:hidden", kid && options.length > 0 && "short:hidden")}>
+            <div className={cn("sticky bottom-[calc(var(--tabs)+0.75rem)] z-10 mt-3 w-full max-w-sm lg:hidden", options.length > 0 && "short:hidden")}>
               <SpinButton canSpin={canSpin} spinning={spinning} label={spinLabel} onClick={() => wheelRef.current?.spin()} testId="button-spin-mobile" />
             </div>
           )}

@@ -256,7 +256,7 @@ export function PageHeader({ eyebrow, title, small, action, children }: { eyebro
       <div className="min-w-0 flex-1">
         {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
         <h1 className={cn("font-extrabold leading-tight md:text-3xl", small ? "text-xl" : "text-2xl")}>{title}</h1>
-        {children && <div className="mt-1 text-sm text-muted-foreground md:text-base">{children}</div>}
+        {children && <div className="mt-1 text-balance text-sm text-muted-foreground md:text-base">{children}</div>}
       </div>
       {action}
     </div>
