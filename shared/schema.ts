@@ -102,8 +102,6 @@ export const pendingConsequences = pgTable("pending_consequences", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
   completed: boolean("completed").default(false),
   completedAt: timestamp("completed_at"), // when a parent marked it done (for the monthly recap)
-  kidDoneAt: timestamp("kid_done_at"), // a kid tapped "I did it" on a chore; a parent still has to agree
-  sentBackAt: timestamp("sent_back_at"), // a parent answered "Not yet", until the kid taps "I did it" again
   childId: integer("child_id").references(() => childProfiles.id).notNull(),
   userId: integer("user_id").references(() => users.id),
 });

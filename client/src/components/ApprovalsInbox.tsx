@@ -3,12 +3,11 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { spinRequestService } from "@/lib/spin-request-service";
-import { Brush, Check, ChevronRight, Gift, Repeat, RotateCcw, Sparkles } from "lucide-react";
-import { useAnswerClaim, useDoneClaims } from "@/components/did-it";
+import { Check, ChevronRight, Gift, Repeat, RotateCcw, Sparkles } from "lucide-react";
 import { useTradeRequests } from "@/components/trade-spin";
 import { apiRequest } from "@/lib/queryClient";
 import type { BonusRequest } from "@shared/schema";
-import { ago, errorMessage, useChildren } from "@/lib/api";
+import { ago, errorMessage } from "@/lib/api";
 
 export function usePendingApprovals(enabled: boolean) {
   return useQuery({
@@ -41,11 +40,6 @@ export default function ApprovalsInbox() {
   const { data: asks = [] } = useBonusRequests(true);
   const { data: respins = [] } = useRespinRequests(true);
   const { data: trades = [] } = useTradeRequests(true);
-
-  const claims = useDoneClaims(true);
-  const answer = useAnswerClaim();
-  const { data: kids = [] } = useChildren();
-  const done = claims.map((c) => ({ ...c, childName: kids.find((k) => k.id === c.childId)?.name ?? null }));
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["pendingSpinRequests"] });
@@ -117,7 +111,7 @@ export default function ApprovalsInbox() {
   });
 
   const [all, setAll] = useState(false);
-  const total = requests.length + asks.length + respins.length + trades.length + done.length;
+  const total = requests.length + asks.length + respins.length + trades.length;
   // A link to this part of Home (a notification, or a trade on To-dos) opens every request.
   const [section, setSection] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -127,19 +121,9 @@ export default function ApprovalsInbox() {
     return () => section.removeEventListener("open-section", open);
   }, [section]);
   if (total === 0) return null;
-  const busy = approve.isPending || reject.isPending || decide.isPending || decideRespin.isPending || decideTrade.isPending || answer.isPending;
+  const busy = approve.isPending || reject.isPending || decide.isPending || decideRespin.isPending || decideTrade.isPending;
 
   const cards = [
-    ...done.map((d) => (
-      <Ask
-        key={`done-${d.id}`} testId={`card-did-it-${d.id}`} icon={Brush} kid={d.childName} at={d.kidDoneAt!} says="says this is done"
-        no={{ label: "Not yet", onClick: () => answer.mutate({ id: d.id, yes: false }), testId: `button-did-it-no-${d.id}` }}
-        yes={{ label: "Done", icon: Check, onClick: () => answer.mutate({ id: d.id, yes: true }), testId: `button-did-it-yes-${d.id}` }}
-        busy={busy}
-      >
-        {d.text}
-      </Ask>
-    )),
     ...trades.map((t) => (
       <Ask
         key={`trade-${t.id}`} testId={`card-trade-${t.id}`} icon={Repeat} kid={t.childName} at={t.createdAt}
@@ -183,7 +167,7 @@ export default function ApprovalsInbox() {
       </Ask>
     )),
   ];
-  const who = Array.from(new Set([...done, ...trades, ...respins, ...asks, ...requests].map((r: { childName?: string | null }) => r.childName || "Your child")));
+  const who = Array.from(new Set([...trades, ...respins, ...asks, ...requests].map((r: { childName?: string | null }) => r.childName || "Your child")));
   const dot = (
     <span className="relative flex h-2.5 w-2.5 shrink-0">
       <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-60 motion-reduce:hidden" />
