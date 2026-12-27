@@ -282,3 +282,10 @@ test("landing on Mercy uses up the spin and puts nothing on the list", async () 
   await f.parent.ok("POST", `/api/spins/${mine.spinId}/accept`, {});
   assert.equal((await f.parent.ok("GET", `/api/children/${robin.id}/pending`)).length, 0);
 });
+
+test("kids with the same name can make their logins at the same moment", async () => {
+  const name = `Kit${Math.random().toString(36).slice(2, 7)}`;
+  const families = await Promise.all(Array.from({ length: 5 }, () => makeFamily(BASE, { kids: [name] })));
+  const names = await Promise.all(families.map((f) => f.kids[0].client.ok("GET", "/api/auth/me").then((me) => me.username)));
+  assert.equal(new Set(names).size, 5);
+});

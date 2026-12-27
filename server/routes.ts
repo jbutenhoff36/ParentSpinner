@@ -251,6 +251,9 @@ class HttpError extends Error {
     super(message);
   }
 }
+class UsernameTaken extends HttpError {
+  constructor() { super(409, "That username is already taken"); }
+}
 
 const wrap =
   (fn: (req: Request, res: Response) => Promise<unknown>): RequestHandler =>
@@ -643,7 +646,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       throw new HttpError(400, "Please read the privacy notice and tick the box to agree.");
     }
     if (await storage.getUserByUsername(data.username)) {
-      throw new HttpError(409, "That username is already taken");
+      throw new UsernameTaken();
     }
 
     let parentId: number | null = null;
@@ -681,7 +684,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
         notifyOnPending: data.notifyOnPending ?? true,
       });
     } catch (err) {
-      if (pgCode(err) === "23505") throw new HttpError(409, "That username is already taken");
+      if (pgCode(err) === "23505") throw new UsernameTaken();
       throw err;
     }
     // Two people can pick the same kid at once: the first one gets the profile.
@@ -714,13 +717,21 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     registerLimit(clientIp(req));
     const data = body(registerSchema, req.body);
     if (data.role === "parent") checkParentPassword(data.password);
-    let username = data.username || "";
-    if (!username) {
+    const passwordHash = await hashPassword(data.password);
+    let user: User | undefined;
+    if (data.username) user = await createAccount(req, { ...data, username: data.username, passwordHash });
+    else {
       if (data.role !== "child") throw new HttpError(400, "Username must be at least 3 characters");
       const profile = data.childProfileId ? await storage.getChildProfile(Number(data.childProfileId)) : undefined;
-      username = await freeKidUsername(profile?.name || "kid");
+      // Two kids with the same name can sign up at the same moment, so a name that was just taken is picked again.
+      for (let tries = 0; !user; tries++) {
+        try {
+          user = await createAccount(req, { ...data, username: await freeKidUsername(profile?.name || "kid"), passwordHash });
+        } catch (err) {
+          if (!(err instanceof UsernameTaken) || tries >= 5) throw err;
+        }
+      }
     }
-    const user = await createAccount(req, { ...data, username, passwordHash: await hashPassword(data.password) });
     res.status(201).json(publicUser(user));
   }));
 
