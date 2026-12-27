@@ -171,8 +171,8 @@ export default function ParentHome({ me }: { me: Me }) {
         </div>
 
         {kids.length > 1 && (
-          <div className="mb-3 flex flex-wrap items-center gap-2 md:hidden" role="group" aria-label="Log a good day for today" data-testid="quick-good-days">
-            <span className="text-sm font-semibold text-muted-foreground" aria-hidden="true">Good day:</span>
+          <div className="mb-3 flex flex-wrap items-center gap-2 md:hidden short:gap-1.5" role="group" aria-label="Log a good day for today" data-testid="quick-good-days">
+            <span className="text-sm font-semibold text-muted-foreground short:text-[0.8125rem]" aria-hidden="true">Good day:</span>
             {kids.map((kid) => (
               <QuickGoodDay key={kid.id} kid={kid} busy={logDay.isPending || undoDay.isPending} onLog={() => logDay.mutate({ kid, day: dayKey() })} />
             ))}
@@ -277,7 +277,7 @@ function QuickGoodDay({ kid, busy, onLog }: { kid: ChildProfile; busy: boolean; 
     <button
       type="button" disabled={busy || done || !logs} onClick={onLog} data-testid={`button-quick-good-day-${kid.id}`}
       aria-label={done ? `${kid.name}'s good day is logged` : `Log a good day for ${kid.name}`}
-      className={cn("inline-flex min-h-11 max-w-full items-center gap-1 rounded-full border px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      className={cn("inline-flex min-h-11 max-w-full items-center gap-1 rounded-full border px-3 text-sm short:px-2.5 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         done ? "border-success/40 bg-success-soft text-success" : "border-primary/50 bg-card text-primary hover:bg-muted")}
     >
       {done ? <Check className="h-4 w-4 shrink-0" strokeWidth={3} aria-hidden="true" /> : <Plus className="h-4 w-4 shrink-0" strokeWidth={3} aria-hidden="true" />}

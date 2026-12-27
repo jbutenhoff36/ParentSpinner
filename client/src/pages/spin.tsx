@@ -413,7 +413,7 @@ export default function SpinPage({ me }: { me: Me }) {
           </div>
           {/* Stays just above the tab bar, so it can always be reached however tall the phone is. Small phones have it beside the spin count instead once a kid is picked. */}
           {showSpin && (
-            <div className={cn("sticky bottom-[calc(var(--tabs)+0.75rem)] z-10 mt-3 w-full max-w-sm lg:hidden", options.length > 0 && kid && "short:hidden", !kid && "short:static")}>
+            <div className={cn("sticky bottom-[calc(var(--tabs)+0.75rem)] z-10 mt-3 w-full max-w-sm lg:hidden", options.length > 0 && "short:hidden")}>
               <SpinButton canSpin={canSpin} spinning={spinning} label={spinLabel} onClick={() => wheelRef.current?.spin()} testId="button-spin-mobile" />
             </div>
           )}
