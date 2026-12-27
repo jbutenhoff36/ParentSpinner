@@ -428,7 +428,10 @@ const JOBS = {
     await p.b("Copy invite code").click();
     await p.sees("Invite code copied");
     const { guardianCode } = await f.parent.ok("GET", "/api/family");
-    assert.equal(await p.evaluate(() => navigator.clipboard.readText()), guardianCode);
+    // The test browser can hand the copied words over a moment late, so look for up to 3 seconds.
+    let copied = "";
+    for (let i = 0; i < 15 && copied !== guardianCode; i++) { if (i) await p.waitForTimeout(200); copied = await p.evaluate(() => navigator.clipboard.readText()); }
+    assert.equal(copied, guardianCode);
   },
   "clear a list, after a cancel": async () => {
     const f = await home();
