@@ -7,10 +7,12 @@ import { registerServiceWorker } from "./lib/push";
 import { applyTheme, watchSystemTheme } from "./lib/theme";
 import { listenForInstall } from "./lib/install";
 import { listenForAppGoogleSignIn } from "./lib/native-google";
+import { listenForAppBack } from "./lib/back";
 
 applyTheme();
 watchSystemTheme();
 listenForInstall();
 registerServiceWorker();
 listenForAppGoogleSignIn();
+listenForAppBack();
 createRoot(document.getElementById("root")!).render(<ErrorBoundary><App /></ErrorBoundary>);

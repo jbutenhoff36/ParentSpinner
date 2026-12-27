@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { KidAvatar } from "@/components/kid-avatar";
 import { BrandMark } from "@/components/brand-mark";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { ThemeMenu, ThemeToggle } from "@/components/theme-toggle";
 import { PasswordInput } from "@/components/ui/password-input";
 import { choiceKeys, choiceTab } from "@/lib/choice-keys";
 import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
@@ -46,7 +46,7 @@ export function RolePicker({ role, onChange }: { role: Role; onChange: (r: Role)
 type Profile = { id: number; name: string; avatar: string | null };
 
 /** Kid sign-up: enter the parent code, then pick which kid you are. */
-export function KidJoinFields({ onChange, initialCode = "" }: { onChange: (v: { code: string; profileId: number | null }) => void; initialCode?: string }) {
+export function KidJoinFields({ onChange, onSignIn, initialCode = "" }: { onChange: (v: { code: string; profileId: number | null; full: boolean }) => void; onSignIn?: () => void; initialCode?: string }) {
   const [code, setCode] = useState(initialCode);
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [parentName, setParentName] = useState("");
@@ -54,8 +54,8 @@ export function KidJoinFields({ onChange, initialCode = "" }: { onChange: (v: { 
   const [picked, setPicked] = useState<number | null>(null);
 
   useEffect(() => {
-    onChange({ code, profileId: picked });
-  }, [code, picked]);
+    onChange({ code, profileId: picked, full: profiles?.length === 0 });
+  }, [code, picked, profiles]);
 
   useEffect(() => {
     const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -106,7 +106,10 @@ export function KidJoinFields({ onChange, initialCode = "" }: { onChange: (v: { 
         <div className="grid gap-2">
           <p id="which-kid" className="text-sm font-medium">Which one are you?</p>
           {profiles.length === 0 ? (
-            <p className="rounded-xl bg-muted p-3 text-sm">Every kid in this family already has a login. Ask your parent to add you first.</p>
+            <>
+              <p className="rounded-xl bg-muted p-3 text-sm">Every kid in this family already has a login. If one is yours, sign in instead. If not, ask your parent to add you first.</p>
+              {onSignIn && <Button type="button" size="lg" className="mt-1 h-12" onClick={() => { rememberFamilyCode(code); onSignIn(); }} data-testid="button-kid-signin-instead">Sign in instead</Button>}
+            </>
           ) : (
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="which-kid" onKeyDown={choiceKeys}>
               {profiles.map((p, i) => (
@@ -332,39 +335,30 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
           <p className="text-5xl font-extrabold leading-[1.05] tracking-tight">Good choices get rewards. Bad choices get consequences.</p>
           <p className="mt-5 text-lg text-white/85">Turn your family's rules into wheels. Good days earn kids a spin for a reward, and misbehavior gets a fair spin for a consequence. Clear, consistent, and even a little fun.</p>
           <ul className="mt-8 space-y-3 text-white/90">
-            {["Good days earn a spin on the Good wheel", "Misbehavior gets a spin on the Bad wheel", "The Big Bad wheel handles the serious stuff", "You approve every result"].map((t) => (
+            {["Good days earn a spin on the Good wheel", "Misbehavior gets a spin on the Bad wheel", "The Big Bad wheel handles the serious stuff", "You decide who spins and approve every prize"].map((t) => (
               <li key={t} className="flex items-center gap-3"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20"><Check className="h-4 w-4" /></span>{t}</li>
             ))}
           </ul>
         </div>
         <BrandMark className="absolute -bottom-24 -right-24 h-96 w-96 opacity-20" />
       </aside>
-      <main className="relative flex flex-col items-center justify-center px-5 py-10">
-        <ThemeToggle compact className="absolute right-4 top-4 w-auto" />
-        <div className="under-corner mb-8 flex flex-col items-center text-center lg:hidden">
-          <BrandMark className="h-16 w-16" />
-          <p className="mt-3 text-2xl font-extrabold">{APP_NAME}</p>
-          <p className="max-w-xs text-sm text-muted-foreground">{APP_TAGLINE}</p>
-          <WheelChips />
+      <main className="screen relative flex flex-col items-center px-5 lg:justify-center">
+        <ThemeToggle compact className="absolute right-4 top-4 hidden w-auto lg:flex" />
+        <div className="mb-6 flex w-full max-w-sm items-center gap-3 md:mt-10 lg:hidden">
+          <BrandMark className="h-12 w-12 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="text-xl font-extrabold leading-tight">{APP_NAME}</p>
+            <p className="text-sm leading-snug text-muted-foreground">{APP_TAGLINE}</p>
+          </div>
+          <ThemeMenu className="-mr-2 self-start" />
         </div>
         <div className="w-full max-w-sm">{children}</div>
-        <nav className="mt-10 flex gap-2 text-xs text-muted-foreground" aria-label="Legal">
+        <nav className="mt-auto flex pt-6 lg:mt-10 lg:pt-0 gap-2 text-xs text-muted-foreground" aria-label="Legal">
           <a href="/privacy" className="px-2 py-1.5 underline hover:text-foreground">Privacy</a>
           <a href="/terms" className="px-2 py-1.5 underline hover:text-foreground">Terms</a>
         </nav>
       </main>
     </div>
-  );
-}
-
-/** Three little chips that say there's a wheel for good and for bad (small screens). */
-function WheelChips() {
-  return (
-    <ul className="mt-3 flex flex-wrap justify-center gap-1.5 text-xs font-bold" aria-label="The three wheels" data-testid="wheel-chips">
-      <li className="rounded-full bg-reward-soft px-2.5 py-1 text-amber-700 dark:text-amber-300">Good wheel</li>
-      <li className="rounded-full bg-chore-soft px-2.5 py-1 text-sky-700 dark:text-sky-300">Bad wheel</li>
-      <li className="rounded-full bg-fight-soft px-2.5 py-1 text-rose-700 dark:text-rose-300">Big Bad wheel</li>
-    </ul>
   );
 }
 

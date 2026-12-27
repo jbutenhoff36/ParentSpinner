@@ -1,6 +1,7 @@
-import { and, eq, gte, inArray, isNotNull, like, lt } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, like, lt, ne } from "drizzle-orm";
 import { db } from "./db";
 import {
+  assignedSpins,
   bonusRequests, goodDayLog, pendingConsequences, spinRequests, spins, tradeRequests,
   type ChildProfile,
 } from "@shared/schema";
@@ -110,7 +111,7 @@ export async function buildRecap(kids: ChildProfile[], month: string, doneTracke
   for (const k of kids) per.set(k.id, { totals: emptyTotals(), prizes: new Map(), badDays: new Set() });
 
   if (ids.length) {
-    const [kept, approved, days, done, trades, bonuses] = await Promise.all([
+    const [kept, approved, days, done, trades, bonuses, given] = await Promise.all([
       // Spins a parent kept, and Bad/Big Bad spins a kid spun (they go straight on the list)
       db.select({ childId: spins.childId, type: spins.type, text: spins.text, at: spins.createdAt }).from(spins)
         .where(and(inArray(spins.childId, ids), eq(spins.status, "accepted"), gte(spins.createdAt, from), lt(spins.createdAt, to))),
@@ -126,7 +127,11 @@ export async function buildRecap(kids: ChildProfile[], month: string, doneTracke
         .where(and(inArray(tradeRequests.childId, ids), eq(tradeRequests.status, "approved"), gte(tradeRequests.decidedAt, from), lt(tradeRequests.decidedAt, to))),
       db.select({ childId: bonusRequests.childId }).from(bonusRequests)
         .where(and(inArray(bonusRequests.childId, ids), eq(bonusRequests.status, "approved"), gte(bonusRequests.decidedAt, from), lt(bonusRequests.decidedAt, to))),
+      // Bad spins a parent gave: the family goal starts over that day, so it isn't a day with no Bad spins here either.
+      db.select({ childId: assignedSpins.childId, at: assignedSpins.createdAt }).from(assignedSpins)
+        .where(and(inArray(assignedSpins.childId, ids), ne(assignedSpins.status, "cancelled"), gte(assignedSpins.createdAt, from), lt(assignedSpins.createdAt, to))),
     ]);
+    for (const g of given) per.get(g.childId)?.badDays.add(dayKeyOf(g.at));
 
     for (const s of [...kept, ...approved]) {
       const k = per.get(s.childId);

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2, Smile } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,7 +27,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(false);
   const [kidSignIn, setKidSignIn] = useState(false);
-  const [join, setJoin] = useState<{ code: string; profileId: number | null }>({ code: "", profileId: null });
+  const [join, setJoin] = useState<{ code: string; profileId: number | null; full?: boolean }>({ code: "", profileId: null });
   const [pjoin, setPjoin] = useState<ParentJoin>({ mode: "new", code: "", valid: true });
   const { data: providers } = useQuery<Providers>({ queryKey: ["/api/auth/providers"] });
 
@@ -72,15 +72,15 @@ export default function LoginPage() {
   // Says what is still needed, so a gray button is never a mystery.
   const missing = (role === "parent"
     ? [u.length < 3 && "a username (3 or more characters)", password.length < 8 && "a password (8 or more characters)", !pjoin.valid && "a working parent invite code", !consent && "the box above ticked"]
-    : [!join.profileId && "your kid code and your name", password.length < 4 && "a PIN (4 or more numbers)", u !== "" && u.length < 3 && "a longer username"]
+    : [!join.profileId && "your kid code and your name", !!join.profileId && password.length < 4 && "a PIN (4 or more numbers)", u !== "" && u.length < 3 && "a longer username"]
   ).filter((x): x is string => !!x);
 
   return (
     <AuthLayout>
-      <h1 className="text-3xl font-extrabold">{mode === "signin" ? "Welcome back" : "Create your account"}</h1>
+      <h1 className="text-2xl font-extrabold md:text-3xl">{mode === "signin" ? "Welcome back" : "Create your account"}</h1>
       <p className="mt-1 text-muted-foreground">{mode === "signin" ? "Sign in to see today's progress." : "Takes less than a minute."}</p>
 
-      <div className="mt-6 grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1">
+      <div className="mt-4 grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1">
         {(["signin", "signup"] as const).map((m) => (
           <button
             key={m} type="button" onClick={() => { setMode(m); setError(""); }} aria-pressed={mode === m}
@@ -110,8 +110,8 @@ export default function LoginPage() {
               <a href="/api/auth/google"><GoogleG /> Continue with Google</a>
             </Button>
           )}
-          <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="h-px flex-1 bg-border" /> or with a username <span className="h-px flex-1 bg-border" />
+          <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground">
+            <span className="h-px flex-1 bg-border" /> {mode === "signin" ? (kidSignIn ? "or with your kid code" : "or with a username") : "or without Google"} <span className="h-px flex-1 bg-border" />
           </div>
         </>
       )}
@@ -136,11 +136,11 @@ export default function LoginPage() {
           <Button type="submit" size="lg" className="mt-1 h-12" disabled={busy || !username || !password} data-testid="button-login">
             {signIn.isPending ? <Loader2 className="animate-spin" /> : "Sign in"}
           </Button>
-          <button type="button" className="min-h-11 text-center text-sm font-semibold text-primary hover:underline" onClick={() => { setKidSignIn(true); setError(""); }} data-testid="button-kid-signin">
-            I'm a kid: sign in with my kid code and PIN
-          </button>
-          <details className="rounded-xl border p-3 text-sm">
-            <summary className="cursor-pointer font-semibold text-muted-foreground">Forgot a password or PIN?</summary>
+          <Button type="button" variant="secondary" size="lg" className="h-12" onClick={() => { setKidSignIn(true); setError(""); }} data-testid="button-kid-signin">
+            <Smile className="!size-5" aria-hidden="true" /> I'm a kid
+          </Button>
+          <details className="group text-sm open:rounded-xl open:border open:bg-card open:p-3">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground group-open:min-h-0 group-open:justify-start group-open:no-underline [&::-webkit-details-marker]:hidden">Forgot a password or PIN?</summary>
             <ul className="mt-2 list-disc space-y-1.5 pl-5 text-muted-foreground">
               <li><span className="font-semibold text-foreground">Kids:</span> a parent can set a new one. On Home, tap More on your card.</li>
               {providers?.passwordReset && <li><span className="font-semibold text-foreground">Parents:</span> <Link href="/forgot" className="font-semibold text-primary underline" data-testid="link-forgot">get a link by email</Link> to choose a new password.</li>}
@@ -152,9 +152,9 @@ export default function LoginPage() {
       ) : (
         <form className={cn("grid gap-4", !providers?.google && "mt-6")} onSubmit={(e) => { e.preventDefault(); setError(""); if (canSignUp) signUp.mutate(); }}>
           <RolePicker role={role} onChange={setRole} />
-          {role === "child" && <KidJoinFields onChange={setJoin} initialCode={invite?.kind === "kid" ? invite.code : ""} />}
+          {role === "child" && <KidJoinFields onSignIn={() => { setMode("signin"); setKidSignIn(true); setError(""); }} onChange={setJoin} initialCode={invite?.kind === "kid" ? invite.code : ""} />}
           {role === "parent" && <ParentJoinFields onChange={setPjoin} initialCode={invite?.kind === "parent" ? invite.code : ""} />}
-          {role === "child" ? (
+          {role === "child" ? join.profileId !== null && (
             <>
               <div className="grid gap-1.5">
                 <Label htmlFor="register-password">Make a secret PIN</Label>
@@ -197,12 +197,14 @@ export default function LoginPage() {
               <ParentConsent checked={consent} onChange={setConsent} />
             </>
           )}
+          {!(role === "child" && join.full) && <>
           <p id="signup-missing" role="status" className={cn("text-sm text-muted-foreground", canSignUp && "sr-only")} data-testid="text-signup-missing">
             {missing.length > 0 ? `Still needed: ${missing.join(", ")}.` : "Ready to go."}
           </p>
           <Button type="submit" size="lg" className="h-12" disabled={busy || !canSignUp} aria-describedby="signup-missing" data-testid="button-register">
             {signUp.isPending ? <Loader2 className="animate-spin" /> : role === "parent" ? (pjoin.mode === "join" ? "Join this family" : "Create family account") : "Join my family"}
           </Button>
+          </>}
         </form>
       )}
     </AuthLayout>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Brush, CalendarCheck, Check, Flame, Gift, Plus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -44,7 +44,9 @@ export default function GetStartedPage({ me }: { me: Me }) {
         { id: "how", title: "How it works" },
         { id: "wheels", title: "Your wheels" },
       ];
-  const [i, setI] = useState(0);
+  // The step is in the address, so Back on the phone or browser goes to the step before.
+  const asked = Number(new URLSearchParams(useSearch()).get("step")) || 1;
+  const i = Math.min(steps.length, Math.max(1, Math.trunc(asked))) - 1;
   const [warn, setWarn] = useState(false);
   const balance = useWheelBalance();
   const step = steps[i];
@@ -59,10 +61,13 @@ export default function GetStartedPage({ me }: { me: Me }) {
     onError: (e) => toast({ title: "Couldn't save", description: errorMessage(e), variant: "destructive" }),
   });
 
+  const go = (n: number) => {
+    setLocation(n === 0 ? "/get-started" : `/get-started?step=${n + 1}`);
+    window.scrollTo({ top: 0 });
+  };
   const next = () => {
     if (!last) {
-      setI(i + 1);
-      window.scrollTo({ top: 0 });
+      go(i + 1);
       return;
     }
     // Recommend, don't require: a heads-up if Good and Bad don't match.
@@ -71,18 +76,18 @@ export default function GetStartedPage({ me }: { me: Me }) {
   };
 
   return (
-    <div className="mx-auto max-w-2xl" data-testid="page-get-started">
+    <div className="mx-auto flex max-w-2xl flex-col max-md:min-h-[calc(100dvh-var(--header)-1rem-1px)]" data-testid="page-get-started">
       <div className="mb-2 flex items-center justify-between gap-3">
         <p className="eyebrow">Setup guide · Step {i + 1} of {steps.length}</p>
         <Button variant="ghost" size="sm" onClick={() => finish.mutate()} disabled={finish.isPending} data-testid="button-skip-guide">
           Skip for now
         </Button>
       </div>
-      <ol className="mb-4 flex gap-1.5" aria-label="Steps">
+      <ol className="-mt-2 mb-2 flex gap-1.5 md:mb-4" aria-label="Steps">
         {steps.map((s, n) => (
           <li key={s.id} className="flex-1">
             <button
-              type="button" onClick={() => setI(n)} aria-current={n === i ? "step" : undefined} aria-label={s.title}
+              type="button" onClick={() => go(n)} aria-current={n === i ? "step" : undefined} aria-label={s.title}
               className="flex h-11 w-full items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className={cn("block h-2 w-full rounded-full transition-colors", n <= i ? "bg-primary" : "bg-muted")} />
@@ -97,13 +102,14 @@ export default function GetStartedPage({ me }: { me: Me }) {
       {step.id === "wheels" && <WheelsStep />}
       {step.id === "invite" && <InviteStep me={me} />}
 
-      <div className="mt-8 flex items-center gap-3">
+      <div className="mt-auto pt-6" />
+      <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-2 border-t bg-background/95 px-4 pb-[max(var(--bar-bottom),0.75rem)] pt-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
         {i > 0 && (
-          <Button variant="outline" size="lg" onClick={() => setI(i - 1)} data-testid="button-guide-back">
+          <Button variant="outline" size="lg" className="px-5 md:px-8" onClick={() => go(i - 1)} data-testid="button-guide-back">
             <ArrowLeft /> Back
           </Button>
         )}
-        <Button size="lg" className="ml-auto" onClick={next} disabled={finish.isPending} data-testid="button-guide-next">
+        <Button size="lg" className="ml-auto min-w-0 px-5 md:px-8" onClick={next} disabled={finish.isPending} data-testid="button-guide-next">
           {last ? <>Finish setup <Check /></> : <>Next: {steps[i + 1].title} <ArrowRight /></>}
         </Button>
       </div>
@@ -120,7 +126,7 @@ export default function GetStartedPage({ me }: { me: Me }) {
           <AlertDialogFooter>
             <AlertDialogCancel
               className="rounded-full"
-              onClick={() => setI(steps.findIndex((s) => s.id === "wheels"))}
+              onClick={() => go(steps.findIndex((s) => s.id === "wheels"))}
               data-testid="button-even-out"
             >
               Even them out
@@ -137,8 +143,8 @@ export default function GetStartedPage({ me }: { me: Me }) {
 
 function StepHeader({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="mb-6">
-      <h1 className="text-[1.75rem] font-extrabold leading-tight md:text-3xl">{title}</h1>
+    <div className="mb-5">
+      <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">{title}</h1>
       {children && <div className="mt-2 text-muted-foreground">{children}</div>}
     </div>
   );
@@ -173,7 +179,7 @@ function HowItWorks({ me }: { me: Me }) {
           Tap Good day when a kid earns it. Every {goodDaysRequired} good days gives them a spin on the Good wheel.
         </Tip>
         <Tip icon={Sparkles} title="You're always in charge">
-          Only parents can spin the Bad and Big Bad wheels, and nothing counts until you keep it.
+          Kids only get a Bad spin when you give them one. You OK every prize they win, and you can take a waiting spin back.
         </Tip>
       </div>
     </div>

@@ -133,6 +133,17 @@ test("a new family's recap counts from the day they started, not the 1st", async
   assert.equal(recap.family.allBadFreeDays, 1);
 });
 
+test("a Bad spin a parent gives counts as a bad day in the recap, until it is taken back", async () => {
+  const { parent, kids: [kid] } = await makeFamily(BASE);
+  const free = async () => (await parent.get("/api/recap")).body.family.allBadFreeDays;
+  assert.equal(await free(), 1);
+  const given = await parent.ok("POST", `/api/children/${kid.id}/assign-spin`, { type: "bad" });
+  assert.equal(await free(), 0);
+  const [mine] = (await parent.get("/api/assigned-spins")).body;
+  await parent.ok("DELETE", `/api/assigned-spins/${given.id ?? mine.id}`);
+  assert.equal(await free(), 1);
+});
+
 test("scripts written into a page are only the ones its security policy allows", async () => {
   const phone = new Client(BASE);
   await phone.get(`/api/auth/google?app=1&challenge=${"a".repeat(43)}`);

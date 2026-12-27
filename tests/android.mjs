@@ -1,0 +1,134 @@
+// Opens the real KidSpin Android app on a running emulator (or a phone on a cable), against the test
+// server, and takes pictures with the phone's own clock, keyboard and buttons in them.
+// It also checks what the phone's Back button does. Needs: the debug app installed, adb, a made-up family.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { _android } from "playwright-core";
+import { families, states } from "./support/states.mjs";
+
+const base = process.env.BASE_URL || "http://127.0.0.1:5055";
+const PKG = "com.northernlogic.kidspin";
+const out = process.env.SMALL_DIR || "small";
+mkdirSync(out, { recursive: true });
+const adb = (...a) => execFileSync("adb", a, { maxBuffer: 64e6 });
+const sh = (cmd) => adb("shell", cmd).toString().trim();
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const set = await families(base);
+sh("settings put secure show_ime_with_hard_keyboard 1");
+for (const k of ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"]) sh(`settings put global ${k} 0`);
+adb("reverse", "tcp:5055", "tcp:5055");
+console.log("WebView:", sh("dumpsys package com.google.android.webview | grep versionName | head -1") || sh("dumpsys webviewupdate | grep -m1 'Current WebView'"));
+
+const [device] = await _android.devices();
+device.setDefaultTimeout(60_000);
+let page, who = "";
+/** Opens the app fresh and takes hold of its page. */
+async function start() {
+  sh(`am force-stop ${PKG}`);
+  await wait(1500);
+  sh(`am start -W -n ${PKG}/.MainActivity`);
+  await wait(4000);
+  page = await (await device.webView({ pkg: PKG })).page();
+  page.setDefaultTimeout(10_000);
+  who = "";
+}
+async function signIn(role) {
+  if (role === who) return;
+  await page.goto(`${base}/login`);
+  await page.evaluate(async (l) => {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    if (l) { const r = await fetch(l[0], { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(l[1]) }); if (!r.ok) throw new Error(`sign in ${r.status} ${await r.text()}`); }
+  }, set.login[role] ?? null);
+  who = role;
+}
+const shot = (name) => writeFileSync(`${out}/${name}.png`, adb("exec-out", "screencap", "-p"));
+const size = () => page.evaluate(() => { const s = getComputedStyle(document.documentElement); return { inner: [innerWidth, innerHeight], top: s.getPropertyValue("--bar-top"), bottom: s.getPropertyValue("--bar-bottom") }; });
+
+const PICK = (process.env.ONLY || "login,login-typing,kid-signin,signup-parent,get-started,guide-wheels,home,home-account-menu,home-kid-menu,home-give-bad,home-add-kid-typing,todos,todos-removed,spin-picked,spin-result,spin-result-typing,setup,setup-wheel-typing,recap,kid-home,kid-spin,kid-spin-bad,kid-todos,kid-ask-bonus-typing").split(",");
+const all = states(set).filter(([n]) => PICK.includes(n));
+let failed = 0;
+for (const nav of ["threebutton", "gestural"]) {
+  sh(`cmd overlay enable com.android.internal.systemui.navbar.${nav}`);
+  await wait(4000);
+  await start();
+  console.log(nav, JSON.stringify(await size()));
+  const list = nav === "gestural" ? all.filter(([n]) => ["login", "home", "home-kid-menu", "spin-picked", "todos", "kid-home", "home-add-kid-typing"].includes(n)) : all;
+  for (const [name, role, path, act, opts = {}] of list) {
+    try {
+      await signIn(role);
+      if (opts.before) await opts.before();
+      await page.goto(base + path);
+      await page.waitForLoadState("networkidle").catch(() => {});
+      if (act) await act(page);
+      if (opts.keyboard) {
+        // A real tap, so the phone's own keyboard comes up.
+        const b = await page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]; });
+        sh(`input tap ${Math.round(b[0])} ${Math.round(b[1])}`);
+        await wait(1500);
+      }
+      await wait(900);
+      shot(`${nav}-${name}`);
+      if (opts.after) await opts.after();
+    } catch (e) { failed++; shot(`${nav}-${name}-failed`); console.log(`not ok - ${nav} ${name}: ${e.message.split("\n")[0]}`); }
+    if (opts.keyboard) { sh("input keyevent 111"); await wait(400); }
+  }
+}
+
+const back = async () => { sh("input keyevent 4"); await wait(1200); };
+const CHECKS = {
+  "Back closes a pop-up and stays on the screen": async () => {
+    await signIn("parent");
+    await page.goto(`${base}/todos`);
+    await page.goto(`${base}/`);
+    await page.getByTestId(`button-assign-bad-${set.robin.id}`).click();
+    await page.getByRole("dialog").waitFor();
+    await back();
+    assert.equal(await page.getByRole("dialog").count(), 0);
+    assert.equal(new URL(page.url()).pathname, "/");
+  },
+  "Back closes a menu": async () => {
+    await page.getByTestId("button-user-menu").click();
+    await page.getByRole("menu").waitFor();
+    await back();
+    assert.equal(await page.getByRole("menu").count(), 0);
+    assert.equal(new URL(page.url()).pathname, "/");
+  },
+  "Back goes to the screen before": async () => {
+    await page.goto(`${base}/`);
+    await page.locator('nav a[href="/todos"]:visible').first().click();
+    await page.waitForURL("**/todos");
+    await back();
+    assert.equal(new URL(page.url()).pathname, "/");
+  },
+  "Back on Home leaves the app, and it comes back where it was": async () => {
+    await page.goto(`${base}/`);
+    await back();
+    assert.ok(!sh("dumpsys window | grep mCurrentFocus").includes(PKG));
+    sh(`am start -n ${PKG}/.MainActivity`);
+    await wait(1500);
+    assert.equal(new URL(page.url()).pathname, "/");
+  },
+  "turning the phone sideways keeps the page usable": async () => {
+    sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 1"); await wait(2500);
+    shot("sideways-home");
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+    sh("settings put system user_rotation 0"); await wait(1500);
+    assert.ok(wide);
+  },
+  "big text in the phone's settings still fits": async () => {
+    sh("settings put system font_scale 1.3"); await wait(2500);
+    await start(); await signIn("parent");
+    await page.goto(`${base}/`); await wait(1500);
+    shot("big-text-home");
+    const ok = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+    sh("settings put system font_scale 1.0");
+    assert.ok(ok);
+  },
+};
+for (const [name, run] of Object.entries(CHECKS)) {
+  try { await run(); console.log(`ok - ${name}`); } catch (e) { failed++; try { shot(`failed-${name.replace(/\W+/g, "-").slice(0, 40)}`); } catch { /* no picture */ } console.log(`not ok - ${name}\n    ${e.message.split("\n").slice(0, 4).join("\n    ")}`); }
+}
+await device.close();
+process.exit(failed ? 1 : 0);

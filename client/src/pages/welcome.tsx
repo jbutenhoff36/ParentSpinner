@@ -61,7 +61,7 @@ export default function WelcomePage() {
 
   return (
     <AuthLayout>
-      <h1 className="text-3xl font-extrabold">Welcome{data.name ? `, ${data.name.split(" ")[0]}` : ""}!</h1>
+      <h1 className="text-2xl font-extrabold md:text-3xl">Welcome{data.name ? `, ${data.name.split(" ")[0]}` : ""}!</h1>
       <p className="mt-1 text-muted-foreground">One last step{data.email ? ` for ${data.email}` : ""}.</p>
       {error && (
         <p role="alert" className="mt-4 flex items-start gap-2 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">

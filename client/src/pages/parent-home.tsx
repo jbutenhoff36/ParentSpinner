@@ -134,14 +134,14 @@ export default function ParentHome({ me }: { me: Me }) {
     <div>
       <PageHeader
         eyebrow={format(new Date(), "EEEE, MMMM d")} title={`${greeting()}, ${firstName(me)}`}
-        action={<Button variant="outline" onClick={() => setDialog({ kind: "invite" })} data-testid="button-invite-family"><Share2 /> Invite family</Button>}
+        action={<Button variant="outline" className="hidden md:inline-flex" onClick={() => setDialog({ kind: "invite" })} data-testid="button-invite-family"><Share2 /> Invite family</Button>}
       >
-        {kids.length > 0 ? "Tap Good day when someone earns it." : "Let's set up your family."}
+        {!isLoading && !kidsFailed && kids.length === 0 && "Let's set up your family."}
       </PageHeader>
 
       <ApprovalsInbox />
       <section aria-labelledby="kids-heading">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-2 flex min-h-10 items-center justify-between">
           <h2 id="kids-heading" className="text-lg font-bold">Your kids</h2>
           {kids.length > 0 && (
             <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: "add" })} data-testid="button-add-child">
@@ -168,7 +168,7 @@ export default function ParentHome({ me }: { me: Me }) {
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className={cn("grid grid-cols-1 gap-4 md:grid-cols-2", kids.length === 3 && "lg:grid-cols-3")}>
             {kids.map((kid) => (
               <KidCard
                 key={kid.id}
@@ -185,15 +185,15 @@ export default function ParentHome({ me }: { me: Me }) {
       </section>
 
       {kids.length > 0 && (
-        <div className="mt-6 grid grid-cols-1 gap-4">
+        <div className="mt-4 grid grid-cols-1 gap-3 md:gap-4">
+          <RecapCard />
           <InstallBanner />
           <NotificationsPrompt role="parent" />
-          <RecapCard />
           <RecoveryPrompt me={me} />
         </div>
       )}
 
-      <div className="mt-8">
+      <div className="mt-3 md:mt-4">
         <InviteCard me={me} />
       </div>
 
@@ -268,48 +268,61 @@ function KidCard({
   const left = goal - kid.goodDayCount;
 
   return (
-    <article className="surface flex min-w-0 flex-col p-4 sm:p-5" data-testid={`card-child-${kid.id}`}>
-      <div className="flex items-center gap-4">
+    <article className="surface flex min-w-0 flex-col gap-3 p-4 md:gap-4 lg:p-5" data-testid={`card-child-${kid.id}`}>
+      <div className="flex items-center gap-3 lg:gap-4">
         <button
           type="button" onClick={() => onMenu("edit")} aria-label={`Edit ${kid.name}'s name or photo`} data-testid={`button-kid-photo-${kid.id}`}
           className="group relative shrink-0 rounded-3xl transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
-          <KidAvatar name={kid.name} avatar={kid.avatar} className="h-[4.5rem] w-[4.5rem] rounded-3xl text-3xl shadow-md md:h-24 md:w-24 md:text-4xl" />
+          <KidAvatar name={kid.name} avatar={kid.avatar} className="h-[4.5rem] w-[4.5rem] rounded-3xl text-3xl shadow-md lg:h-24 lg:w-24 lg:text-4xl" />
           <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow" aria-hidden="true">
             <Pencil className="h-3.5 w-3.5" />
           </span>
         </button>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-xl font-bold" data-testid={`text-child-name-${kid.id}`}>{kid.name}</h3>
-          <p className="flex items-center gap-1 text-xs text-muted-foreground">
-            {kid.childUserId ? <><Link2 className="h-3 w-3" /> Has a login</> : "No login yet"}
-          </p>
+          <h3 className="text-xl font-bold leading-tight line-clamp-2 [overflow-wrap:anywhere]" data-testid={`text-child-name-${kid.id}`}>{kid.name}</h3>
+          {kid.earnedSpins > 0 ? (
+            <p className="mt-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-reward-soft px-2 py-0.5 text-sm font-bold text-amber-800 dark:text-amber-300" data-testid={`text-spins-${kid.id}`}>
+              <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" /> {kid.earnedSpins} spin{kid.earnedSpins > 1 ? "s" : ""} ready
+            </p>
+          ) : (
+            <p className="text-sm font-semibold text-muted-foreground" data-testid={`text-spins-${kid.id}`}>No spins yet</p>
+          )}
         </div>
         <KidMenu kid={kid} onMenu={onMenu} />
       </div>
 
-      <div className="mt-4 flex items-center gap-4">
-        <ProgressRing value={kid.goodDayCount} max={goal} size={72} stroke={8} label={`${kid.goodDayCount} of ${goal} good days`}>
-          <span className="text-2xl font-extrabold leading-none tabular-nums" data-testid={`text-good-days-${kid.id}`}>{kid.goodDayCount}</span>
-          <span className="text-[0.6875rem] font-semibold text-muted-foreground">of {goal}</span>
+      <div className="flex items-center gap-3">
+        <ProgressRing value={kid.goodDayCount} max={goal} size={60} stroke={7} label={`${kid.goodDayCount} of ${goal} good days`}>
+          <span className="text-xl font-extrabold leading-none tabular-nums" data-testid={`text-good-days-${kid.id}`}>{kid.goodDayCount}</span>
         </ProgressRing>
         <div className="min-w-0">
-          {kid.earnedSpins > 0 ? (
-            <p className="inline-flex items-center gap-1.5 rounded-full bg-reward-soft px-3 py-1 text-sm font-bold text-amber-800 dark:text-amber-300" data-testid={`text-spins-${kid.id}`}>
-              <Sparkles className="h-4 w-4" aria-hidden="true" /> {kid.earnedSpins} spin{kid.earnedSpins > 1 ? "s" : ""} ready
-            </p>
-          ) : (
-            <p className="text-sm font-semibold" data-testid={`text-spins-${kid.id}`}>No spins yet</p>
-          )}
-          <p className="mt-1 text-sm text-muted-foreground">
-            {left === 1 ? "1 more good day to the next spin" : `${left} more good days to the next spin`}
-          </p>
+          <p className="font-bold leading-snug">{kid.goodDayCount} of {goal} good days</p>
+          <p className="text-sm text-muted-foreground">{left} more to the next spin</p>
         </div>
       </div>
 
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+        <Button
+          size="lg"
+          className={cn("h-12 px-4", loggedToday && "bg-success-soft text-success shadow-none hover:bg-success-soft disabled:opacity-100")}
+          disabled={busy || loggedToday}
+          onClick={() => onLog(today)}
+          data-testid={`button-good-day-${kid.id}`}
+        >
+          <Check strokeWidth={3} /> {loggedToday ? "Good day logged" : "Good day"}
+        </Button>
+        <Button
+          size="lg" variant="outline" className="h-12 px-5"
+          onClick={() => setLocation(`/spin?child=${kid.id}`)}
+          data-testid={`button-spin-child-${kid.id}`}
+        >
+          <Disc3 /> Spin
+        </Button>
+      </div>
       {/* Last 7 days: tap to log a missed day, tap a logged day to remove it */}
-      <div className="mt-4">
-        <p className="eyebrow mb-2">Last 7 days <span className="font-medium normal-case tracking-normal">· tap a day to change it</span></p>
+      <div>
+        <p className="eyebrow mb-1.5">Last 7 days <span className="font-medium normal-case tracking-normal">· tap a day to change it</span></p>
         <ol className="grid grid-cols-7 gap-1.5">
           {days.map((d) => {
             const key = dayKey(d);
@@ -338,35 +351,17 @@ function KidCard({
         </ol>
       </div>
 
-      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-        <Button
-          size="lg"
-          className={cn("h-12 px-4", loggedToday && "bg-success-soft text-success shadow-none hover:bg-success-soft disabled:opacity-100")}
-          disabled={busy || loggedToday}
-          onClick={() => onLog(today)}
-          data-testid={`button-good-day-${kid.id}`}
-        >
-          <Check strokeWidth={3} /> {loggedToday ? "Good day logged" : "Good day"}
-        </Button>
-        <Button
-          size="lg" variant="outline" className="h-12 px-5"
-          onClick={() => setLocation(`/spin?child=${kid.id}`)}
-          data-testid={`button-spin-child-${kid.id}`}
-        >
-          <Disc3 /> Spin
-        </Button>
-      </div>
       <WaitingBadSpins kid={kid} />
       <KidTodos kid={kid} />
-      <div className="mt-3 grid grid-cols-4 gap-1.5">
+      <div className="mt-auto grid grid-cols-4 gap-1.5">
         <Button variant="ghost" size="sm" className="h-auto min-h-14 flex-col gap-1 whitespace-normal bg-reward-soft px-1 py-2 leading-tight text-xs text-amber-800 hover:bg-reward-soft/70 dark:text-amber-300" onClick={() => onMenu("bonus")} data-testid={`button-bonus-${kid.id}`}>
           <Sparkles /> Bonus spin
         </Button>
         <Button variant="ghost" size="sm" className="h-auto min-h-14 flex-col gap-1 whitespace-normal bg-chore-soft px-1 py-2 leading-tight text-xs text-sky-800 hover:bg-chore-soft/70 dark:text-sky-300" onClick={() => onMenu("assignBad")} data-testid={`button-assign-bad-${kid.id}`}>
-          <Brush /> Give Bad
+          <Brush /> Bad spin
         </Button>
         <Button variant="ghost" size="sm" className="h-auto min-h-14 flex-col gap-1 whitespace-normal bg-fight-soft px-1 py-2 leading-tight text-xs text-rose-800 hover:bg-fight-soft/70 dark:text-rose-300" onClick={() => onMenu("assignBigBad")} data-testid={`button-assign-bigbad-${kid.id}`}>
-          <Flame /> Give Big Bad
+          <Flame /> Big Bad
         </Button>
         <Button variant="ghost" size="sm" className="h-auto min-h-14 flex-col gap-1 whitespace-normal bg-muted px-1 py-2 leading-tight text-xs hover:bg-muted/70" onClick={() => onMenu("stats")} data-testid={`button-edit-spins-${kid.id}`}>
           <SlidersHorizontal /> Edit spins
@@ -387,7 +382,12 @@ function KidMenu({ kid, onMenu }: { kid: ChildProfile; onMenu: (kind: MenuKind) 
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuLabel className="truncate">{kid.name}</DropdownMenuLabel>
+        <DropdownMenuLabel className="flex items-center gap-2">
+          <span className="min-w-0 truncate">{kid.name}</span>
+          <span className="ml-auto flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground">
+            {kid.childUserId ? <><Link2 className="h-3 w-3" aria-hidden="true" /> Has a login</> : "No login yet"}
+          </span>
+        </DropdownMenuLabel>
         <DropdownMenuGroup>
           <DropdownMenuItem onClick={() => setLocation(`/todos?child=${kid.id}`)} data-testid={`menu-todos-${kid.id}`}><ListChecks /> See to-dos</DropdownMenuItem>
           <DropdownMenuItem onClick={() => onMenu("bonus")}><Sparkles /> Give a bonus Good spin</DropdownMenuItem>
@@ -418,7 +418,7 @@ function KidTodos({ kid }: { kid: ChildProfile }) {
   return (
     <Link
       href={`/todos?child=${kid.id}`}
-      className="mt-3 block rounded-2xl border bg-muted/40 p-3 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="block rounded-2xl border bg-muted/40 p-3 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       data-testid={`link-kid-todos-${kid.id}`}
     >
       <span className="flex items-center gap-2 text-sm font-semibold">

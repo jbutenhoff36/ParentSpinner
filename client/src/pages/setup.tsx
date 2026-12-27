@@ -29,7 +29,7 @@ const ICONS: Record<ConsequenceType, typeof Gift> = { good: Gift, bad: Brush, fi
 
 export default function SetupPage({ me }: { me: Me }) {
   return (
-    <div className="mx-auto max-w-2xl space-y-8">
+    <div className="mx-auto max-w-3xl space-y-6 md:space-y-8">
       <PageHeader
         eyebrow="Setup" title="Your family's rules"
         action={<Button variant="outline" size="sm" asChild data-testid="button-setup-guide"><Link href="/get-started"><Compass /> Setup guide</Link></Button>}
@@ -258,7 +258,7 @@ function AccountCard({ me }: { me: Me }) {
       {providers?.google && (
         <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border p-4">
           <GoogleG />
-          <div className="flex-1">
+          <div className="min-w-0 flex-1 basis-52">
             <p className="font-semibold">Sign in with Google</p>
             <p className="text-sm text-muted-foreground">{me.googleLinked ? "Connected" : "Connect it so you can still get in if you forget your password."}</p>
           </div>
@@ -293,7 +293,7 @@ function AccountCard({ me }: { me: Me }) {
         </Button>
       </form>
       <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-destructive/40 p-4">
-        <div className="flex-1">
+        <div className="min-w-0 flex-1 basis-52">
           <p className="font-semibold">Delete account</p>
           <p className="text-sm text-muted-foreground">
             {me.parentId == null

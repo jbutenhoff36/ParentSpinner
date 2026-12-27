@@ -1,7 +1,8 @@
-import { Monitor, Moon, Sun } from "lucide-react";
+import { Check, Monitor, Moon, Sun } from "lucide-react";
 import { useTheme, type ThemeChoice } from "@/lib/theme";
 import { choiceKeys } from "@/lib/choice-keys";
 import { cn } from "@/lib/utils";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 const OPTIONS: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
   { value: "light", label: "Light", icon: Sun },
@@ -39,5 +40,29 @@ export function ThemeToggle({ className, compact }: { className?: string; compac
         </button>
       ))}
     </div>
+  );
+}
+
+/** The same choice as one small button, for the top bar on phones and tablets. */
+export function ThemeMenu({ className }: { className?: string }) {
+  const [theme, setTheme] = useTheme();
+  const now = OPTIONS.find((o) => o.value === theme) ?? OPTIONS[2];
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground", className)}
+        aria-label={`Appearance: ${now.label}`} data-testid="button-theme-menu"
+      >
+        <now.icon className="h-5 w-5" aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        {OPTIONS.map((o) => (
+          <DropdownMenuItem key={o.value} role="menuitemradio" aria-checked={theme === o.value} onClick={() => setTheme(o.value)} data-testid={`theme-menu-${o.value}`}>
+            <o.icon /> {o.value === "system" ? "Match my device" : o.label}
+            {theme === o.value && <Check className="ml-auto text-primary" aria-hidden="true" />}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

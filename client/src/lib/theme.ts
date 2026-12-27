@@ -23,6 +23,9 @@ export function applyTheme(choice: ThemeChoice = getTheme()) {
   root.classList.toggle("dark", dark);
   root.style.colorScheme = dark ? "dark" : "light";
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#0E0C1D" : "#EAE6E1"));
+  // In the phone apps the clock and battery sit on top of this page, so they follow its light or dark look too.
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean; nativePromise?: (p: string, m: string, o: unknown) => Promise<unknown> } }).Capacitor;
+  if (cap?.isNativePlatform?.()) cap.nativePromise?.("SystemBars", "setStyle", { style: dark ? "DARK" : "LIGHT" })?.catch(() => {});
 }
 
 export function setTheme(choice: ThemeChoice) {

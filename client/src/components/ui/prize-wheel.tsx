@@ -214,7 +214,9 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
     // Text grows with the wheel, so big screens get readable labels
     const grow = Math.max(1, size / 380);
     const fontSize = (n > 14 ? 11 : n > 10 ? 12.5 : 14.5) * grow;
-    ctx.font = `800 ${fontSize}px "Plus Jakarta Sans Variable", system-ui, sans-serif`;
+    ctx.font = labelFont(fontSize);
+    // How much room a slice has across, about halfway along its label
+    const arcRoom = 2 * r * 0.55 * Math.tan(Math.min(arc, 1.2) / 2);
     ctx.textBaseline = 'middle';
     const maxText = r * 0.6;
     for (let i = 0; i < n; i++) {
@@ -225,19 +227,18 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
       ctx.fillStyle = s.textColor;
       ctx.shadowColor = isLight(s.textColor) ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.55)';
       ctx.shadowBlur = 3;
-      let text = s.label;
-      if (ctx.measureText(text).width > maxText) {
-        while (text.length > 1 && ctx.measureText(text + '…').width > maxText) text = text.slice(0, -1);
-        text = text.trimEnd() + '…';
-      }
+      const { lines, scale } = fitLabel(ctx, s.label, maxText, arcRoom / fontSize);
+      if (scale !== 1) ctx.font = labelFont(fontSize * scale);
+      const lineHeight = fontSize * scale * 1.08;
+      const put = (x: number) => lines.forEach((line, k) => ctx.fillText(line, x, (k - (lines.length - 1) / 2) * lineHeight));
       const screenAngle = norm(mid + rot);
       if (screenAngle > Math.PI / 2 && screenAngle < (3 * Math.PI) / 2) {
         ctx.rotate(Math.PI);
         ctx.textAlign = 'left';
-        ctx.fillText(text, -(r - 12 * grow), 0);
+        put(-(r - 12 * grow));
       } else {
         ctx.textAlign = 'right';
-        ctx.fillText(text, r - 12 * grow, 0);
+        put(r - 12 * grow);
       }
       ctx.restore();
     }
@@ -581,7 +582,7 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
   };
 
   return (
-    <div ref={wrapRef} className="relative w-full max-w-[clamp(240px,calc(100dvh-510px),380px)] mx-auto select-none md:max-w-[min(560px,calc(100dvh-240px))] xl:max-w-[min(720px,calc(100dvh-220px))]">
+    <div ref={wrapRef} className="relative w-full max-w-[clamp(200px,calc(100dvh-var(--header)-var(--tabs)-300px),400px)] mx-auto select-none md:max-w-[min(560px,calc(100dvh-240px))] xl:max-w-[min(720px,calc(100dvh-220px))]">
       <canvas
         ref={canvasRef}
         role="img"
@@ -604,6 +605,30 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
 });
 
 export default PrizeWheel;
+
+const labelFont = (px: number) => `800 ${px}px "Plus Jakarta Sans Variable", system-ui, sans-serif`;
+
+/** Fits a label on its slice: one line, then two, then a little smaller. Only a very long one is cut. */
+function fitLabel(ctx: CanvasRenderingContext2D, label: string, max: number, room: number) {
+  const wide = (t: string) => ctx.measureText(t).width;
+  if (wide(label) <= max) return { lines: [label], scale: 1 };
+  const words = label.split(/\s+/);
+  let best: string[] = [label];
+  if (room >= 1.9) {
+    for (let k = 1; k < words.length; k++) {
+      const pair = [words.slice(0, k).join(' '), words.slice(k).join(' ')];
+      if (Math.max(...pair.map(wide)) < Math.max(...best.map(wide))) best = pair;
+    }
+  }
+  const scale = Math.max(0.82, Math.min(1, max / Math.max(...best.map(wide)), best.length > 1 ? room / 2.2 : 1));
+  const lines = best.map((line) => {
+    if (wide(line) * scale <= max) return line;
+    let cut = line;
+    while (cut.length > 1 && wide(cut + '…') * scale > max) cut = cut.slice(0, -1);
+    return cut.trimEnd() + '…';
+  });
+  return { lines, scale };
+}
 
 /** True for light text colors like white, so the label shadow can go dark instead. */
 function isLight(hex: string) {

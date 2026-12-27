@@ -24,16 +24,16 @@ export function InviteCard({ me }: { me: Me }) {
   });
   return (
     <section className="surface overflow-hidden" data-testid="card-parent-code">
-      <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-secondary text-secondary-foreground">
-          <Users className="h-6 w-6" aria-hidden="true" />
+      <div className="flex flex-wrap items-center gap-3 p-4">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-secondary text-secondary-foreground">
+          <Users className="h-5 w-5" aria-hidden="true" />
         </span>
-        <div className="flex-1">
+        <div className="min-w-0 flex-1 basis-48">
           <h2 className="font-bold">Kid code: let your kids sign in</h2>
-          <p className="text-sm text-muted-foreground">They choose "I'm a kid" when signing up and enter this code.</p>
+          <p className="text-sm text-muted-foreground">They pick "I'm a kid" at sign up and type this code.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-xl bg-muted px-4 py-2 font-mono text-xl font-bold tracking-[0.25em]" data-testid="text-parent-code">
+        <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
+          <span className="flex h-11 items-center rounded-xl bg-muted px-3 font-mono text-xl font-bold tracking-[0.2em]" data-testid="text-parent-code">
             {me.joinCode}
           </span>
           <Button

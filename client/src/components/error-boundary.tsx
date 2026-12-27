@@ -34,7 +34,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <main className="mx-auto flex min-h-[100dvh] max-w-md items-center px-4">
+      <main className="mx-auto screen flex max-w-md items-center px-4">
         <div className="surface flex w-full flex-col items-center px-6 py-10 text-center" role="alert" data-testid="app-error">
           <h1 className="text-lg font-bold">This screen didn't open</h1>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">Check your connection, then reload. Nothing was lost.</p>
