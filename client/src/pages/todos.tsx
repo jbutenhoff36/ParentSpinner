@@ -86,7 +86,7 @@ export default function TodosPage({ me }: { me: Me }) {
   return (
     <div>
       <PageHeader
-        eyebrow={isParent ? "Earned from spins" : "Your list"}
+        eyebrow={isParent ? "Prizes and chores" : "Your list"}
         title={isParent ? "To-dos" : "My prizes and chores"}
         action={isParent && open.length > 0 ? <Button variant="ghost" size="sm" onClick={() => setConfirmClear(true)} data-testid="button-clear-list"><span className="max-w-[9rem] truncate">{only ? `Clear ${only}'s list` : "Clear all"}</span></Button> : undefined}
       >

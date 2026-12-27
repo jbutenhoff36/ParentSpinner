@@ -68,8 +68,10 @@ for (const nav of ["threebutton", "gestural"]) {
       if (act) await act(page);
       if (opts.keyboard) {
         // A real tap, so the phone's own keyboard comes up. It waits until the page has stopped moving, or the tap lands beside the box.
-        const at = () => page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]; });
         await wait(800);
+        // The first screen after the app opens can still be loading, and then the box is picked again.
+        if (!(await page.evaluate(() => document.activeElement.matches("input,textarea")))) { console.log(`  the box lost its focus on ${name}`); await act(page); }
+        const at = () => page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]; });
         let b = await at();
         for (let i = 0, still = 0; i < 20 && still < 3; i++) { await wait(200); const n = await at(); still = Math.abs(n[1] - b[1]) < 1 ? still + 1 : 0; b = n; }
         sh(`input tap ${Math.round(b[0])} ${Math.round(b[1])}`);

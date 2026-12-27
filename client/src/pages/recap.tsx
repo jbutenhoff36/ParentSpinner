@@ -199,7 +199,7 @@ export default function RecapPage({ me }: { me: Me }) {
 
           {oldMonth && (
             <p className="text-balance text-center text-xs text-muted-foreground lg:col-span-full">
-              Prizes used and chores done are counted from {new Date(`${recap.doneTrackedSince}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} on.
+              KidSpin started counting prizes used and chores done on {new Date(`${recap.doneTrackedSince}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}.
             </p>
           )}
         </div>
