@@ -32,6 +32,11 @@ jobs:
         if: always()
       - run: node tests/screens.mjs
         if: always()
+      # Every screen with the phone's own bars and on web sizes, then every core job start to finish.
+      - run: node tests/layout.mjs
+        if: always()
+      - run: node tests/jobs.mjs
+        if: always()
       - name: Lighthouse (sign-in page, phone)
         if: always()
         run: |

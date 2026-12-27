@@ -137,7 +137,7 @@ export default function RecapPage({ me }: { me: Me }) {
               {badFree}<span className="text-2xl font-bold"> of {days} {days === 1 ? "day" : "days"}</span>
             </p>
             <p className="relative mt-2">
-              {days === 0 ? "This month hasn't started yet." : badFree === days ? "A perfect month so far. Amazing! 🎉" : badFree >= days * 0.75 ? "Great month. Keep it going!" : recap.isCurrent ? "Every good day counts. Keep going!" : "Every good day counts. A new month is a fresh start."}
+              {days === 0 ? "No days were counted this month." : badFree === days ? "A perfect month so far. Amazing! 🎉" : badFree >= days * 0.75 ? "Great month. Keep it going!" : recap.isCurrent ? "Every good day counts. Keep going!" : "Every good day counts. A new month is a fresh start."}
             </p>
           </section>
 

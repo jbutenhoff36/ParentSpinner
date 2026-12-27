@@ -44,7 +44,7 @@ export function KidFormDialog({
         >
           <div className="flex items-center gap-4">
             <div className="relative">
-              <KidAvatar name={name || "?"} avatar={avatar} className="h-20 w-20 text-2xl" />
+              <KidAvatar name={name || "?"} avatar={avatar} className="h-20 w-20 rounded-3xl text-2xl" />
               {avatar && (
                 <button type="button" onClick={() => setAvatar(null)} className="absolute -right-2 -top-2 flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-background" aria-label="Remove photo">
                   <X className="h-4 w-4" />

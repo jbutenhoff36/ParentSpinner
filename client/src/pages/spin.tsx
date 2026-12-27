@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { initAudioSystem, playWheelStart, playWheelLand, playWheelTick, stopHeartbeat, tickPitch } from "@/lib/sound-utils";
-import { errorMessage, useChildren, useConfig, TYPE_META, type ConsequenceType, type Me } from "@/lib/api";
+import { errorMessage, NO_SIGNAL, useChildren, useConfig, TYPE_META, type ConsequenceType, type Me } from "@/lib/api";
 import { choiceKeys, choiceTab } from "@/lib/choice-keys";
 import { cn } from "@/lib/utils";
 import { AskBonusSpin, BonusSpinDialog } from "@/components/bonus-spin";
@@ -69,7 +69,7 @@ export default function SpinPage({ me }: { me: Me }) {
 
   const { data: kids = [] } = useChildren();
   const { goodDaysRequired: goal } = useConfig();
-  const { data: consequences = [] } = useQuery<Consequence[]>({ queryKey: ["/api/consequences"] });
+  const { data: consequences = [], isPending: wheelLoading, isError: wheelFailed } = useQuery<Consequence[]>({ queryKey: ["/api/consequences"] });
   const { data: mine = [] } = useQuery<SpinRequest[]>({ queryKey: ["/api/spinrequests/mine"], enabled: isChild, refetchInterval: 15000 });
   // Bad / Big Bad spins a parent gave: kids spin these themselves.
   const { data: owedAll = [] } = useAssignedSpins();
@@ -84,7 +84,7 @@ export default function SpinPage({ me }: { me: Me }) {
   const kid: ChildProfile | undefined = kids.find((k) => k.id === childId);
   const options = consequences.filter((c) => c.type === type).sort((a, b) => a.section - b.section);
   const palette = PALETTES[type];
-  const slices: WheelSlice[] = (options.length ? options.map((o) => o.text) : ["Add some in Setup"]).map((label, i, arr) => ({
+  const slices: WheelSlice[] = (options.length ? options.map((o) => o.text) : [wheelLoading || wheelFailed ? "" : "Add some in Setup"]).map((label, i, arr) => ({
     label,
     color: i === arr.length - 1 && arr.length > 1 && arr.length % palette.colors.length === 1
       ? palette.odd ?? palette.colors[(i + 1) % palette.colors.length]
@@ -148,7 +148,8 @@ export default function SpinPage({ me }: { me: Me }) {
     if (spinning || result) return;
     if (lockedHere) toast({ title: "Your spin is locked in", description: locked?.status === "respin_asked" ? "Waiting for your parent to OK a respin." : `It landed on "${locked?.consequence.text}". Send it to your parent, or ask for a respin.` });
     else if (!kid) toast({ title: "Pick who this spin is for" });
-    else if (!options.length) toast({ title: "This wheel is empty", description: "Add some to it in Setup." });
+    else if (!options.length && wheelFailed) toast({ title: "Couldn't load the wheel", description: NO_SIGNAL, variant: "destructive" });
+    else if (!options.length && !wheelLoading) toast({ title: "This wheel is empty", description: "Add some to it in Setup." });
     else if (!kidOwesSpin) toast({ title: "Nothing to spin here", description: "You only spin this wheel when a parent gives you a spin." });
     else if (needsSpin && spinsLeft <= 0) {
       toast({
@@ -206,7 +207,7 @@ export default function SpinPage({ me }: { me: Me }) {
   const busy = accept.isPending || request.isPending || respin.isPending;
   const meta = TYPE_META[type];
   const spinLabel = !kid ? "Pick a kid first"
-    : !options.length ? "This wheel is empty"
+    : !options.length ? (wheelLoading ? "Getting the wheel…" : wheelFailed ? "Couldn't load the wheel" : "This wheel is empty")
     : lockedHere ? "Spin locked in"
     : needsSpin && spinsLeft <= 0 ? (waiting > 0 ? "Waiting for a parent" : "No spins yet")
     : !kidOwesSpin ? "No spins to do" : "Spin!";
@@ -365,7 +366,7 @@ export default function SpinPage({ me }: { me: Me }) {
             />
           </div>
           {/* Stays just above the tab bar, so it can always be reached however tall the phone is. */}
-          <div className="sticky bottom-[calc(var(--tabs)+0.75rem)] z-10 mt-3 w-full max-w-sm md:hidden">
+          <div className={cn("z-10 mt-3 w-full max-w-sm md:hidden", (canSpin || spinning) && "sticky bottom-[calc(var(--tabs)+0.75rem)]")}>
             <SpinButton canSpin={canSpin} spinning={spinning} label={spinLabel} onClick={() => wheelRef.current?.spin()} testId="button-spin-mobile" />
           </div>
           {canSpin && <p className="mt-2 text-center text-sm text-muted-foreground">Or grab the arrow and swipe it around</p>}

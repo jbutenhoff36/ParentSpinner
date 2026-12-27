@@ -33,6 +33,7 @@ async function start() {
   await wait(4000);
   page = await (await device.webView({ pkg: PKG })).page();
   page.setDefaultTimeout(10_000);
+  await page.emulateMedia({ colorScheme: null }); // the test tool forces light otherwise
   who = "";
 }
 async function signIn(role) {
@@ -44,6 +45,7 @@ async function signIn(role) {
   }, set.login[role] ?? null);
   who = role;
 }
+const hung = () => { const s = sh("dumpsys activity lastanr | head -25"); if (/ANR in|Reason/.test(s)) console.log("LAST ANR", s.slice(0, 1500)); };
 const shot = (name) => writeFileSync(`${out}/${name}.png`, adb("exec-out", "screencap", "-p"));
 const size = () => page.evaluate(() => { const s = getComputedStyle(document.documentElement); return { inner: [innerWidth, innerHeight], top: s.getPropertyValue("--bar-top"), bottom: s.getPropertyValue("--bar-bottom") }; });
 
@@ -62,6 +64,7 @@ for (const nav of ["threebutton", "gestural"]) {
       if (opts.before) await opts.before();
       await page.goto(base + path);
       await page.waitForLoadState("networkidle").catch(() => {});
+      await page.waitForFunction(() => !document.querySelector(".animate-pulse"), null, { timeout: 20_000 }).catch(() => {});
       if (act) await act(page);
       if (opts.keyboard) {
         // A real tap, so the phone's own keyboard comes up.
@@ -128,6 +131,7 @@ const CHECKS = {
     assert.ok(ok);
   },
 };
+hung();
 for (const [name, run] of Object.entries(CHECKS)) {
   try { await run(); console.log(`ok - ${name}`); } catch (e) { failed++; try { shot(`failed-${name.replace(/\W+/g, "-").slice(0, 40)}`); } catch { /* no picture */ } console.log(`not ok - ${name}\n    ${e.message.split("\n").slice(0, 4).join("\n    ")}`); }
 }
