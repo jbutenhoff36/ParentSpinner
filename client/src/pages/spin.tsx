@@ -283,7 +283,7 @@ export default function SpinPage({ me }: { me: Me }) {
               {kids.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Add a kid on the Home screen first.</p>
               ) : (
-                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Spin for" onKeyDown={choiceKeys}>
+                <div className="flex flex-wrap gap-2 short:gap-1.5" role="radiogroup" aria-label="Spin for" onKeyDown={choiceKeys}>
                   {kids.map((k, i) => (
                     <button
                       key={k.id}
@@ -295,11 +295,11 @@ export default function SpinPage({ me }: { me: Me }) {
                       onClick={() => setChildId(k.id)}
                       data-testid={`chip-child-${k.id}`}
                       className={cn(
-                        "flex items-center gap-2 min-h-11 rounded-full border py-1 pl-1 pr-4 text-sm font-semibold transition-colors",
+                        "flex items-center gap-2 min-h-11 rounded-full border py-1 pl-1 pr-4 text-sm font-semibold transition-colors short:gap-1.5 short:pr-3",
                         childId === k.id ? "border-primary bg-secondary text-secondary-foreground" : "bg-card hover:bg-muted",
                       )}
                     >
-                      <KidAvatar name={k.name} avatar={k.avatar} className="h-8 w-8 text-sm ring-0" />
+                      <KidAvatar name={k.name} avatar={k.avatar} className="h-8 w-8 text-sm ring-0 short:h-6 short:w-6 short:text-xs" />
                       {k.name}
                       {needsSpin && k.earnedSpins > 0 && <span className="rounded-full bg-reward px-1.5 text-xs font-bold text-amber-950"><span className="sr-only">, spins ready: </span>{k.earnedSpins}</span>}
                     </button>
@@ -380,7 +380,7 @@ export default function SpinPage({ me }: { me: Me }) {
               )}
               {!needsSpin && !isChild && (
                 <div className="flex items-center gap-3">
-                  <p className="min-w-0 flex-1 text-sm">You spin it here, and nothing is added until you keep it.{kid.childUserId ? ` To let ${kid.name} spin it, tap ${type === "fighting" ? "Big Bad" : "Bad spin"} on Home.` : ""}</p>
+                  <p className="min-w-0 flex-1 text-sm">You spin it here, and nothing is added until you tap Give it.{kid.childUserId ? ` To let ${kid.name} spin it, tap ${type === "fighting" ? "Big Bad" : "Bad spin"} on Home.` : ""}</p>
                   {inlineSpin}
                 </div>
               )}
@@ -450,7 +450,7 @@ export default function SpinPage({ me }: { me: Me }) {
           <div className="grid gap-3 px-6 pb-6">
             {isChild ? (
               <>
-              <p className="text-center text-sm text-muted-foreground">Keep it, or ask to spin again and give this one back. It's saved, so you can choose later.</p>
+              <p className="text-center text-sm text-muted-foreground">{isGood ? "If you keep it, a parent gives the last OK. Or ask to spin again and give this one back. It's saved, so you can choose later." : "Keep it, or ask to spin again and give this one back. It's saved, so you can choose later."}</p>
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="outline" size="lg" onClick={() => result && respin.mutate(result.spinId)} disabled={busy} data-testid="button-ask-respin">Ask to spin again</Button>
                 <Button size="lg" onClick={() => result && request.mutate(result.spinId)} disabled={busy} data-testid="button-accept-consequence">
@@ -468,14 +468,14 @@ export default function SpinPage({ me }: { me: Me }) {
                 <div className="grid grid-cols-2 gap-2">
                   <Button variant="outline" size="lg" onClick={closeReveal} disabled={busy} data-testid="button-reset">{isGood ? "Don't keep it" : "Let it go"}</Button>
                   <Button size="lg" onClick={() => accept.mutate()} disabled={busy} data-testid="button-accept-consequence">
-                    {accept.isPending ? "Adding…" : "Keep it"}
+                    {accept.isPending ? "Adding…" : isGood || lucky ? "Keep it" : "Give it"}
                   </Button>
                 </div>
               </>
             )}
             {!isChild && (
               <p className="text-center text-xs text-muted-foreground">
-                {lucky ? `Keep it, and nothing goes on ${kid?.name}'s list.` : `Keep it adds it to ${kid?.name}'s to-dos.`}
+                {lucky ? `Keep it, and nothing goes on ${kid?.name}'s list.` : `${isGood ? "Keep it" : "Give it"} adds it to ${kid?.name}'s to-dos.`}
               </p>
             )}
           </div>
