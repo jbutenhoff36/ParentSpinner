@@ -73,6 +73,7 @@ for (const nav of ["threebutton", "gestural"]) {
         await wait(1500);
       }
       await wait(900);
+      if (opts.keyboard) assert.ok(await page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), "the box being typed in is behind the keyboard");
       shot(`${nav}-${name}`);
       if (opts.after) await opts.after();
     } catch (e) { failed++; shot(`${nav}-${name}-failed`); console.log(`not ok - ${nav} ${name}: ${e.message.split("\n")[0]}`); }
@@ -108,7 +109,10 @@ const CHECKS = {
   },
   "Back on Home leaves the app, and it comes back where it was": async () => {
     await page.goto(`${base}/`);
+    await page.getByTestId("button-user-menu").waitFor();
+    await wait(1500); // the app starts listening for Back a moment after it opens
     await back();
+    await wait(1500);
     assert.ok(!sh("dumpsys window | grep mCurrentFocus").includes(PKG));
     sh(`am start -n ${PKG}/.MainActivity`);
     await wait(1500);
