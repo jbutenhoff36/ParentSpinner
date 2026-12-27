@@ -1,5 +1,6 @@
 import { Link, useLocation, useSearch } from "wouter";
 import { useQuery } from "@tanstack/react-query";
+import { format } from "date-fns";
 import { ChevronLeft, ChevronRight, Gift, Brush, Flame, CalendarCheck, Check, Repeat2, Sparkles, Sun } from "lucide-react";
 import { PageHeader } from "@/components/app-shell";
 import { KidAvatar } from "@/components/kid-avatar";
@@ -108,6 +109,9 @@ export default function RecapPage({ me }: { me: Me }) {
   const hasSummary = days > 0 || (isParent && kids.length > 1);
   const oldMonth = recap.month < recap.doneTrackedSince.slice(0, 7);
   const kid = !isParent ? kids[0] : null;
+  // Counting starts the day the first kid was added, which can be partway through the month.
+  const since = kids.length > 0 && kids.every((k) => k.since) ? kids.map((k) => k.since!).sort()[0] : null;
+  const short = days < 14;
   const badFree = isParent ? family.allBadFreeDays : kid?.totals.badFreeDays ?? 0;
 
   return (
@@ -141,8 +145,9 @@ export default function RecapPage({ me }: { me: Me }) {
             <p className="relative mt-1 text-5xl font-extrabold tabular-nums" data-testid="text-bad-free-days">
               {badFree}<span className="text-2xl font-bold"> of {days} {days === 1 ? "day" : "days"}</span>
             </p>
+            {since && <p className="relative text-sm">Counting since {format(new Date(`${since}T12:00`), "MMM d")}</p>}
             <p className="relative mt-2">
-              {badFree === days ? (recap.isCurrent ? "A perfect month so far. Amazing! 🎉" : "A perfect month. Amazing! 🎉") : badFree >= days * 0.75 ? "Great month. Keep it going!" : recap.isCurrent ? "Every good day counts. Keep going!" : "Every good day counts. A new month is a fresh start."}
+              {badFree === days ? (recap.isCurrent ? (short ? "Perfect so far. Amazing! 🎉" : "A perfect month so far. Amazing! 🎉") : "A perfect month. Amazing! 🎉") : badFree >= days * 0.75 ? (short ? "Great start. Keep it going!" : "Great month. Keep it going!") : recap.isCurrent ? "Every good day counts. Keep going!" : "Every good day counts. A new month is a fresh start."}
             </p>
           </section>}
 

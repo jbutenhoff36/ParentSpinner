@@ -176,11 +176,15 @@ export function PasswordDialog({
 }
 
 export function ConfirmDialog({
-  open, onOpenChange, title, description, confirmLabel, onConfirm, destructive,
+  open, onOpenChange, title, description, confirmLabel, onConfirm, destructive, typeWord,
 }: {
   open: boolean; onOpenChange: (o: boolean) => void; title: string; description: string;
   confirmLabel: string; onConfirm: () => void; destructive?: boolean;
+  /** For what can't be undone and is big: the button waits until this word is typed. */
+  typeWord?: string;
 }) {
+  const [typed, setTyped] = useState("");
+  useEffect(() => { if (!open) setTyped(""); }, [open]);
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="sm:max-w-sm">
@@ -188,9 +192,16 @@ export function ConfirmDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {typeWord && (
+          <div className="grid gap-1.5">
+            <Label htmlFor="confirm-word">Type {typeWord} to go ahead</Label>
+            <Input id="confirm-word" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} data-testid="input-confirm-word" />
+          </div>
+        )}
         <AlertDialogFooter>
           <AlertDialogCancel className="rounded-full">Cancel</AlertDialogCancel>
           <AlertDialogAction
+            disabled={!!typeWord && typed.trim().toUpperCase() !== typeWord}
             onClick={onConfirm}
             data-testid="button-confirm"
             className={destructive ? "rounded-full bg-destructive text-destructive-foreground hover:bg-destructive/90" : "rounded-full"}

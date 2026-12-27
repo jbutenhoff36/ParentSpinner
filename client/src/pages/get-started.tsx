@@ -49,6 +49,8 @@ export default function GetStartedPage({ me }: { me: Me }) {
   const [warn, setWarn] = useState(false);
   const balance = useWheelBalance();
   const { goodDaysRequired, data: config } = useConfig();
+  const { data: kidList } = useChildren();
+  const noKids = kidList?.length === 0;
   const goal = useRef<number | null>(null);
   const step = steps[i];
   const last = i === steps.length - 1;
@@ -118,13 +120,13 @@ export default function GetStartedPage({ me }: { me: Me }) {
       {step.id === "invite" && <InviteStep me={me} />}
 
       <div className="mt-auto pt-6" />
-      <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-2 border-t bg-background/95 px-4 pb-[max(var(--bar-bottom),0.75rem)] pt-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
+      <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-2 border-t bg-background/95 px-4 pb-[max(var(--bar-bottom),0.75rem)] pt-3 backdrop-blur">
         {i > 0 && (
           <Button variant="outline" size="lg" className="px-5 md:px-8" onClick={() => go(i - 1)} data-testid="button-guide-back">
             <ArrowLeft /> Back
           </Button>
         )}
-        <Button size="lg" className="ml-auto min-w-0 px-5 md:px-8" onClick={next} disabled={finish.isPending || saveGoal.isPending} data-testid="button-guide-next">
+        <Button size="lg" variant={step.id === "kids" && noKids ? "outline" : "default"} className="ml-auto min-w-0 px-5 md:px-8" onClick={next} disabled={finish.isPending || saveGoal.isPending} data-testid="button-guide-next">
           {last ? <>Finish setup <Check /></> : <>Next: {steps[i + 1].title} <ArrowRight /></>}
         </Button>
       </div>
@@ -170,8 +172,7 @@ function HowItWorks({ me }: { me: Me }) {
   return (
     <div>
       <StepHeader title={`Welcome to ${APP_NAME}, ${firstName(me)}!`}>
-        {APP_NAME} turns your family's rules into wheels, for good behavior and for bad. Kids always know what to expect,
-        and the wheel makes the call so it feels fair, not personal.
+        One wheel for good behavior, two for bad. The wheel makes the call, so it feels fair.
       </StepHeader>
       <div className="grid gap-3" data-testid="how-it-works">
         {(["good", "bad", "fighting"] as ConsequenceType[]).map((t) => {

@@ -111,6 +111,18 @@ export function FamilyGoalBanner({ me, className }: { me: Me; className?: string
   );
 }
 
+/** Said before a parent gives or keeps a Bad spin, since it restarts the whole family's count. */
+export function GoalRestartNote({ className }: { className?: string }) {
+  const { data: goal } = useFamilyGoal();
+  if (!goal || goal.status !== "active" || goal.streakDays < 1) return null;
+  return (
+    <p className={cn("flex items-start gap-2 rounded-xl bg-reward-soft p-3 text-left text-sm", className)} data-testid="text-goal-restart">
+      <Trophy className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+      <span>This starts your family goal over. You're at {goal.streakDays} of {daysWord(goal.days)}.</span>
+    </p>
+  );
+}
+
 const QUICK_DAYS = [7, 14, 30, 60, 90];
 
 /** Setup: parents opt in, pick the length and the big prize, and can change or turn it off. */
