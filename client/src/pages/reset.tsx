@@ -121,7 +121,7 @@ export function ResetPage() {
   return (
     <AuthLayout>
       <h1 className="text-2xl font-extrabold md:text-3xl">Choose a new password</h1>
-      <p className="mt-1 text-muted-foreground">For your login <span className="font-semibold text-foreground">{link.data.username}</span>.</p>
+      <p className="mt-1 text-muted-foreground">For your login <span className="font-semibold text-foreground [overflow-wrap:anywhere]">{link.data.username}</span>.</p>
       {save.isError && <Problem>{errorMessage(save.error)}</Problem>}
       <form className="mt-6 grid gap-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         {/* Lets the phone's password manager update the right login. */}

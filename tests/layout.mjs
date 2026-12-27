@@ -41,7 +41,7 @@ const measure = ({ top, bottom, atTop, atEnd }) => {
   const H = window.innerHeight, W = window.innerWidth, bad = [];
   const say = (el) => (el.getAttribute?.("aria-label") || el.textContent || el.tagName).trim().slice(0, 40);
   const seen = (el) => { const s = getComputedStyle(el); return s.visibility !== "hidden" && s.opacity !== "0" && (el.checkVisibility?.({ contentVisibilityAuto: true }) ?? true) && !el.closest("details:not([open]) > :not(summary)") && !el.closest(".sr-only,[aria-hidden=true],#test-bars"); };
-  const boxes = (root) => [...root.querySelectorAll("h1,h2,h3,p,a,button,input,label,svg,img,canvas,li,span")].filter((el) => seen(el) && !el.querySelector("h1,h2,h3,p,a,button,input"))
+  const boxes = (root) => [...root.querySelectorAll("h1,h2,h3,p,a,button,summary,input,label,svg,img,canvas,li,span")].filter((el) => seen(el) && !el.querySelector("h1,h2,h3,p,a,button,summary,input"))
     .map((el) => ({ el, r: el.getBoundingClientRect() })).filter(({ r }) => r.width > 1 && r.height > 1);
   const dialog = document.querySelector("[role=dialog][data-state=open],[role=alertdialog][data-state=open]");
   const menu = document.querySelector("[role=menu][data-state=open]");

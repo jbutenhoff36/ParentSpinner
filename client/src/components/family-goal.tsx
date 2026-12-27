@@ -102,7 +102,7 @@ export function FamilyGoalBanner({ me, className }: { me: Me; className?: string
         </div>
       </div>
       {/* A second line only when there's news: it just started over, or it's nearly won. */}
-      {(justReset || left === 1) && <p className="mt-2 text-sm text-muted-foreground" data-testid="text-goal-hint">
+      {(justReset || left === 1) && <p className="mt-2 text-sm text-muted-foreground short:hidden" data-testid="text-goal-hint">
         {justReset
           ? `Started over after a Bad spin${isParent && goal.lastResetBy ? ` (${goal.lastResetBy})` : ""}. You can do it!${goal.bestDays > goal.streakDays ? ` Best so far: ${daysWord(goal.bestDays)}.` : ""}`
           : "Just 1 more day with no Bad spins!"}

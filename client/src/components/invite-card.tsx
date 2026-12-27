@@ -32,7 +32,7 @@ export function InviteCard({ me }: { me: Me }) {
           <h2 className="font-bold">Kid code: let your kids sign in</h2>
           <p className="text-sm text-muted-foreground">They pick "I'm a kid" at sign up and type this code.</p>
         </div>
-        <div className="flex w-full items-center gap-2 md:w-auto">
+        <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
           <span className="flex h-11 items-center rounded-xl bg-muted px-3 font-mono text-xl font-bold tracking-[0.2em]" data-testid="text-parent-code">
             {me.joinCode}
           </span>

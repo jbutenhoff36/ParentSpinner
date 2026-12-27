@@ -61,9 +61,9 @@ function StatGrid({ totals, compact, badWaiting = 0 }: { totals: Totals; compact
   const shown = STATS.filter((s) => totals[s.key] > 0);
   if (shown.length === 0) return <p className="text-sm text-muted-foreground">{nothing}</p>;
   return (
-    <dl className="grid grid-cols-2 gap-2 md:grid-cols-4 lg:grid-cols-2">
+    <dl className="flex flex-wrap gap-2">
       {shown.map((s) => (
-        <div key={s.key} className="relative flex min-h-16 min-w-0 flex-col-reverse justify-end rounded-2xl border bg-card py-3 pl-14 pr-2" data-testid={`stat-${s.key}`}>
+        <div key={s.key} className="relative flex min-h-16 min-w-0 grow basis-[40%] flex-col-reverse justify-end rounded-2xl md:basis-[22%] lg:basis-[40%] border bg-card py-3 pl-14 pr-2" data-testid={`stat-${s.key}`}>
           <dt className="mt-1 text-xs text-muted-foreground">
             <span className={cn("absolute left-2.5 top-3 flex h-10 w-10 items-center justify-center rounded-xl", s.tone)}>
               <s.icon className="h-5 w-5" aria-hidden="true" />
