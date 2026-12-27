@@ -19,14 +19,21 @@ const set = await families(base);
 sh("settings put secure show_ime_with_hard_keyboard 1");
 for (const k of ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"]) sh(`settings put global ${k} 0`);
 adb("reverse", "tcp:5055", "tcp:5055");
-sh(`am start -n ${PKG}/.MainActivity`);
 console.log("WebView:", sh("dumpsys package com.google.android.webview | grep versionName | head -1") || sh("dumpsys webviewupdate | grep -m1 'Current WebView'"));
 
 const [device] = await _android.devices();
 device.setDefaultTimeout(60_000);
-const page = await (await device.webView({ pkg: PKG })).page();
-page.setDefaultTimeout(10_000);
-let who = "";
+let page, who = "";
+/** Opens the app fresh and takes hold of its page. */
+async function start() {
+  sh(`am force-stop ${PKG}`);
+  await wait(1500);
+  sh(`am start -W -n ${PKG}/.MainActivity`);
+  await wait(4000);
+  page = await (await device.webView({ pkg: PKG })).page();
+  page.setDefaultTimeout(10_000);
+  who = "";
+}
 async function signIn(role) {
   if (role === who) return;
   await page.goto(`${base}/login`);
@@ -45,6 +52,7 @@ let failed = 0;
 for (const nav of ["threebutton", "gestural"]) {
   sh(`cmd overlay enable com.android.internal.systemui.navbar.${nav}`);
   await wait(4000);
+  await start();
   console.log(nav, JSON.stringify(await size()));
   const list = nav === "gestural" ? all.filter(([n]) => ["login", "home", "home-kid-menu", "spin-picked", "todos", "kid-home", "home-add-kid-typing"].includes(n)) : all;
   for (const [name, role, path, act, opts = {}] of list) {
@@ -111,7 +119,7 @@ const CHECKS = {
   },
   "big text in the phone's settings still fits": async () => {
     sh("settings put system font_scale 1.3"); await wait(2500);
-    sh(`am start -n ${PKG}/.MainActivity`); await wait(1500);
+    await start(); await signIn("parent");
     await page.goto(`${base}/`); await wait(1500);
     shot("big-text-home");
     const ok = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);

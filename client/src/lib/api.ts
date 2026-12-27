@@ -44,6 +44,8 @@ export const TYPE_HELP: Record<ConsequenceType, string> = {
 /** apiRequest errors look like `403: {"message":"..."}`; pull out the message. */
 export function errorMessage(error: unknown, fallback = "Something went wrong. Please try again."): string {
   if (!(error instanceof Error)) return fallback;
+  // What fetch throws when the request never got through.
+  if (error instanceof TypeError) return "No connection. Check your internet and try again.";
   const match = error.message.match(/^\d+: (.*)$/s);
   if (match) {
     try {

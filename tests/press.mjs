@@ -87,7 +87,7 @@ async function open(role, path) {
   const client = set.who[role];
   if (client) {
     const me = await client.get("/api/auth/me").catch(() => null);
-    const gone = me?.status !== 200;
+    const gone = me?.status !== 200 || !(me.data ?? me.body)?.id; // "Log out" was pressed: start with a new family
     if (gone) set = await newFamily();
   }
   const ctx = await browser.newContext({ ...view, timezoneId: "America/Chicago", serviceWorkers: "block", reducedMotion: "reduce", acceptDownloads: true });
@@ -112,12 +112,14 @@ async function open(role, path) {
 async function press(page, c) {
   if (!(await page.evaluate(`(${MARK})(${JSON.stringify([c.kind, c.nth])})`))) return "gone";
   const el = page.locator("[data-press]");
+  // The page you're on, or the choice that's already picked, rightly does nothing.
+  const here = await el.evaluate((e) => ["page", "step"].includes(e.getAttribute("aria-current")) || e.getAttribute("aria-checked") === "true" || e.getAttribute("aria-selected") === "true" || (e.tagName === "A" && new URL(e.href).pathname === location.pathname));
   if (c.tag === "INPUT" && !["checkbox", "radio", "button"].includes(c.type)) {
     const v = { number: "7", date: "2026-12-20", email: "sample@example.com", password: "2468" }[c.type] ?? "Sample text";
     await el.fill(v);
   } else if (c.tag === "TEXTAREA") await el.fill("Sample text");
   else await el.click();
-  return "";
+  return here ? "here" : "";
 }
 const first = (s) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 function whatHappened(a, b, page) {
@@ -142,7 +144,7 @@ for (const [role, path] of SCREENS) {
     const steps = queue.shift();
     const setup = await open(role, path);
     let ok = true;
-    for (const s of steps) { if (await press(setup, s).catch(() => "x")) { ok = false; break; } await setup.waitForTimeout(450); }
+    for (const s of steps) { if ((await press(setup, s).catch(() => "gone")) === "gone") { ok = false; break; } await setup.waitForTimeout(450); }
     const controls = ok ? await setup.evaluate(LIST) : [];
     await setup.context().close();
     for (const c of controls) {
@@ -162,7 +164,7 @@ for (const [role, path] of SCREENS) {
           await page.waitForLoadState("networkidle", { timeout: 2500 }).catch(() => {});
           const b = await page.evaluate(LOOK).catch(() => ({ ...a, url: page.url() }));
           const did = whatHappened(a, b, page);
-          line = did.join(", ") || "NOTHING HAPPENED";
+          line = did.join(", ") || (r === "here" ? "already here" : "NOTHING HAPPENED");
           if (b.layers > a.layers && steps.length < MAX_DEPTH) queue.push([...steps, c]);
         }
       } catch (e) { line = `COULD NOT PRESS: ${e.message.split("\n").slice(0, 1).join(" ")}`; const why = /intercepts pointer events|outside of the viewport|not stable/.exec(e.message); if (why) line += ` (${why[0]})`; }

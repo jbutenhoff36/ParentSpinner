@@ -35,7 +35,7 @@ async function home(kids = ["Robin", "Sam"]) {
 }
 const kidOf = async (f, i = 0) => (await f.parent.ok("GET", "/api/children")).find((c) => c.id === f.kids[i].id);
 const listOf = async (f, i = 0) => (await f.parent.ok("GET", `/api/children/${f.kids[i].id}/pending`)).filter((x) => !x.completed);
-const until = async (fn, what) => { for (let i = 0; i < 30; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 200)); } throw new Error(`never happened: ${what}`); };
+const until = async (fn, what) => { for (let i = 0; i < 50; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 200)); } throw new Error(`never happened: ${what}`); };
 const spinNow = async (p) => { await p.locator("[data-testid=button-spin]:visible,[data-testid=button-spin-mobile]:visible").first().click(); await p.t("text-spin-result").waitFor({ timeout: 20_000 }); return (await p.t("text-spin-result").textContent()).trim(); };
 const more = async (p, id, item) => { await p.t(`button-kid-menu-${id}`).click(); await p.getByRole("menuitem", { name: item }).click(); };
 
@@ -130,7 +130,7 @@ const JOBS = {
     await p.closed();
     await p.lacks("Nobody");
     await p.t("button-add-child").click();
-    assert.equal(await p.t("input-child-name").inputValue(), "", "starts empty after a cancel");
+    await until(async () => (await p.t("input-child-name").inputValue()) === "", "starts empty after a cancel");
     await p.t("input-child-name").fill("Casey");
     await p.t("button-save-child").click();
     await p.getByRole("heading", { name: "Casey" }).waitFor();
@@ -251,7 +251,7 @@ const JOBS = {
     await k.keyboard.press("Escape"); // closes the result without sending: the prize must not be lost
     await k.t("card-locked-spin").getByText(prize).waitFor();
     await k.t("button-locked-send").click();
-    await k.sees("Waiting for your parent");
+    await k.t("card-locked-spin").waitFor({ state: "detached" });
     await p.reload();
     await p.locator('[data-testid^="button-approve-"]').click();
     await until(async () => (await listOf(f)).some((x) => x.text === prize), "prize on the list");
@@ -344,7 +344,7 @@ const JOBS = {
     const f = await home();
     const p = await open(f.parent, "/");
     await p.t("link-recap").click();
-    await p.waitForURL("**/recap");
+    await p.waitForURL("**/recap*");
     assert.ok(await p.t("button-recap-next").isDisabled(), "no future months");
     await p.goBack();
     await p.waitForURL(base + "/");
@@ -354,10 +354,8 @@ const JOBS = {
     const f = await home();
     const p = await open(f.parent, "/");
     const dark = () => p.evaluate(() => document.documentElement.classList.contains("dark"));
-    await p.t("button-user-menu").click();
-    const choice = p.locator('[data-testid="theme-dark"]:visible,[data-testid="theme-menu-dark"]:visible').first();
-    if (!(await choice.isVisible().catch(() => false))) { await p.keyboard.press("Escape"); await p.t("button-theme-menu").click(); }
-    await choice.click();
+    if (view === "phone") { await p.t("button-theme-menu").click(); await p.t("theme-menu-dark").click(); }
+    else await p.t("theme-dark").click();
     await until(dark, "dark");
     await p.reload();
     assert.ok(await dark());

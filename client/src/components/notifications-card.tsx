@@ -121,7 +121,7 @@ export function NotificationsSetting() {
       </div>
       {state === "on" && (
         <>
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => apiRequest("POST", "/api/push/test").then(() => toast({ title: "Test sent" }))}>
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => apiRequest("POST", "/api/push/test").then(() => toast({ title: "Test sent" })).catch((e) => toast({ title: "Couldn't send a test", description: errorMessage(e), variant: "destructive" }))}>
             Send a test
           </Button>
           <Button variant="outline" size="sm" disabled={busy} onClick={() => run(disablePush)}>Turn off</Button>

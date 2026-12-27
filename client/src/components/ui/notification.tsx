@@ -29,8 +29,6 @@ const notificationVariants = cva("relative rounded-2xl border bg-card pl-5 pr-12
 });
 
 export const NotificationItem = ({ notification, onDismiss }: { notification: Notification; onDismiss: (id: string) => void }) => {
-  const timestamp = notification.timestamp ? new Date(notification.timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null;
-
   const tappable = !!(notification.clickable && notification.action);
   const handleClick = () => {
     if (!tappable) return;
@@ -42,7 +40,6 @@ export const NotificationItem = ({ notification, onDismiss }: { notification: No
     <>
       <span className="block font-bold">{notification.title}</span>
       <span className="mt-0.5 block text-sm">{notification.message}</span>
-      {timestamp && <span className="mt-1 block text-xs text-muted-foreground">{timestamp}</span>}
     </>
   );
   return (
@@ -50,7 +47,6 @@ export const NotificationItem = ({ notification, onDismiss }: { notification: No
       {tappable ? (
         <button type="button" onClick={handleClick} className="block w-full rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {body}
-          <span className="mt-1 block text-sm font-semibold text-primary">Open</span>
         </button>
       ) : body}
       <Button variant="ghost" size="icon" className="absolute right-1 top-1" aria-label={`Dismiss: ${notification.title}`} onClick={() => onDismiss(notification.id)}>
@@ -62,7 +58,8 @@ export const NotificationItem = ({ notification, onDismiss }: { notification: No
 
 export const NotificationCenter = ({ notifications, onDismiss }: { notifications: Notification[]; onDismiss: (id: string) => void }) => {
   return (
-    <div className="fixed top-[calc(var(--bar-top)+0.75rem)] inset-x-3 sm:inset-x-auto sm:right-4 sm:w-80 z-50 space-y-2 max-h-[80vh] overflow-y-auto" role="status" aria-live="polite">
+    // Phones: over the top bar. Web: the empty bottom left corner, away from buttons and the Undo message.
+    <div className="fixed inset-x-3 top-[calc(var(--bar-top)+0.5rem)] z-50 sm:inset-x-auto sm:right-4 sm:w-80 md:bottom-4 md:left-4 md:right-auto md:top-auto" role="status" aria-live="polite">
       {notifications.map(notification => (
         <NotificationItem key={notification.id} notification={notification} onDismiss={onDismiss} />
       ))}
@@ -75,9 +72,9 @@ export const useNotifications = () => {
 
   const addNotification = (notification: Omit<Notification, 'id' | 'read'>) => {
     const id = Math.random().toString(36).substring(7);
-    setNotifications(prev => [...prev, { ...notification, id, read: false }]);
-    // Auto-dismiss so pop-ups don't pile up over the tabs on phones.
-    setTimeout(() => setNotifications(prev => prev.filter(n => n.id !== id)), 12000);
+    // Only the newest: three of these cover the buttons, and an older one may no longer be true.
+    setNotifications([{ ...notification, id, read: false }]);
+    setTimeout(() => setNotifications(prev => prev.filter(n => n.id !== id)), 8000);
     return id;
   };
 
