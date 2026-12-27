@@ -67,13 +67,25 @@ for (const nav of ["threebutton", "gestural"]) {
       await page.waitForFunction(() => !document.querySelector(".animate-pulse"), null, { timeout: 20_000 }).catch(() => {});
       if (act) await act(page);
       if (opts.keyboard) {
+        await wait(800); // the page first settles around the box
         // A real tap, so the phone's own keyboard comes up.
         const b = await page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]; });
         sh(`input tap ${Math.round(b[0])} ${Math.round(b[1])}`);
         await wait(1500);
       }
       await wait(900);
-      if (opts.keyboard) assert.ok(await page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), "the box being typed in is behind the keyboard");
+      if (opts.keyboard) {
+        // The keyboard can be slow on a simulated phone, so this gives it a while before calling it a fault.
+        const seen = () => page.evaluate(() => {
+          const r = document.activeElement.getBoundingClientRect(), v = window.visualViewport;
+          return { ok: r.top >= v.offsetTop && r.bottom <= v.offsetTop + v.height, box: [Math.round(r.top), Math.round(r.bottom)], view: [Math.round(v.offsetTop), Math.round(v.height)], page: innerHeight, scrolled: [Math.round(scrollY), document.documentElement.scrollHeight] };
+        });
+        const up = () => /mInputShown=true/.test(sh("dumpsys input_method | grep mInputShown || true"));
+        let s = await seen(), tries = 0;
+        for (; tries < 20 && !(s.ok && up() && s.view[1] < 800); tries++) { await wait(500); s = await seen(); }
+        console.log(`  keyboard ${name}: ${JSON.stringify(s)} after ${tries} looks, up: ${up()}`);
+        assert.ok(s.ok, "the box being typed in is behind the keyboard");
+      }
       shot(`${nav}-${name}`);
       if (opts.after) await opts.after();
     } catch (e) { failed++; shot(`${nav}-${name}-failed`); console.log(`not ok - ${nav} ${name}: ${e.message.split("\n")[0]}`); }
