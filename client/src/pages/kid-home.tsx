@@ -9,6 +9,7 @@ import { KidAvatar } from "@/components/kid-avatar";
 import { LoadError } from "@/components/load-error";
 import { KidPhotoDialog } from "@/components/kid-dialogs";
 import { AskBonusSpin } from "@/components/bonus-spin";
+import { DidIt, DidItNote, listHint } from "@/components/did-it";
 import { TradeForSpin } from "@/components/trade-spin";
 import { KidBadSpinsCard } from "@/components/assigned-spins";
 import { RecapCard } from "@/components/recap-card";
@@ -119,14 +120,18 @@ export default function KidHome(_props: { me: Me }) {
                   <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", i.type === "good" ? "bg-reward-soft text-amber-700 dark:text-amber-300" : i.type === "bad" ? "bg-chore-soft text-sky-700 dark:text-sky-300" : "bg-fight-soft text-rose-700 dark:text-rose-300")}>
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
-                  <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{i.text}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold leading-snug [overflow-wrap:anywhere]">{i.text}</p>
+                    <DidItNote item={i} />
+                  </div>
+                  <DidIt item={i} />
                 </li>
               );
             })}
             {open.length > 4 && <li><Link href="/todos" className="flex min-h-12 items-center justify-center text-sm font-semibold text-primary">+{open.length - 4} more</Link></li>}
           </ul>
         )}
-        {open.length > 0 && <p className="mt-2 text-balance text-sm text-muted-foreground">Did it, or used a prize? Tell your parent and they'll check it off.</p>}
+        {open.length > 0 && <p className="mt-2 text-balance text-sm text-muted-foreground">{listHint(open)}</p>}
         <TradeForSpin className="mt-3 h-auto min-h-12 w-full whitespace-normal py-3" />
       </section>
 

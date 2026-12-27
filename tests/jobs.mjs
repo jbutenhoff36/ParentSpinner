@@ -218,6 +218,36 @@ const JOBS = {
     await k.goto(base + "/todos");
     await k.lacks(got);
   },
+  "I did it: a kid taps it by mistake, then for real, hears Not yet, and a parent agrees": async () => {
+    const f = await home();
+    const [robin] = f.kids;
+    const add = (type, text) => f.parent.ok("POST", "/api/pending", { childId: robin.id, type, text });
+    await add("bad", "Sweep the porch");
+    await add("good", "Ice cream trip");
+    const p = await open(f.parent, "/"), k = await open(robin.client, "/");
+    assert.equal(await k.getByRole("button", { name: "I did it: Ice cream trip" }).count(), 0, "prizes have no button");
+    await k.b("I did it: Sweep the porch").click();
+    await k.sees("Waiting for your parent");
+    // The parent hears about it without reloading.
+    await p.sees("Robin says it's done");
+    await k.b("Undo, not done yet: Sweep the porch").click();
+    await k.lacks("Waiting for your parent");
+    await p.locator("[data-testid^=card-did-it-]").waitFor({ state: "detached", timeout: 20_000 });
+    await k.goto(base + "/todos");
+    await k.b("I did it: Sweep the porch").click();
+    await p.b("Not yet, Robin").click();
+    await k.sees("Not done yet. Finish it, then tap again.");
+    assert.equal((await listOf(f)).length, 2);
+    await k.b("I did it: Sweep the porch").click();
+    await k.sees("Waiting for your parent");
+    await p.goto(base + "/todos");
+    await p.sees(/Says it's done/);
+    await p.b("Done: Sweep the porch").click();
+    await until(async () => (await listOf(f)).every((x) => x.text !== "Sweep the porch"), "checked off");
+    await k.sees("Checked off!");
+    await until(async () => !(await k.getByRole("button", { name: /Sweep the porch/ }).count()), "off the kid's list");
+    await k.sees("Ice cream trip");
+  },
   "bonus spins: a parent gives one, a kid asks for one and hears yes, then no": async () => {
     const f = await home(["Robin"]);
     const id = f.kids[0].id;
@@ -428,7 +458,10 @@ const JOBS = {
     await p.b("Copy invite code").click();
     await p.sees("Invite code copied");
     const { guardianCode } = await f.parent.ok("GET", "/api/family");
-    assert.equal(await p.evaluate(() => navigator.clipboard.readText()), guardianCode);
+    // The test browser can hand the copied words over a moment late, so look for up to 3 seconds.
+    let copied = "";
+    for (let i = 0; i < 15 && copied !== guardianCode; i++) { if (i) await p.waitForTimeout(200); copied = await p.evaluate(() => navigator.clipboard.readText()); }
+    assert.equal(copied, guardianCode);
   },
   "clear a list, after a cancel": async () => {
     const f = await home();

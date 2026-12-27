@@ -227,8 +227,11 @@ export const storage = {
     const [p] = await tx.insert(pendingConsequences).values(data).returning();
     return p;
   },
-  async completePending(id: number): Promise<void> {
-    await db.update(pendingConsequences).set({ completed: true, completedAt: new Date() }).where(eq(pendingConsequences.id, id));
+  /** False when it was already checked off (another parent, or a double tap). */
+  async completePending(id: number): Promise<boolean> {
+    const done = await db.update(pendingConsequences).set({ completed: true, completedAt: new Date() })
+      .where(and(eq(pendingConsequences.id, id), eq(pendingConsequences.completed, false))).returning({ id: pendingConsequences.id });
+    return done.length > 0;
   },
   async deletePending(id: number): Promise<void> {
     await db.delete(pendingConsequences).where(eq(pendingConsequences.id, id));

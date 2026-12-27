@@ -115,6 +115,9 @@ export function states({ fam, code, robin, alex, won, quiet }) {
     ["kid-home-long", "max", "/"],
     ["kid-todos", "robin", "/todos"],
     ["kid-todos-empty", "jamie", "/todos"],
+    ["kid-todos-sent-back", "sam", "/todos"],
+    ["kid-home-sent-back", "sam", "/"],
+    ["kid-did-it", "robin", "/todos", async (p) => { await p.getByRole("button", { name: "I did it: Wipe the table" }).click(); await p.getByText("We asked your parent").first().waitFor(); }, { after: async () => { const c = robin.client; const x = (await c.ok("GET", "/api/pending")).find((i) => i.text === "Wipe the table"); if (x.kidDoneAt) await c.ok("POST", `/api/pending/${x.id}/did-it/undo`); } }],
     ["kid-recap", "robin", "/recap"],
 
     ["consent", "parent", "/", answer("**/api/auth/me", (me) => ({ ...me, consentNeeded: true }))],
