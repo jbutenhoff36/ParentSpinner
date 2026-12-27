@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Sparkles, Hourglass, ChevronRight, Gift, Brush, Flame, Star, Camera, Trash2 } from "lucide-react";
 import type { PendingConsequence, SpinRequest } from "@shared/schema";
+import { LoadingCards } from "@/components/loading-cards";
 import { ProgressRing } from "@/components/progress-ring";
 import { KidAvatar } from "@/components/kid-avatar";
 import { LoadError } from "@/components/load-error";
@@ -40,7 +41,7 @@ export default function KidHome(_props: { me: Me }) {
     onError: (e) => toast({ title: "Couldn't change your picture", description: errorMessage(e), variant: "destructive" }),
   });
 
-  if (isLoading) return <div className="surface h-80 animate-pulse" />;
+  if (isLoading) return <LoadingCards rows={3} />;
   if (kidsFailed && !kid) return <LoadError onRetry={() => void refetchKids()} retrying={kidsFetching} />;
   if (!kid) {
     return (
@@ -57,7 +58,8 @@ export default function KidHome(_props: { me: Me }) {
   const open = items.filter((i) => !i.completed);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 md:space-y-6">
+    <div className="grid grid-cols-1 items-start gap-4 md:gap-6 lg:grid-cols-2">
+      <div className="min-w-0 space-y-4 md:space-y-6">
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#5B3DF0] via-[#7C3AED] to-[#BE2575] p-5 text-white shadow-xl shadow-primary/20 md:p-8">
         <Star className="absolute -right-6 -top-6 h-40 w-40 rotate-12 text-white/10" aria-hidden="true" />
         <div className="relative flex items-center gap-3">
@@ -92,13 +94,15 @@ export default function KidHome(_props: { me: Me }) {
               <Hourglass className="h-5 w-5" /> Your prize is waiting for your parent's OK
             </p>
           ) : (
-            <p className="rounded-2xl bg-white/15 px-4 py-3 font-semibold" data-testid="text-no-spins">Keep going! Good days earn spins.</p>
+            <p className="font-semibold" data-testid="text-no-spins">Keep going! Good days earn spins.</p>
           )}
           <AskBonusSpin tone="onColor" variant="ghost" className="mt-3 h-auto min-h-12 w-full whitespace-normal py-3 bg-white/15 text-white hover:bg-white/25 hover:text-white" />
         </div>
       </section>
 
       <KidBadSpinsCard />
+      </div>
+      <div className="min-w-0 space-y-4 md:space-y-6">
       <section>
         <div className="mb-1 flex items-center justify-between">
           <h2 className="text-lg font-bold">My list</h2>
@@ -119,14 +123,17 @@ export default function KidHome(_props: { me: Me }) {
                 </li>
               );
             })}
+            {open.length > 4 && <li><Link href="/todos" className="flex min-h-12 items-center justify-center text-sm font-semibold text-primary">+{open.length - 4} more</Link></li>}
           </ul>
         )}
+        {open.length > 0 && <p className="mt-2 text-sm text-muted-foreground">Did it, or used a prize? Tell your parent and they'll check it off.</p>}
         <TradeForSpin className="mt-3 h-auto min-h-12 w-full whitespace-normal py-3" />
       </section>
 
       <RecapCard />
       <InstallBanner />
       <NotificationsPrompt role="child" />
+      </div>
       <KidPhotoDialog
         open={photo} onOpenChange={setPhoto} kid={kid} square
         actions={[

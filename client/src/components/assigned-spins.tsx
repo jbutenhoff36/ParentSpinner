@@ -68,7 +68,7 @@ export function AssignSpinDialog({ open, onOpenChange, kid, initialType = "bad" 
                 <button
                   key={t} type="button" onClick={() => { setType(t); setReason(""); }} aria-pressed={type === t} data-testid={`button-assign-type-${t}`}
                   className={cn("flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold transition-all",
-                    type === t ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                    type === t ? "seg-on" : "text-muted-foreground hover:text-foreground")}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" /> {TYPE_META[t].label}
                 </button>

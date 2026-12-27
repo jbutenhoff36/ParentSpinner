@@ -295,7 +295,7 @@ export function ParentJoinFields({ onChange, initialCode = "" }: { onChange: (v:
   const tab = (m: "new" | "join", label: string) => (
     <button
       type="button" role="radio" aria-checked={mode === m} tabIndex={mode === m ? 0 : -1} onClick={() => setMode(m)} data-testid={`parent-mode-${m}`}
-      className={cn("flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors", mode === m ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground")}
+      className={cn("flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors", mode === m ? "seg-on" : "text-muted-foreground hover:text-foreground")}
     >
       {label}
     </button>

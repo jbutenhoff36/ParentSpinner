@@ -96,8 +96,8 @@ export function FamilyGoalBanner({ me, compact, className }: { me: Me; compact?:
               {goal.streakDays} <span className="font-semibold text-muted-foreground">of {daysWord(goal.days)}</span>
             </p>
           </div>
-          <div className={cn("overflow-hidden rounded-full bg-amber-200 dark:bg-white/10", compact ? "mt-1 h-1.5" : "mt-1.5 h-2")} role="progressbar" aria-valuemin={0} aria-valuemax={goal.days} aria-valuenow={goal.streakDays} aria-label="Days with no Bad spins">
-            <div className="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-600 transition-all" style={{ width: `${Math.max(pct, goal.streakDays > 0 ? 3 : 0)}%` }} />
+          <div className={cn("overflow-hidden rounded-full bg-foreground/15", compact ? "mt-1 h-1.5" : "mt-1.5 h-2")} role="progressbar" aria-valuemin={0} aria-valuemax={goal.days} aria-valuenow={goal.streakDays} aria-label="Days with no Bad spins">
+            <div className="h-full rounded-full bg-orange-600 transition-all dark:bg-amber-400" style={{ width: `${Math.max(pct, goal.streakDays > 0 ? 3 : 0)}%` }} />
           </div>
         </div>
       </div>

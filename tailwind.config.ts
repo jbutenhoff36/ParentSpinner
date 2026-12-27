@@ -1,5 +1,6 @@
 import type { Config } from "tailwindcss";
 import animate from "tailwindcss-animate";
+import plugin from "tailwindcss/plugin";
 
 export default {
   darkMode: "class",
@@ -63,5 +64,9 @@ export default {
       },
     },
   },
-  plugins: [animate],
+  plugins: [
+    animate,
+    // Small phones held upright, where the wheel and its button have to share very little height.
+    plugin(({ addVariant }) => addVariant("short", "@media (max-height: 700px) and (max-width: 767px)")),
+  ],
 } satisfies Config;

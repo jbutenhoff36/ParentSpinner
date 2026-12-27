@@ -101,7 +101,7 @@ export function WheelsEditor() {
             <button
               key={t} type="button" role="tab" id={`wheel-tab-${t}`} aria-controls="wheel-panel" tabIndex={choiceTab(type === t, i, true)} aria-selected={type === t} onClick={() => { setType(t); setEditing(null); setShowAll(false); }}
               data-testid={`tab-wheel-${t}`}
-              className={cn("flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold", type === t ? "bg-card shadow-sm" : "text-muted-foreground")}
+              className={cn("flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold", type === t ? "seg-on" : "text-muted-foreground")}
             >
               <Icon className="h-4 w-4" aria-hidden="true" /> {TYPE_META[t].label}
             </button>

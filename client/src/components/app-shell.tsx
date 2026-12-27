@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { Home, Disc3, ListChecks, Settings2, LogOut, Copy, ChevronDown, Download, Share2, Bell, BarChart3, Lightbulb } from "lucide-react";
+import { Home, ListChecks, Settings2, LogOut, Copy, ChevronDown, Download, Share2, Bell, BarChart3, Lightbulb } from "lucide-react";
 import { NotificationsDialog } from "@/components/notifications-card";
 import { PageTips, useTipsChange } from "@/components/quick-tips";
 import { useAssignedSpins } from "@/components/assigned-spins";
+import { WheelIcon } from "@/components/wheel-icon";
 import { BrandMark } from "@/components/brand-mark";
 import { FamilyGoalBanner } from "@/components/family-goal";
 import { ThemeMenu, ThemeToggle } from "@/components/theme-toggle";
@@ -40,7 +41,7 @@ function useNav(me: Me): NavItem[] {
   if (isParent) {
     return [
       { href: "/", label: "Home", icon: Home, badge: approvals.length + bonusAsks.length + respinAsks.length + tradeAsks.length, badgeTone: "bg-rose-600", testId: "nav-home" },
-      { href: "/spin", label: "Spin", icon: Disc3, testId: "nav-spin" },
+      { href: "/spin", label: "Spin", icon: WheelIcon, testId: "nav-spin" },
       { href: "/todos", label: "To-dos", icon: ListChecks, badge: todos, badgeTone: "bg-primary text-primary-foreground", testId: "nav-todos" },
       { href: "/setup", label: "Setup", icon: Settings2, testId: "nav-setup" },
     ];
@@ -49,7 +50,7 @@ function useNav(me: Me): NavItem[] {
   const spins = Math.max(0, (children[0]?.earnedSpins || 0) - waiting) + owed.length;
   return [
     { href: "/", label: "Home", icon: Home, testId: "nav-home" },
-    { href: "/spin", label: "Spin", icon: Disc3, badge: spins, badgeTone: "bg-amber-700", testId: "nav-spin" },
+    { href: "/spin", label: "Spin", icon: WheelIcon, badge: spins, badgeTone: "bg-primary text-primary-foreground", testId: "nav-spin" },
     { href: "/todos", label: "My list", icon: ListChecks, badge: todos, badgeTone: "bg-primary text-primary-foreground", testId: "nav-todos" },
   ];
 }
@@ -208,19 +209,19 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
 
       {installer.dialog}
       <NotificationsDialog open={notifying} onOpenChange={setNotifying} me={me} />
-      <PageTips me={me} />
       {me.role === "parent" && <InviteFamilyDialog open={inviting} onOpenChange={setInviting} kidCode={me.joinCode} />}
       <main id="main" tabIndex={-1} className={cn("mx-auto max-w-5xl px-4 pt-4 outline-none md:pt-8 xl:max-w-6xl", guide ? "pb-0 md:pb-12" : "pb-[calc(var(--tabs)+1.5rem)] md:pb-12")}>
+        <PageTips me={me} />
         {/* The wheel needs the whole screen, so the goal banner sits out the Spin screen. */}
         {!location.startsWith("/spin") && !guide && (
-          <FamilyGoalBanner me={me} compact={location !== "/"} className={cn((me.role === "child" || /^\/(todos|recap|setup)/.test(location)) && "mx-auto max-w-3xl")} />
+          <FamilyGoalBanner me={me} compact={location !== "/"} />
         )}
         {children}
       </main>
 
       {/* Phone tab bar. The setup guide has its own Next and Back, so the tabs wait until it's done. */}
       {!guide && <nav
-        className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/90 backdrop-blur-xl md:hidden"
+        className="phone-tabs pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/90 backdrop-blur-xl md:hidden"
         aria-label="Main"
       >
         <div className={cn("mx-auto grid max-w-md", nav.length === 4 ? "grid-cols-4" : "grid-cols-3")}>
@@ -249,12 +250,12 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
 }
 
 /** Page title block used at the top of each screen. */
-export function PageHeader({ eyebrow, title, action, children }: { eyebrow?: string; title: string; action?: React.ReactNode; children?: React.ReactNode }) {
+export function PageHeader({ eyebrow, title, small, action, children }: { eyebrow?: string; title: string; small?: boolean; action?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 md:mb-6">
       <div className="min-w-0 flex-1">
         {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
-        <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">{title}</h1>
+        <h1 className={cn("font-extrabold leading-tight md:text-3xl", small ? "text-xl" : "text-2xl")}>{title}</h1>
         {children && <div className="mt-1 text-sm text-muted-foreground md:text-base">{children}</div>}
       </div>
       {action}

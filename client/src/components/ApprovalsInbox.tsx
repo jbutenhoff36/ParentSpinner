@@ -8,6 +8,7 @@ import { useTradeRequests } from "@/components/trade-spin";
 import { apiRequest } from "@/lib/queryClient";
 import type { BonusRequest } from "@shared/schema";
 import { ago, errorMessage } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 export function usePendingApprovals(enabled: boolean) {
   return useQuery({
@@ -66,7 +67,7 @@ export default function ApprovalsInbox() {
     mutationFn: ({ id, yes }: { id: string; yes: boolean }) => apiRequest("POST", `/api/spins/${id}/respin/${yes ? "approve" : "reject"}`),
     onSuccess: (_r, { yes }) => {
       refresh();
-      toast({ title: yes ? "Respin OK'd 🎡" : "Spin stays as is", description: yes ? "They can spin the Good wheel again." : "We'll let them know." });
+      toast({ title: yes ? "They can spin again 🎡" : "Spin stays as is", description: yes ? "We'll let them know." : "We'll let them know." });
     },
     onError: (error) => {
       refresh();
@@ -120,7 +121,7 @@ export default function ApprovalsInbox() {
       <Ask
         key={`trade-${t.id}`} testId={`card-trade-${t.id}`} icon={Repeat} kid={t.childName} at={t.createdAt}
         says={`wants to trade ${t.itemTexts.length} prize${t.itemTexts.length === 1 ? "" : "s"} for a new spin`}
-        no={{ label: "Not now", onClick: () => decideTrade.mutate({ id: t.id, yes: false }), testId: `button-trade-no-${t.id}` }}
+        no={{ label: "Say no", onClick: () => decideTrade.mutate({ id: t.id, yes: false }), testId: `button-trade-no-${t.id}` }}
         yes={{ label: "Trade", icon: Repeat, onClick: () => decideTrade.mutate({ id: t.id, yes: true }), testId: `button-trade-yes-${t.id}` }}
         busy={busy}
       >
@@ -129,9 +130,9 @@ export default function ApprovalsInbox() {
     )),
     ...respins.map((r) => (
       <Ask
-        key={`respin-${r.spinId}`} testId={`card-respin-${r.spinId}`} icon={RotateCcw} kid={r.childName} at={r.createdAt} says="wants to respin"
-        no={{ label: "No respin", onClick: () => decideRespin.mutate({ id: r.spinId, yes: false }), testId: `button-respin-no-${r.spinId}` }}
-        yes={{ label: "Respin", icon: RotateCcw, onClick: () => decideRespin.mutate({ id: r.spinId, yes: true }), testId: `button-respin-yes-${r.spinId}` }}
+        key={`respin-${r.spinId}`} testId={`card-respin-${r.spinId}`} icon={RotateCcw} kid={r.childName} at={r.createdAt} says="wants to spin again instead of"
+        no={{ label: "Say no", onClick: () => decideRespin.mutate({ id: r.spinId, yes: false }), testId: `button-respin-no-${r.spinId}` }}
+        yes={{ label: "Allow", icon: RotateCcw, onClick: () => decideRespin.mutate({ id: r.spinId, yes: true }), testId: `button-respin-yes-${r.spinId}` }}
         busy={busy}
       >
         {r.text}
@@ -140,7 +141,7 @@ export default function ApprovalsInbox() {
     ...asks.map((a) => (
       <Ask
         key={`bonus-${a.id}`} testId={`card-bonus-${a.id}`} icon={Sparkles} kid={a.childName} at={a.createdAt} says="is asking for a bonus spin"
-        no={{ label: "Not now", onClick: () => decide.mutate({ id: a.id, yes: false }), testId: `button-bonus-no-${a.id}` }}
+        no={{ label: "Say no", onClick: () => decide.mutate({ id: a.id, yes: false }), testId: `button-bonus-no-${a.id}` }}
         yes={{ label: "Give a spin", icon: Sparkles, onClick: () => decide.mutate({ id: a.id, yes: true }), testId: `button-bonus-yes-${a.id}` }}
         busy={busy}
       >
@@ -150,7 +151,7 @@ export default function ApprovalsInbox() {
     ...requests.map((r: any) => (
       <Ask
         key={r.id} testId={`card-request-${r.id}`} icon={Gift} kid={r.childName} at={r.requestedAt} says="won"
-        no={{ label: "Not now", onClick: () => reject.mutate(r.id), testId: `button-reject-${r.id}` }}
+        no={{ label: "Say no", onClick: () => reject.mutate(r.id), testId: `button-reject-${r.id}` }}
         yes={{ label: "Approve", icon: Check, onClick: () => approve.mutate(r.id), testId: `button-approve-${r.id}` }}
         busy={busy}
       >
@@ -159,6 +160,7 @@ export default function ApprovalsInbox() {
       </Ask>
     )),
   ];
+  // Until all are asked for: one on a phone, so the kids stay close to the top, and two side by side on wider screens.
   const shown = all ? cards : cards.slice(0, 2);
 
   return (
@@ -171,13 +173,13 @@ export default function ApprovalsInbox() {
         <h2 id="approvals-heading" className="text-lg font-bold">
           Needs your OK <span className="text-muted-foreground font-semibold" data-testid="badge-approvals-inline">({total})</span>
         </h2>
-        {total > 2 && (
-          <Button variant="ghost" size="sm" className="ml-auto text-primary" aria-expanded={all} onClick={() => setAll(!all)} data-testid="button-approvals-all">
+        {total > 1 && (
+          <Button variant="ghost" size="sm" className={cn("ml-auto text-primary", total === 2 && "md:hidden")} aria-expanded={all} onClick={() => setAll(!all)} data-testid="button-approvals-all">
             {all ? "Show fewer" : `Show all ${total}`}
           </Button>
         )}
       </div>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{shown}</div>
+      <div className={cn("grid grid-cols-1 gap-3 md:grid-cols-2", !all && "max-md:[&>*:nth-child(n+2)]:hidden")}>{shown}</div>
     </section>
   );
 }

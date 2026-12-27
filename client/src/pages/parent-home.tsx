@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Disc3, Plus, Sparkles, Pencil, SlidersHorizontal, KeyRound, CloudRain, Trash2, Link2, Share2, Brush, Flame, ListChecks, ChevronRight, MoreHorizontal } from "lucide-react";
+import { Check, Plus, Sparkles, Pencil, SlidersHorizontal, KeyRound, CloudRain, Trash2, Link2, Share2, Brush, Flame, ListChecks, ChevronRight, MoreHorizontal } from "lucide-react";
 import { format, subDays } from "date-fns";
 import type { ChildProfile, GoodDayLog, PendingConsequence } from "@shared/schema";
+import { WheelIcon } from "@/components/wheel-icon";
+import { LoadingCards } from "@/components/loading-cards";
 import { PageHeader } from "@/components/app-shell";
 import ApprovalsInbox from "@/components/ApprovalsInbox";
 import { NotificationsPrompt } from "@/components/notifications-card";
@@ -149,7 +151,7 @@ export default function ParentHome({ me }: { me: Me }) {
   return (
     <div>
       <PageHeader
-        eyebrow={format(new Date(), "EEEE, MMMM d")} title={`${greeting()}, ${firstName(me)}`}
+        small eyebrow={format(new Date(), "EEEE, MMMM d")} title={`${greeting()}, ${firstName(me)}`}
         action={<Button variant="outline" className="hidden md:inline-flex" onClick={() => setDialog({ kind: "invite" })} data-testid="button-invite-family"><Share2 /> Invite family</Button>}
       >
         {!isLoading && !kidsFailed && kids.length === 0 && "Let's set up your family."}
@@ -167,9 +169,7 @@ export default function ParentHome({ me }: { me: Me }) {
         </div>
 
         {isLoading ? (
-          <div className="grid gap-4 md:grid-cols-2">
-            {[0, 1].map((i) => <div key={i} className="surface h-64 animate-pulse" />)}
-          </div>
+          <LoadingCards count={2} rows={3} className="grid gap-4 md:grid-cols-2" />
         ) : kidsFailed && kids.length === 0 ? (
           <LoadError onRetry={() => void refetchKids()} retrying={kidsFetching} />
         ) : kids.length === 0 ? (
@@ -311,7 +311,7 @@ function KidCard({
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         <Button
           size="lg"
-          className={cn("h-12 px-4", loggedToday && "bg-success-soft text-success shadow-none hover:bg-success-soft disabled:opacity-100")}
+          className={cn("h-12 px-4", loggedToday && "bg-success-soft text-success shadow-none hover:bg-success-soft disabled:bg-success-soft disabled:text-success disabled:ring-success/40")}
           disabled={busy || loggedToday}
           onClick={() => onLog(today)}
           data-testid={`button-good-day-${kid.id}`}
@@ -323,7 +323,7 @@ function KidCard({
           onClick={() => setLocation(`/spin?child=${kid.id}`)}
           data-testid={`button-spin-child-${kid.id}`}
         >
-          <Disc3 /> Spin
+          <WheelIcon /> Spin
         </Button>
       </div>
       {/* Last 7 days: tap to log a missed day, tap a logged day to remove it */}
@@ -377,6 +377,9 @@ function KidCard({
   );
 }
 
+/** On a small phone the menu opens beside its button, because there is never enough room above or below it. */
+const shortPhone = () => window.innerHeight <= 700 && window.innerWidth < 768;
+
 /** What the buttons on the card don't cover, in a clearly labeled menu at the top of it. */
 function KidMenu({ kid, onMenu }: { kid: ChildProfile; onMenu: (kind: MenuKind) => void }) {
   const [, setLocation] = useLocation();
@@ -387,7 +390,7 @@ function KidMenu({ kid, onMenu }: { kid: ChildProfile; onMenu: (kind: MenuKind) 
           <MoreHorizontal /> More
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">
+      <DropdownMenuContent {...(shortPhone() ? { side: "left", align: "start", className: "w-56" } as const : { align: "end", className: "w-64" } as const)}>
         <DropdownMenuLabel className="flex items-center gap-2">
           <span className="min-w-0 truncate">{kid.name}</span>
           <span className="ml-auto flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground">

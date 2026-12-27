@@ -1,4 +1,4 @@
-import { Check, Monitor, Moon, Sun } from "lucide-react";
+import { Check, Moon, Sun, SunMoon } from "lucide-react";
 import { useTheme, type ThemeChoice } from "@/lib/theme";
 import { choiceKeys } from "@/lib/choice-keys";
 import { cn } from "@/lib/utils";
@@ -7,7 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 const OPTIONS: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
   { value: "light", label: "Light", icon: Sun },
   { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "Auto", icon: Monitor },
+  { value: "system", label: "Auto", icon: SunMoon },
 ];
 
 /** Light / Dark / Auto switch. Auto follows the phone or computer setting. */
@@ -32,7 +32,7 @@ export function ThemeToggle({ className, compact }: { className?: string; compac
           data-testid={`theme-${o.value}`}
           className={cn(
             "flex flex-1 items-center justify-center min-h-9 min-w-9 gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors",
-            theme === o.value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+            theme === o.value ? "seg-on" : "text-muted-foreground hover:text-foreground",
           )}
         >
           <o.icon className="h-4 w-4" aria-hidden="true" />

@@ -32,7 +32,7 @@ type LockedSpin = ServerSpin & { status: "open" | "respin_asked" };
  */
 const PALETTES: Record<ConsequenceType, { colors: string[]; text: string; odd?: string }> = {
   good: { colors: ["#FFC93C", "#FF8F5E", "#FF7AA8", "#B794FF", "#5EC8FF", "#4FDC9A"], text: "#1A1436" },
-  bad: { colors: ["#8794A6", "#A39E96", "#6F7E92", "#B4B0A8", "#7D8A7A", "#9AA1AC"], text: "#0E1420" },
+  bad: { colors: ["#AEBBCB", "#7F93AD", "#CDC8BD", "#8FA394", "#B9C4D2", "#9A96B0"], text: "#0E1420" },
   fighting: { colors: ["#C8102E", "#161214"], text: "#FFFFFF", odd: "#6E0B17" },
 };
 const ICONS: Record<ConsequenceType, typeof Gift> = { good: Gift, bad: Brush, fighting: Flame };
@@ -93,6 +93,7 @@ export default function SpinPage({ me }: { me: Me }) {
   }));
 
   const waiting = isChild ? mine.filter((r) => r.status === "pending" && r.type === "good").length : 0;
+  const waitingFor = isChild ? mine.find((r) => r.status === "pending" && r.type === "good")?.consequenceText : null;
   const spinsLeft = Math.max(0, (kid?.earnedSpins || 0) - waiting - (isChild && locked ? 1 : 0));
   const needsSpin = type === "good";
   const owed = owedAll.filter((a) => a.childId === kid?.id && a.type === type);
@@ -138,7 +139,7 @@ export default function SpinPage({ me }: { me: Me }) {
     mutationFn: (spinId: string) => apiRequest("POST", `/api/spins/${spinId}/respin-request`),
     onSuccess: () => {
       refreshAll();
-      toast({ title: "Asked for a respin 📨", description: "If your parent says yes, you can spin again." });
+      toast({ title: "Asked to spin again 📨", description: "If your parent says yes, you can spin again." });
       closeReveal();
     },
     onError: (e) => toast({ title: "Couldn't ask", description: errorMessage(e), variant: "destructive" }),
@@ -146,7 +147,7 @@ export default function SpinPage({ me }: { me: Me }) {
 
   const explainBlocked = useCallback(() => {
     if (spinning || result) return;
-    if (lockedHere) toast({ title: "Your spin is locked in", description: locked?.status === "respin_asked" ? "Waiting for your parent to OK a respin." : `It landed on "${locked?.consequence.text}". Send it to your parent, or ask for a respin.` });
+    if (lockedHere) toast({ title: `You won "${locked?.consequence.text}"`, description: locked?.status === "respin_asked" ? "You asked to spin again. Waiting for your parent." : "Ask your parent for it, or ask to spin again." });
     else if (!kid) toast({ title: "Pick who this spin is for" });
     else if (!options.length && wheelFailed) toast({ title: "Couldn't load the wheel", description: NO_SIGNAL, variant: "destructive" });
     else if (!options.length && !wheelLoading) toast({ title: "This wheel is empty", description: "Add some to it in Setup." });
@@ -203,25 +204,32 @@ export default function SpinPage({ me }: { me: Me }) {
   useEffect(closeReveal, [type, childId]);
   useEffect(() => stopHeartbeat, []);
 
+  // With nothing to spin, the box above the wheel already says why and what to do, so no dead button under it.
+  const showSpin = canSpin || spinning || !!result || !kid || !options.length;
+  const inlineSpin = (canSpin || spinning || !!result) && (
+    <Button className="hidden h-12 shrink-0 px-6 text-base font-extrabold short:inline-flex" onClick={() => wheelRef.current?.spin()} disabled={spinning} data-testid="button-spin-inline">
+      {spinning ? "Spinning…" : "Spin!"}
+    </Button>
+  );
   const isGood = result?.type === "good";
   const busy = accept.isPending || request.isPending || respin.isPending;
   const meta = TYPE_META[type];
   const spinLabel = !kid ? "Pick a kid first"
     : !options.length ? (wheelLoading ? "Getting the wheel…" : wheelFailed ? "Couldn't load the wheel" : "This wheel is empty")
-    : lockedHere ? "Spin locked in"
+    : lockedHere ? "You won a prize"
     : needsSpin && spinsLeft <= 0 ? (waiting > 0 ? "Waiting for a parent" : "No spins yet")
     : !kidOwesSpin ? "No spins to do" : "Spin!";
 
   return (
     <div>
       <div aria-live="polite" className="sr-only">{announcement}</div>
-      <h1 className={cn("mb-3 text-2xl font-extrabold leading-tight md:mb-6 md:text-3xl", !isChild && "sr-only md:not-sr-only")}>
+      <h1 className={cn("mb-3 text-2xl font-extrabold leading-tight md:mb-6 md:text-3xl short:sr-only", !isChild && "sr-only md:not-sr-only")}>
         {isChild ? (needsSpin ? "Spin to win" : "Uh-oh. Time to spin") : meta.long}
       </h1>
 
-      <div className="grid items-start gap-3 md:gap-8 md:grid-cols-[1fr_minmax(0,360px)] xl:grid-cols-[1fr_minmax(0,400px)] xl:gap-12">
+      <div className="grid items-start gap-3 md:gap-6 lg:gap-8 lg:grid-cols-[1fr_minmax(0,360px)] xl:grid-cols-[1fr_minmax(0,400px)] xl:gap-12">
         {/* Controls */}
-        <div className="order-1 min-w-0 space-y-2.5 md:order-2 md:space-y-5">
+        <div className="order-1 min-w-0 space-y-2.5 md:space-y-4 lg:order-2 lg:space-y-5">
           {(!isChild || kidTypes.length > 1) && (
             <div className={cn("grid gap-1 rounded-2xl bg-muted p-1", (isChild ? kidTypes.length : 3) === 2 ? "grid-cols-2" : "grid-cols-3")} role="group" aria-label="Which wheel">
               {(isChild ? kidTypes : (["good", "bad", "fighting"] as ConsequenceType[])).map((t) => {
@@ -235,7 +243,7 @@ export default function SpinPage({ me }: { me: Me }) {
                     data-testid={`button-type-${t}`}
                     className={cn(
                       "flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition-all",
-                      type === t ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                      type === t ? "seg-on" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
                     <Icon className="h-4 w-4" aria-hidden="true" /> {TYPE_META[t].label}
@@ -247,11 +255,11 @@ export default function SpinPage({ me }: { me: Me }) {
 
           {!isChild && (
             <div>
-              <p className={cn("mb-1.5 font-bold", childId != null && "hidden md:block")} aria-hidden="true">Who is this spin for?</p>
+              <p className={cn("mb-2 font-bold", childId != null && "max-lg:sr-only")} aria-hidden="true">Who is this spin for?</p>
               {kids.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Add a kid on the Home screen first.</p>
               ) : (
-                <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0 [&>button]:shrink-0" role="radiogroup" aria-label="Spin for" onKeyDown={choiceKeys}>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Spin for" onKeyDown={choiceKeys}>
                   {kids.map((k, i) => (
                     <button
                       key={k.id}
@@ -278,40 +286,41 @@ export default function SpinPage({ me }: { me: Me }) {
           )}
 
           {kid && (
-            <div className={cn("rounded-2xl px-3.5 py-2.5 md:rounded-3xl md:p-5", needsSpin ? "bg-reward-soft" : meta.soft)} data-testid="card-spin-status">
+            <div className={cn("rounded-2xl px-3.5 py-2.5 short:py-2 lg:rounded-3xl lg:p-5", needsSpin ? "bg-reward-soft" : meta.soft)} data-testid="card-spin-status">
               {needsSpin ? (
                 <div className="flex items-center gap-3">
                   <ProgressRing value={kid.goodDayCount} max={goal} size={48} stroke={5} label={`${kid.goodDayCount} of ${goal} good days`}>
                     <span className="text-lg font-extrabold tabular-nums">{kid.goodDayCount}</span>
                   </ProgressRing>
-                  <div>
-                    <p className="font-bold" data-testid={spinsLeft > 0 ? "text-spins-available" : "text-no-spins"}>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold leading-snug" data-testid={spinsLeft > 0 ? "text-spins-available" : "text-no-spins"}>
                       {spinsLeft > 0 ? (
                         <><Sparkles className="mr-1 inline h-4 w-4 text-amber-600" />{isChild ? "You have" : `${kid.name} has`} {spinsLeft} spin{spinsLeft > 1 ? "s" : ""}!</>
                       ) : lockedHere ? (
-                        <><Lock className="mr-1 inline h-4 w-4" />Spin used, locked in below</>
+                        <><Gift className="mr-1 inline h-4 w-4" />You won a prize!</>
                       ) : waiting > 0 ? (
-                        <><Hourglass className="mr-1 inline h-4 w-4" />Waiting for your parent</>
+                        <><Hourglass className="mr-1 inline h-4 w-4" />Waiting for your parent{waitingFor ? ` to OK "${waitingFor}"` : ""}</>
                       ) : (
                         <><Lock className="mr-1 inline h-4 w-4" />No spins yet</>
                       )}
                     </p>
-                    <p className="text-sm text-muted-foreground" data-testid="text-good-days">
+                    <p className="text-sm text-muted-foreground short:hidden" data-testid="text-good-days">
                       {kid.goodDayCount} of {goal} good days toward the next one
                     </p>
                   </div>
+                  {inlineSpin}
                 </div>
               ) : null}
               {lockedHere && locked && (
                 <div className="my-2 rounded-2xl bg-card p-3.5 md:p-4" data-testid="card-locked-spin">
-                  <p className="text-sm text-muted-foreground"><Lock className="mr-1 inline h-4 w-4" />Your spin is locked in</p>
+                  <p className="text-sm text-muted-foreground">You won</p>
                   <p className="mt-0.5 text-lg font-extrabold leading-snug" data-testid="text-locked-prize">{locked.consequence.text}</p>
                   {locked.status === "respin_asked" ? (
-                    <p className="mt-2 text-sm font-semibold" data-testid="text-respin-waiting"><Hourglass className="mr-1 inline h-4 w-4" />Waiting for your parent to OK a respin</p>
+                    <p className="mt-2 text-sm font-semibold" data-testid="text-respin-waiting"><Hourglass className="mr-1 inline h-4 w-4" />You asked to spin again. Waiting for your parent.</p>
                   ) : (
                     <div className="mt-3 grid grid-cols-2 gap-2">
-                      <Button variant="outline" onClick={() => respin.mutate(locked.spinId)} disabled={respin.isPending} data-testid="button-locked-respin">Ask for a respin</Button>
-                      <Button onClick={() => request.mutate(locked.spinId)} disabled={request.isPending} data-testid="button-locked-send">{request.isPending ? "Sending…" : "Send it"}</Button>
+                      <Button variant="outline" onClick={() => respin.mutate(locked.spinId)} disabled={respin.isPending} data-testid="button-locked-respin">Ask to spin again</Button>
+                      <Button onClick={() => request.mutate(locked.spinId)} disabled={request.isPending} data-testid="button-locked-send">{request.isPending ? "Asking…" : "Ask for it"}</Button>
                     </div>
                   )}
                 </div>
@@ -326,32 +335,38 @@ export default function SpinPage({ me }: { me: Me }) {
                   )
               )}
               {!needsSpin && isChild && (
-                <p className="text-sm" data-testid="text-kid-owed">
+                <div className="flex items-center gap-3">
+                <p className="min-w-0 flex-1 text-sm" data-testid="text-kid-owed">
                   {owed.length > 0 ? (
                     <><span className="font-bold">You have {spinWord(type as "bad" | "fighting", owed.length)} to do.</span>{owedReasons.length > 0 && <> For: {owedReasons.join(", ")}.</>} Whatever it lands on goes on your list.</>
                   ) : (
                     <span className="font-bold">All done. No {meta.label} spins left!</span>
                   )}
                 </p>
+                {inlineSpin}
+                </div>
               )}
               {!needsSpin && !isChild && owed.length > 0 && (
                 <p className="mb-2 text-sm font-bold">{kid.name} has {spinWord(type as "bad" | "fighting", owed.length)} from you waiting. Keeping this spin uses one up.</p>
               )}
               {!needsSpin && !isChild && (
-                <p className="text-sm">
-                  You can spin this any time. Nothing is added until you keep it.
-                </p>
+                <div className="flex items-center gap-3">
+                  <p className="min-w-0 flex-1 text-sm">You can spin this any time. Nothing is added until you keep it.</p>
+                  {inlineSpin}
+                </div>
               )}
             </div>
           )}
 
-          <div className="hidden md:block">
-            <SpinButton canSpin={canSpin} spinning={spinning} label={spinLabel} onClick={() => wheelRef.current?.spin()} testId="button-spin" />
-          </div>
+          {showSpin && (
+            <div className="hidden lg:block">
+              <SpinButton canSpin={canSpin} spinning={spinning} label={spinLabel} onClick={() => wheelRef.current?.spin()} testId="button-spin" />
+            </div>
+          )}
         </div>
 
         {/* Wheel */}
-        <div className="order-2 flex flex-col items-center md:order-1">
+        <div className="order-2 flex flex-col items-center lg:order-1">
           <div className={cn("w-full transition-opacity", canSpin || spinning ? "" : "opacity-80 saturate-[.75]")}>
             <PrizeWheel
               ref={wheelRef}
@@ -365,9 +380,9 @@ export default function SpinPage({ me }: { me: Me }) {
               ariaLabel={`${meta.long} with ${options.length} choices: ${options.map((o) => o.text).join(", ")}`}
             />
           </div>
-          {/* Stays just above the tab bar, so it can always be reached however tall the phone is. A locked-in spin has its own buttons above the wheel. */}
-          {!lockedHere && (
-            <div className="sticky bottom-[calc(var(--tabs)+0.75rem)] z-10 mt-3 w-full max-w-sm md:hidden">
+          {/* Stays just above the tab bar, so it can always be reached however tall the phone is. Small phones have it beside the spin count instead. */}
+          {showSpin && (
+            <div className={cn("sticky bottom-[calc(var(--tabs)+0.75rem)] z-10 mt-3 w-full max-w-sm lg:hidden", kid && options.length > 0 && "short:hidden")}>
               <SpinButton canSpin={canSpin} spinning={spinning} label={spinLabel} onClick={() => wheelRef.current?.spin()} testId="button-spin-mobile" />
             </div>
           )}
@@ -381,11 +396,11 @@ export default function SpinPage({ me }: { me: Me }) {
       <Dialog open={!!result} onOpenChange={(o) => { if (!o && !busy) closeReveal(); }}>
         <DialogContent className="overflow-hidden p-0 sm:max-w-sm" data-testid="spin-result">
           <div className={cn("px-6 pb-6 pt-8 text-center", isGood ? "bg-gradient-to-b from-reward-soft to-card" : `bg-gradient-to-b from-muted to-card`)}>
-            <div className={cn("mx-auto mb-4 flex h-16 w-16 animate-pop-in items-center justify-center rounded-3xl", isGood ? "bg-reward text-amber-950" : "bg-card text-foreground shadow-sm")}>
+            <div className={cn("mx-auto mb-4 flex h-16 w-16 animate-pop-in items-center justify-center rounded-3xl", isGood ? "bg-reward text-amber-950" : "bg-card text-foreground shadow-sm ring-1 ring-foreground/10")}>
               {isGood ? <Gift className="h-8 w-8" /> : type === "fighting" ? <Flame className="h-8 w-8" /> : <Brush className="h-8 w-8" />}
             </div>
             <DialogHeader className="space-y-1 text-center">
-              <DialogTitle className="text-center text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+              <DialogTitle className="pr-0 text-center text-sm font-semibold uppercase tracking-wider text-muted-foreground">
                 {isGood ? (isChild ? "You won" : `${kid?.name} won`) : type === "fighting" ? "Big Bad consequence" : "Bad consequence"}
               </DialogTitle>
               <DialogDescription className="sr-only">The result of this spin</DialogDescription>
@@ -402,14 +417,14 @@ export default function SpinPage({ me }: { me: Me }) {
           <div className="grid gap-3 px-6 pb-6">
             {isChild ? (
               <div className="grid grid-cols-2 gap-2">
-                <Button variant="outline" size="lg" onClick={() => result && respin.mutate(result.spinId)} disabled={busy} data-testid="button-ask-respin">Ask for a respin</Button>
+                <Button variant="outline" size="lg" onClick={() => result && respin.mutate(result.spinId)} disabled={busy} data-testid="button-ask-respin">Ask to spin again</Button>
                 <Button size="lg" onClick={() => result && request.mutate(result.spinId)} disabled={busy} data-testid="button-accept-consequence">
-                  {request.isPending ? "Sending…" : "Send to my parent"}
+                  {request.isPending ? "Asking…" : "Ask for it"}
                 </Button>
               </div>
             ) : (
               <>
-                <div className="grid gap-1.5 text-left">
+                <div className="grid gap-2 text-left">
                   <Label htmlFor="keep-reason">What for? <span className="font-normal text-muted-foreground">(optional{kid?.childUserId ? `, ${kid.name} will see it` : ""})</span></Label>
                   <Input id="keep-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder={isGood ? "e.g. Great week at school" : "e.g. Didn't listen at bedtime"} data-testid="input-keep-reason" />
                 </div>
@@ -422,7 +437,7 @@ export default function SpinPage({ me }: { me: Me }) {
               </>
             )}
             <p className="text-center text-xs text-muted-foreground">
-              {isChild ? "This prize is locked in. Send it now or later, or ask your parent for a respin." : `Keep it adds it to ${kid?.name}'s to-dos.`}
+              {isChild ? "This prize is saved. You can ask your parent for it now or later." : `Keep it adds it to ${kid?.name}'s to-dos.`}
             </p>
           </div>
           )}
