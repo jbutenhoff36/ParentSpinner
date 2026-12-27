@@ -217,7 +217,7 @@ export function KidPhotoDialog({
       <DialogContent className="sm:max-w-sm" data-testid="dialog-kid-photo">
         <DialogHeader className="items-center text-center">
           <KidAvatar name={kid.name} avatar={kid.avatar} className={`mb-2 h-56 w-56 text-7xl ring-4 sm:h-64 sm:w-64 ${square ? "rounded-[2rem]" : ""}`} />
-          <DialogTitle className="text-center text-2xl">{kid.name}</DialogTitle>
+          <DialogTitle className="pr-0 text-center text-2xl">{kid.name}</DialogTitle>
           <DialogDescription className="text-center">
             {kid.goodDayCount} good day{kid.goodDayCount === 1 ? "" : "s"} · {kid.earnedSpins} spin{kid.earnedSpins === 1 ? "" : "s"} ready
           </DialogDescription>
@@ -227,7 +227,7 @@ export function KidPhotoDialog({
             {actions.map((a) => (
               <Button
                 key={a.label} variant={a.destructive ? "ghost" : "outline"} data-testid={a.testId}
-                className={a.destructive ? "justify-start text-destructive hover:text-destructive" : "justify-start"}
+                className={a.destructive ? "text-destructive hover:text-destructive" : undefined}
                 onClick={a.onClick}
               >
                 <a.icon /> {a.label}

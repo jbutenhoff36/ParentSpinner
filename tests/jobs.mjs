@@ -76,9 +76,9 @@ const JOBS = {
     await p.getByRole("heading", { name: "Add your kids" }).waitFor();
     await p.t("button-guide-next").click();
     await p.b("Fewer days").click();
-    await p.t("button-save-goal").click();
-    await p.sees(/now earns a spin/);
     await p.t("button-guide-next").click();
+    await p.sees(/now earns a spin/);
+    await p.getByRole("heading", { name: "Make the wheels yours" }).waitFor();
     await p.t("button-guide-next").click();
     await p.t("button-guide-back").click();
     await p.getByRole("heading", { name: "Make the wheels yours" }).waitFor();
@@ -111,7 +111,7 @@ const JOBS = {
     await p.waitForTimeout(800);
     await p.lacks("Hi Riley!");
     await p.goto(base + "/login");
-    if (!(await p.t("input-kid-family-code").isVisible().catch(() => false))) await p.t("button-kid-signin").click();
+    if (!(await p.t("input-kid-family-code").isVisible().catch(() => false))) await p.t("role-child").click();
     await p.t("input-kid-family-code").fill(f.me.joinCode);
     await p.t(`kid-signin-${added.id}`).click();
     await p.t("input-kid-signin-pin").fill("9999");

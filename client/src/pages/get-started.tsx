@@ -1,13 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Brush, CalendarCheck, Check, Flame, Gift, Plus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { KidAvatar } from "@/components/kid-avatar";
 import { KidFormDialog } from "@/components/kid-dialogs";
 import { InviteCard } from "@/components/invite-card";
 import { FamilyCard } from "@/components/family-card";
-import { ShareInviteButton } from "@/components/share-invite";
 import { useWheelBalance } from "@/components/wheel-balance";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { GoalCard, WheelsEditor } from "@/pages/setup";
@@ -49,6 +48,8 @@ export default function GetStartedPage({ me }: { me: Me }) {
   const i = Math.min(steps.length, Math.max(1, Math.trunc(asked))) - 1;
   const [warn, setWarn] = useState(false);
   const balance = useWheelBalance();
+  const { goodDaysRequired, data: config } = useConfig();
+  const goal = useRef<number | null>(null);
   const step = steps[i];
   const last = i === steps.length - 1;
 
@@ -65,7 +66,21 @@ export default function GetStartedPage({ me }: { me: Me }) {
     setLocation(n === 0 ? "/get-started" : `/get-started?step=${n + 1}`);
     window.scrollTo({ top: 0 });
   };
+  const saveGoal = useMutation({
+    mutationFn: (n: number) => apiRequest("POST", "/api/config", { goodDaysRequired: n }),
+    onSuccess: (_r, n) => {
+      qc.invalidateQueries({ queryKey: ["/api/config"] });
+      qc.invalidateQueries({ queryKey: ["/api/children"] });
+      toast({ title: "Saved", description: `Every ${n} good day${n === 1 ? "" : "s"} now earns a spin.` });
+      go(i + 1);
+    },
+    onError: (e) => toast({ title: "Couldn't save", description: errorMessage(e), variant: "destructive" }),
+  });
   const next = () => {
+    if (step.id === "goal" && config && goal.current != null && goal.current !== goodDaysRequired) {
+      saveGoal.mutate(goal.current);
+      return;
+    }
     if (!last) {
       go(i + 1);
       return;
@@ -90,7 +105,7 @@ export default function GetStartedPage({ me }: { me: Me }) {
               type="button" onClick={() => go(n)} aria-current={n === i ? "step" : undefined} aria-label={s.title}
               className="flex h-11 w-full items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className={cn("block h-2 w-full rounded-full transition-colors", n <= i ? "bg-primary" : "bg-muted")} />
+              <span className={cn("block h-2 w-full rounded-full transition-colors", n <= i ? "bg-primary" : "bg-foreground/20")} />
             </button>
           </li>
         ))}
@@ -98,7 +113,7 @@ export default function GetStartedPage({ me }: { me: Me }) {
 
       {step.id === "how" && <HowItWorks me={me} />}
       {step.id === "kids" && <KidsStep />}
-      {step.id === "goal" && <GoalStep />}
+      {step.id === "goal" && <GoalStep onPick={(n) => { goal.current = n; }} />}
       {step.id === "wheels" && <WheelsStep />}
       {step.id === "invite" && <InviteStep me={me} />}
 
@@ -109,7 +124,7 @@ export default function GetStartedPage({ me }: { me: Me }) {
             <ArrowLeft /> Back
           </Button>
         )}
-        <Button size="lg" className="ml-auto min-w-0 px-5 md:px-8" onClick={next} disabled={finish.isPending} data-testid="button-guide-next">
+        <Button size="lg" className="ml-auto min-w-0 px-5 md:px-8" onClick={next} disabled={finish.isPending || saveGoal.isPending} data-testid="button-guide-next">
           {last ? <>Finish setup <Check /></> : <>Next: {steps[i + 1].title} <ArrowRight /></>}
         </Button>
       </div>
@@ -124,15 +139,15 @@ export default function GetStartedPage({ me }: { me: Me }) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel
+            <AlertDialogCancel className="rounded-full" onClick={() => finish.mutate()} data-testid="button-finish-anyway">
+              Finish anyway
+            </AlertDialogCancel>
+            <AlertDialogAction
               className="rounded-full"
               onClick={() => go(steps.findIndex((s) => s.id === "wheels"))}
               data-testid="button-even-out"
             >
               Even them out
-            </AlertDialogCancel>
-            <AlertDialogAction className="rounded-full" onClick={() => finish.mutate()} data-testid="button-finish-anyway">
-              Finish anyway
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -238,13 +253,13 @@ function KidsStep() {
   );
 }
 
-function GoalStep() {
+function GoalStep({ onPick }: { onPick: (n: number) => void }) {
   return (
     <div>
       <StepHeader title="How many good days earn a spin?">
         Start small so kids get an early win. Most families like 3 to 7. You can change it any time.
       </StepHeader>
-      <GoalCard />
+      <GoalCard onPick={onPick} />
     </div>
   );
 }
@@ -254,7 +269,6 @@ function WheelsStep() {
     <div>
       <StepHeader title="Make the wheels yours">
         We filled each wheel with ideas to start. Swap in rewards your kids love and consequences that fit your house.
-        <span className="mt-2 block font-semibold text-foreground">Tip: keep the same number on the Good and Bad wheels so it feels fair.</span>
       </StepHeader>
       <WheelsEditor />
     </div>
@@ -265,24 +279,12 @@ function InviteStep({ me }: { me: Me }) {
   return (
     <div>
       <StepHeader title="Bring in the family">
-        Send an invite by text, email, Messenger or anything else on your phone. This step is optional, and you can always
-        do it later from Home or Setup.
+        Share a code by text, email or any app you use. This step is optional, and the codes stay in Setup.
       </StepHeader>
-      <InviteShareButtons me={me} />
       <div className="space-y-4">
         <InviteCard me={me} />
         <FamilyCard />
       </div>
-    </div>
-  );
-}
-
-function InviteShareButtons({ me }: { me: Me }) {
-  const { data } = useQuery<{ guardianCode: string }>({ queryKey: ["/api/family"] });
-  return (
-    <div className="mb-6 grid gap-3 sm:grid-cols-2" data-testid="guide-share">
-      <ShareInviteButton kind="kid" code={me.joinCode || ""} label="Invite my kids" size="lg" className="h-14" />
-      <ShareInviteButton kind="parent" code={data?.guardianCode || ""} label="Invite a parent" size="lg" variant="outline" className="h-14" />
     </div>
   );
 }

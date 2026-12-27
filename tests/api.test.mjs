@@ -2,7 +2,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { Client, makeFamily, unique, dayKey, PARENT_PASSWORD } from "./support/client.mjs";
+import { Client, makeFamily, dayKey, unique, dayKey, PARENT_PASSWORD } from "./support/client.mjs";
 import { openMailbox, confirmEmail, codeIn, linksIn, tokenIn } from "./support/mailbox.mjs";
 
 const BASE = process.env.BASE_URL || "http://127.0.0.1:5055";
@@ -131,6 +131,15 @@ test("a new family's recap counts from the day they started, not the 1st", async
   const recap = (await parent.get("/api/recap")).body;
   assert.equal(recap.daysCounted, 1);
   assert.equal(recap.family.allBadFreeDays, 1);
+});
+
+test("good days marked from before a kid was added count in the recap", async () => {
+  const { parent, kids } = await makeFamily(BASE);
+  const now = new Date();
+  const back = new Date(now.getTime() - 2 * 864e5);
+  if (back.getMonth() !== now.getMonth()) return; // the days would be in last month
+  await parent.ok("POST", `/api/children/${kids[0].id}/goodday`, { day: dayKey(back) });
+  assert.equal((await parent.get("/api/recap")).body.daysCounted, 3);
 });
 
 test("a Bad spin a parent gives counts as a bad day in the recap, until it is taken back", async () => {

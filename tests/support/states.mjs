@@ -50,7 +50,7 @@ export function states({ fam, code, robin, alex, won, quiet }) {
     ["login", "out", "/login"],
     ["login-typing", "out", "/login", (p) => p.getByLabel(/^(Password|Password or PIN)/).first().click(), { keyboard: true }],
     ["login-wrong", "out", "/login", async (p) => { await p.getByLabel(/username|email/i).first().fill("nobody-here"); await p.getByLabel(/^Password/).first().fill("not-the-password"); await p.getByTestId("button-login").click(); await p.getByTestId("text-auth-error").waitFor(); }],
-    ["kid-signin", "out", "/login", async (p) => { await p.getByTestId("button-kid-signin").click(); await p.getByTestId("input-kid-family-code").fill(code); await p.getByTestId(`kid-signin-${robin.id}`).click(); }],
+    ["kid-signin", "out", "/login", async (p) => { await p.getByTestId("role-child").click(); await p.getByTestId("input-kid-family-code").fill(code); await p.getByTestId(`kid-signin-${robin.id}`).click(); }],
     ["signup-parent", "out", "/login", signUp],
     ["signup-kid", "out", "/login", async (p) => { await signUp(p); await p.getByTestId("role-child").click(); await p.getByTestId("input-parent-code").fill(code); await p.getByText("Found").waitFor().catch(() => {}); }],
     ["forgot", "out", "/forgot"],

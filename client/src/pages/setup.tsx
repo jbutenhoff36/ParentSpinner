@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Gift, Brush, Flame, Plus, Trash2, Check, Pencil, X, Compass } from "lucide-react";
+import { Gift, Brush, Flame, Plus, Trash2, Check, Pencil, X, Compass, SlidersHorizontal, Users, UserRound } from "lucide-react";
 import type { Consequence } from "@shared/schema";
 import { PageHeader } from "@/components/app-shell";
 import { InviteCard } from "@/components/invite-card";
@@ -10,6 +10,7 @@ import { FamilyGoalCard } from "@/components/family-goal";
 import { NotificationsSetting, NotifyPrefs } from "@/components/notifications-card";
 import { RecoveryEmail } from "@/components/recovery-email";
 import { DeleteAccountDialog } from "@/components/delete-account";
+import { WheelIcon } from "@/components/wheel-icon";
 import { WheelBalanceNotice } from "@/components/wheel-balance";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +21,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { errorMessage, useConfig, TYPE_META, TYPE_HELP, type ConsequenceType, type Me, type Providers } from "@/lib/api";
 import { choiceKeys, choiceTab } from "@/lib/choice-keys";
+import { scrollToSection } from "@/lib/open-link";
 import { useUndoRemove } from "@/hooks/use-undo-remove";
 import { cn } from "@/lib/utils";
 
@@ -29,21 +31,46 @@ const ICONS: Record<ConsequenceType, typeof Gift> = { good: Gift, bad: Brush, fi
 
 export default function SetupPage({ me }: { me: Me }) {
   return (
-    <div className="mx-auto max-w-3xl space-y-6 md:space-y-8">
+    <div>
       <PageHeader
-        eyebrow="Setup" title="Your family's rules"
+        title="Setup"
         action={<Button variant="outline" size="sm" asChild data-testid="button-setup-guide"><Link href="/get-started"><Compass /> Setup guide</Link></Button>}
       />
-      <WheelsEditor />
-      <GoalCard />
-      <TradeCard />
-      <FamilyGoalCard />
-      <FamilyCard />
-      <InviteCard me={me} />
-      <AccountCard me={me} />
+      <div className="lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <nav aria-label="Parts of Setup" className="mb-4 grid grid-cols-4 gap-1.5 lg:sticky lg:top-[calc(var(--header)+1.5rem)] lg:grid-cols-1" data-testid="setup-jump">
+          {PARTS.map((p) => (
+            <a
+              key={p.id} href={`#${p.id}`} onClick={(e) => { e.preventDefault(); scrollToSection(p.id, false); }}
+              className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl border bg-card px-1 py-1.5 text-xs font-semibold hover:bg-muted lg:flex-row lg:justify-start lg:gap-2.5 lg:px-3 lg:text-sm"
+            >
+              <p.icon className="h-4 w-4 text-primary" aria-hidden="true" /> {p.label}
+            </a>
+          ))}
+        </nav>
+        <div className="space-y-4 md:space-y-6">
+          <div id="setup-wheels" tabIndex={-1} className="outline-none"><WheelsEditor /></div>
+          <div id="setup-rules" tabIndex={-1} className="space-y-4 outline-none md:space-y-6">
+            <GoalCard />
+            <TradeCard />
+            <FamilyGoalCard />
+          </div>
+          <div id="setup-family" tabIndex={-1} className="space-y-4 outline-none md:space-y-6">
+            <InviteCard me={me} />
+            <FamilyCard />
+          </div>
+          <div id="setup-account" tabIndex={-1} className="outline-none"><AccountCard me={me} /></div>
+        </div>
+      </div>
     </div>
   );
 }
+
+const PARTS = [
+  { id: "setup-wheels", label: "Wheels", icon: WheelIcon },
+  { id: "setup-rules", label: "Rules", icon: SlidersHorizontal },
+  { id: "setup-family", label: "Family", icon: Users },
+  { id: "setup-account", label: "Account", icon: UserRound },
+];
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
@@ -93,7 +120,7 @@ export function WheelsEditor() {
   });
 
   return (
-    <Section title="Wheels" description="What can land on each wheel. Changes show up on the next spin. We recommend the same number of Good and Bad.">
+    <Section title="Wheels" description="What can land on each wheel. Changes show up on the next spin.">
       <div className="mb-4 grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1" role="tablist" aria-label="Which wheel" onKeyDown={choiceKeys}>
         {(["good", "bad", "fighting"] as ConsequenceType[]).map((t, i) => {
           const Icon = ICONS[t];
@@ -148,8 +175,8 @@ export function WheelsEditor() {
       <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (newText.trim()) add.mutate(); }}>
         <Input
           value={newText} onChange={(e) => setNewText(e.target.value)} maxLength={200}
-          placeholder={type === "good" ? "Add a reward, like Movie night" : type === "bad" ? "Add a consequence, like Fold laundry" : "Add a big consequence, like No screens today"}
-          aria-label="New item" data-testid="input-new-consequence"
+          placeholder={type === "good" ? "New reward" : type === "bad" ? "New consequence" : "New big consequence"}
+          aria-label={type === "good" ? "New reward" : type === "bad" ? "New consequence" : "New big consequence"} data-testid="input-new-consequence"
         />
         <Button type="submit" disabled={!newText.trim() || add.isPending || list.length >= 50} data-testid="button-add-consequence">
           <Plus /> Add
@@ -160,12 +187,14 @@ export function WheelsEditor() {
   );
 }
 
-export function GoalCard() {
+/** In the setup guide there is no Save button: Next saves the number, so the guide can't lose it. */
+export function GoalCard({ onPick }: { onPick?: (n: number) => void } = {}) {
   const { toast } = useToast();
   const qc = useQueryClient();
   const { goodDaysRequired, data } = useConfig();
   const [goal, setGoal] = useState(goodDaysRequired);
   useEffect(() => setGoal(goodDaysRequired), [goodDaysRequired]);
+  useEffect(() => onPick?.(goal), [goal]);
   const save = useMutation({
     mutationFn: (n: number) => apiRequest("POST", "/api/config", { goodDaysRequired: n }),
     onSuccess: (_r, n) => {
@@ -184,9 +213,9 @@ export function GoalCard() {
           <Button variant="ghost" size="icon" onClick={() => setGoal(Math.min(30, goal + 1))} aria-label="More days">+</Button>
         </div>
         <span className="text-muted-foreground">good days</span>
-        <Button className="ml-auto" disabled={goal === goodDaysRequired || !data || save.isPending} onClick={() => save.mutate(goal)} data-testid="button-save-goal">
+        {!onPick && <Button className="ml-auto" disabled={goal === goodDaysRequired || !data || save.isPending} onClick={() => save.mutate(goal)} data-testid="button-save-goal">
           Save
-        </Button>
+        </Button>}
       </div>
       {goal < goodDaysRequired && (
         <p className="mt-3 text-sm text-muted-foreground">Kids who already have {goal} or more good days will get their spin right away.</p>
@@ -279,12 +308,12 @@ function AccountCard({ me }: { me: Me }) {
       <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); setPw.mutate(); }}>
         <p className="font-semibold">{me.hasPassword ? "Change password" : "Add a password"}</p>
         {me.hasPassword && (
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="pw-current">Current password</Label>
             <PasswordInput id="pw-current" what="current password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
           </div>
         )}
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="pw-new">New password</Label>
           <PasswordInput id="pw-new" what="new password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} placeholder="At least 8 characters" />
         </div>

@@ -1,3 +1,4 @@
+import { LoadingCards } from "@/components/loading-cards";
 import { lazy, Suspense, useEffect } from "react";
 import { Switch, Route, Redirect, useLocation } from "wouter";
 import NotFound from "@/pages/not-found";
@@ -28,7 +29,7 @@ function PageLoading() {
   return (
     <div role="status" aria-label="Loading" className="space-y-4">
       <div className="h-9 w-2/3 animate-pulse rounded-xl bg-muted" />
-      <div className="surface h-64 animate-pulse" />
+      <LoadingCards rows={3} />
     </div>
   );
 }

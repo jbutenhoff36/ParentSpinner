@@ -45,7 +45,7 @@ const measure = ({ top, bottom, atTop, atEnd }) => {
     .map((el) => ({ el, r: el.getBoundingClientRect() })).filter(({ r }) => r.width > 1 && r.height > 1);
   const dialog = document.querySelector("[role=dialog][data-state=open],[role=alertdialog][data-state=open]");
   const menu = document.querySelector("[role=menu][data-state=open]");
-  const floating = [dialog, menu, document.querySelector("[data-testid=card-page-tip]"), document.querySelector("li[role=status][data-state=open]")].filter(Boolean);
+  const floating = [dialog, menu, document.querySelector("li[role=status][data-state=open]")].filter(Boolean);
   for (const f of floating) {
     const r = f.getBoundingClientRect();
     if (r.top < top) bad.push(`"${say(f)}" starts ${Math.round(top - r.top)}px under the top bar`);
@@ -71,7 +71,7 @@ const measure = ({ top, bottom, atTop, atEnd }) => {
       if (last > n.top - 8) bad.push(`the end of the page is ${Math.round(last - n.top + 8)}px too low, behind the tab bar`);
       if (document.documentElement.scrollHeight > H + 1 && n.top - last > 48) bad.push(`${Math.round(n.top - last)}px of empty space above the tab bar at the end of the page`);
     }
-    const spin = document.querySelector("[data-testid=button-spin-mobile]");
+    const spin = [...document.querySelectorAll("[data-testid=button-spin-mobile],[data-testid=button-spin-inline]")].find(seen);
     if (spin && atTop && !dialog) {
       info.spinToTabs = Math.round(n.top - spin.getBoundingClientRect().bottom);
       if (info.spinToTabs < 0) bad.push("the Spin button is behind the tab bar");
