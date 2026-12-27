@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { Home, ListChecks, Settings2, LogOut, Copy, ChevronDown, Download, Share2, Bell, BarChart3, Lightbulb } from "lucide-react";
+import { useDoneClaims } from "@/components/did-it";
 import { NotificationsDialog } from "@/components/notifications-card";
 import { PageTips, useTipOpen, useTipsChange } from "@/components/quick-tips";
 import { useAssignedSpins } from "@/components/assigned-spins";
@@ -34,6 +35,7 @@ function useNav(me: Me): NavItem[] {
   const { data: bonusAsks = [] } = useBonusRequests(isParent);
   const { data: respinAsks = [] } = useRespinRequests(isParent);
   const { data: tradeAsks = [] } = useTradeRequests(isParent);
+  const claims = useDoneClaims(isParent);
   const { data: children = [] } = useChildren();
   const { data: pending = [] } = useQuery<PendingConsequence[]>({ queryKey: ["/api/pending"] });
   const { data: mine = [] } = useQuery<SpinRequest[]>({ queryKey: ["/api/spinrequests/mine"], enabled: !isParent, refetchInterval: 15000 });
@@ -42,7 +44,7 @@ function useNav(me: Me): NavItem[] {
   const todos = pending.filter((p) => !p.completed && !hidden.has(p.id)).length;
   if (isParent) {
     return [
-      { href: "/", label: "Home", icon: Home, badge: approvals.length + bonusAsks.length + respinAsks.length + tradeAsks.length, badgeTone: "bg-rose-600", testId: "nav-home" },
+      { href: "/", label: "Home", icon: Home, badge: approvals.length + bonusAsks.length + respinAsks.length + tradeAsks.length + claims.length, badgeTone: "bg-rose-600", testId: "nav-home" },
       { href: "/spin", label: "Spin", icon: WheelIcon, testId: "nav-spin" },
       { href: "/todos", label: "To-dos", icon: ListChecks, badge: todos, badgeTone: "bg-primary text-primary-foreground", testId: "nav-todos" },
       { href: "/setup", label: "Setup", icon: Settings2, testId: "nav-setup" },

@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual
 import { promisify } from "util";
 import { WebSocketServer, WebSocket } from "ws";
 import { nanoid } from "nanoid";
-import { and, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { sendPush, pushPublicKey } from "./push";
 import { buildRecap, hasActivity, monthKeyOf, shiftMonth, dayKeyOf } from "./recap";
 import { NOTIFY_CATEGORIES, type NotifyCategory } from "@shared/notify";
@@ -342,6 +342,9 @@ type NoticeType = "info" | "success" | "warning" | "spin" | "goodDay";
 
 /** Where a parent answers requests: the "Needs your OK" list on Home. */
 const NEEDS_OK_URL = "/#needs-ok";
+
+/** How often one kid's "I did it" can alert the parents, so tapping it on and off can't flood a phone. */
+const didItLimit = rateLimiter(12, 60 * 60 * 1000, "That's a lot of taps. Please wait a bit, or tell your parent.");
 
 /** Tells a user something: live in the open app, and as a phone notification. Tapping it opens url. */
 function notifyUser(
@@ -1637,8 +1640,45 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
 
   app.post("/api/pending/:id/complete", requireParent, wrap(async (req, res) => {
     const p = await loadPending(req.user!, parseId(req.params.id));
-    await storage.completePending(p.id);
+    const first = await storage.completePending(p.id);
+    if (first && p.kidDoneAt) {
+      const child = await storage.getChildProfile(p.childId);
+      notifyUser(child?.childUserId, "Checked off! ✓", `Your parent agreed "${p.text}" is done.`, "success", "/todos", "prizes");
+    }
     res.json({ message: "Marked complete" });
+  }));
+
+  // A kid says a chore is done. It stays on the list until a parent agrees (complete) or says "Not yet".
+  app.post("/api/pending/:id/did-it", requireChild, wrap(async (req, res) => {
+    const p = await loadPending(req.user!, parseId(req.params.id));
+    if (p.type === "good") throw new HttpError(400, "Only a parent can check off a prize");
+    didItLimit.check(String(req.user!.id));
+    const [updated] = await db.update(pendingConsequences).set({ kidDoneAt: new Date(), sentBackAt: null })
+      .where(and(eq(pendingConsequences.id, p.id), eq(pendingConsequences.completed, false), isNull(pendingConsequences.kidDoneAt))).returning();
+    if (!updated) throw new HttpError(409, "Your parent already knows about this one");
+    didItLimit(String(req.user!.id));
+    const child = await loadChild(req.user!, p.childId);
+    void notifyParents(child.userId, `${child.name} says it's done`, `"${p.text}". Tap to answer Done or Not yet.`, "success", NEEDS_OK_URL, "requests");
+    res.json(updated);
+  }));
+
+  // The kid tapped it by mistake.
+  app.post("/api/pending/:id/did-it/undo", requireChild, wrap(async (req, res) => {
+    const p = await loadPending(req.user!, parseId(req.params.id));
+    const [updated] = await db.update(pendingConsequences).set({ kidDoneAt: null })
+      .where(and(eq(pendingConsequences.id, p.id), eq(pendingConsequences.completed, false), isNotNull(pendingConsequences.kidDoneAt))).returning();
+    if (!updated) throw new HttpError(409, "Your parent already answered this one");
+    res.json(updated);
+  }));
+
+  app.post("/api/pending/:id/not-yet", requireParent, wrap(async (req, res) => {
+    const p = await loadPending(req.user!, parseId(req.params.id));
+    const [updated] = await db.update(pendingConsequences).set({ kidDoneAt: null, sentBackAt: new Date() })
+      .where(and(eq(pendingConsequences.id, p.id), eq(pendingConsequences.completed, false), isNotNull(pendingConsequences.kidDoneAt))).returning();
+    if (!updated) throw new HttpError(409, "This was already answered");
+    const child = await loadChild(req.user!, p.childId);
+    notifyUser(child.childUserId, "Not done yet", `Your parent says "${p.text}" needs a bit more. Finish it, then tap I did it again.`, "warning", "/todos", "prizes");
+    res.json(updated);
   }));
 
   app.delete("/api/pending/:id", requireParent, wrap(async (req, res) => {
