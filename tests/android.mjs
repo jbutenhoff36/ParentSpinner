@@ -67,9 +67,11 @@ for (const nav of ["threebutton", "gestural"]) {
       await page.waitForFunction(() => !document.querySelector(".animate-pulse"), null, { timeout: 20_000 }).catch(() => {});
       if (act) await act(page);
       if (opts.keyboard) {
-        await wait(800); // the page first settles around the box
-        // A real tap, so the phone's own keyboard comes up.
-        const b = await page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]; });
+        // A real tap, so the phone's own keyboard comes up. It waits until the page has stopped moving, or the tap lands beside the box.
+        const at = () => page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]; });
+        await wait(800);
+        let b = await at();
+        for (let i = 0, still = 0; i < 20 && still < 3; i++) { await wait(200); const n = await at(); still = Math.abs(n[1] - b[1]) < 1 ? still + 1 : 0; b = n; }
         sh(`input tap ${Math.round(b[0])} ${Math.round(b[1])}`);
         await wait(1500);
       }

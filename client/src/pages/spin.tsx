@@ -443,7 +443,7 @@ export default function SpinPage({ me }: { me: Me }) {
           <div className="grid gap-3 px-6 pb-6">
             {isChild ? (
               <>
-              <p className="text-center text-sm text-muted-foreground">Want it? Tap Keep it. If you ask to spin again and your parent says yes, you give this one back.</p>
+              <p className="text-center text-sm text-muted-foreground">Keep it, or ask to spin again and give this one back. It's saved, so you can choose later.</p>
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="outline" size="lg" onClick={() => result && respin.mutate(result.spinId)} disabled={busy} data-testid="button-ask-respin">Ask to spin again</Button>
                 <Button size="lg" onClick={() => result && request.mutate(result.spinId)} disabled={busy} data-testid="button-accept-consequence">
@@ -466,9 +466,11 @@ export default function SpinPage({ me }: { me: Me }) {
                 </div>
               </>
             )}
-            <p className="text-center text-xs text-muted-foreground">
-              {isChild ? "This prize is saved. You can ask your parent for it now or later." : lucky ? `Keep it, and nothing goes on ${kid?.name}'s list.` : `Keep it adds it to ${kid?.name}'s to-dos.`}
-            </p>
+            {!isChild && (
+              <p className="text-center text-xs text-muted-foreground">
+                {lucky ? `Keep it, and nothing goes on ${kid?.name}'s list.` : `Keep it adds it to ${kid?.name}'s to-dos.`}
+              </p>
+            )}
           </div>
           )}
         </DialogContent>

@@ -14,7 +14,18 @@ export function useMobileKeyboard() {
       clearTimeout(timer);
       timer = setTimeout(() => typing()?.scrollIntoView({ block: "center", inline: "nearest" }), wait);
     };
-    const focused = () => show(300);
+    // A box that is already in plain view stays where it is, so a page doesn't open part way down.
+    const focused = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const el = typing();
+        if (!el) return;
+        const box = el.getBoundingClientRect();
+        const top = window.visualViewport?.offsetTop ?? 0;
+        const bottom = top + (window.visualViewport?.height ?? window.innerHeight);
+        if (box.top < top + 72 || box.bottom > bottom - 24) el.scrollIntoView({ block: "center", inline: "nearest" });
+      }, 300);
+    };
     // Tells the page the keyboard is up, so the tab bar steps aside (index.css). Turning the phone starts over.
     let tallest = window.innerHeight;
     let width = window.innerWidth;
