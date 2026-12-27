@@ -1,0 +1,39 @@
+name: Pictures
+on:
+  push:
+    branches: ["claude/kidspin-pictures"]
+permissions:
+  contents: read
+jobs:
+  pics:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [android-buttons, android-swipe, iphone, small-android, tablet, laptop, wide]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:test@127.0.0.1:5432/postgres
+      SIZES: ${{ matrix.size }}
+      SMALL_DIR: small
+      STRICT: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --include=dev
+      - run: npm run build
+      - run: npm install --no-save playwright-core@1 axe-core@4
+      - run: tests/support/start.sh && mkdir -p small
+      - run: node tests/layout.mjs
+      - if: always()
+        run: for f in small/*.jpg; do echo "IMG $(basename $f) $(base64 -w0 $f)"; done
