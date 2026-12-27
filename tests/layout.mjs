@@ -54,7 +54,7 @@ const measure = ({ top, bottom, atTop, atEnd }) => {
   }
   const header = document.querySelector("header");
   if (!dialog && !menu) {
-    for (const { el, r } of boxes(header || document.body)) if ((header || atTop) && r.top < top - 1 && r.bottom > 0) { bad.push(`"${say(el)}" is under the top bar`); break; }
+    for (const { el, r } of boxes(header || document.body)) if (top && (header || atTop) && r.top < top - 1 && r.bottom > 0) { bad.push(`"${say(el)}" is under the top bar`); break; }
   }
   const nav = [...document.querySelectorAll("nav")].find((n) => getComputedStyle(n).position === "fixed" && n.offsetHeight);
   const info = {};
@@ -63,7 +63,7 @@ const measure = ({ top, bottom, atTop, atEnd }) => {
     const low = Math.max(...boxes(nav).map(({ r }) => r.bottom));
     info.tabs = Math.round(n.height); info.underTabs = Math.round(H - bottom - low);
     if (low > H - bottom + 0.5) bad.push(`the tab bar's words are ${Math.round(low - (H - bottom))}px under the bottom bar`);
-    if (H - bottom - low > 14) bad.push(`${Math.round(H - bottom - low)}px of empty space under the tab bar's words`);
+    if (!dialog && !menu && H - bottom - low > 14) bad.push(`${Math.round(H - bottom - low)}px of empty space under the tab bar's words`);
     const main = document.querySelector("main");
     if (main && atEnd && !dialog && !menu) {
       const last = Math.max(...boxes(main).map(({ r }) => r.bottom), ...[...main.querySelectorAll(".surface")].map((s) => s.getBoundingClientRect().bottom));
@@ -72,8 +72,11 @@ const measure = ({ top, bottom, atTop, atEnd }) => {
       if (document.documentElement.scrollHeight > H + 1 && n.top - last > 48) bad.push(`${Math.round(n.top - last)}px of empty space above the tab bar at the end of the page`);
     }
     const spin = document.querySelector("[data-testid=button-spin-mobile]");
-    if (spin && atTop && !dialog) { info.spinToTabs = Math.round(n.top - spin.getBoundingClientRect().bottom); }
-  } else if (atEnd && !dialog) {
+    if (spin && atTop && !dialog) {
+      info.spinToTabs = Math.round(n.top - spin.getBoundingClientRect().bottom);
+      if (info.spinToTabs < 0) bad.push("the Spin button is behind the tab bar");
+    }
+  } else if (atEnd && bottom && !dialog && !menu) {
     const last = Math.max(...boxes(document.body).map(({ r }) => r.bottom));
     if (last > H - bottom) bad.push(`the end of the page is ${Math.round(last - (H - bottom))}px under the bottom bar`);
   }
@@ -125,6 +128,8 @@ async function walk(phone) {
       }
     } catch (e) { problems++; line += `\n    PROBLEM: ${String(e).split("\n")[0].slice(0, 200)}`; }
     console.log(`${phone.name}/${name}${line}`);
+    if (opt.undo) await page.getByRole("button", { name: "Undo" }).click({ timeout: 5000 }).catch(() => {});
+    if (opt.undo) await page.waitForTimeout(500);
     await opt.after?.();
     await ctx.close();
   }

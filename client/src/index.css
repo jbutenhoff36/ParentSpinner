@@ -4,6 +4,12 @@
 
 @layer base {
   :root {
+    /* Space taken by the phone's own bars (clock at the top, buttons or swipe bar at the bottom). 0 on the web. */
+    --bar-top: env(safe-area-inset-top, 0px);
+    --bar-bottom: env(safe-area-inset-bottom, 0px);
+    /* The app's own header and phone tab bar, bars included. */
+    --header: calc(3.5rem + var(--bar-top));
+    --tabs: calc(4rem + max(var(--bar-bottom), 0.5rem));
     --background: 36 18% 90%;
     --foreground: 232 28% 14%;
     --card: 0 0% 100%;
@@ -85,6 +91,19 @@
 
   html {
     -webkit-tap-highlight-color: transparent;
+    /* Anything scrolled to stops below the header instead of under it. */
+    scroll-padding-top: calc(var(--header) + 0.5rem);
+  }
+  /* A phone on its side: keep clear of the camera cutout. */
+  #root {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  @media (min-width: 768px) {
+    :root {
+      --header: calc(4rem + var(--bar-top));
+      --tabs: 0px;
+    }
   }
   /* Big monitors: scale all text and spacing up a little so nothing looks tiny */
   @media (min-width: 1440px) {
@@ -115,7 +134,16 @@
     @apply text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground;
   }
   .pb-safe {
-    padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+    padding-bottom: max(var(--bar-bottom), 0.5rem);
+  }
+  /* Full screens without the app's header: keep clear of the phone's bars. */
+  .screen {
+    @apply min-h-[100dvh];
+    padding-top: calc(var(--bar-top) + 1.25rem);
+    padding-bottom: calc(var(--bar-bottom) + 1.5rem);
+  }
+  .max-h-screen-safe {
+    max-height: calc(100dvh - var(--bar-top) - var(--bar-bottom) - 1.5rem);
   }
 }
 

@@ -62,7 +62,7 @@ export const NotificationItem = ({ notification, onDismiss }: { notification: No
 
 export const NotificationCenter = ({ notifications, onDismiss }: { notifications: Notification[]; onDismiss: (id: string) => void }) => {
   return (
-    <div className="fixed top-3 inset-x-3 sm:inset-x-auto sm:right-4 sm:w-80 z-50 space-y-2 max-h-[80vh] overflow-y-auto" role="status" aria-live="polite">
+    <div className="fixed top-[calc(var(--bar-top)+0.75rem)] inset-x-3 sm:inset-x-auto sm:right-4 sm:w-80 z-50 space-y-2 max-h-[80vh] overflow-y-auto" role="status" aria-live="polite">
       {notifications.map(notification => (
         <NotificationItem key={notification.id} notification={notification} onDismiss={onDismiss} />
       ))}

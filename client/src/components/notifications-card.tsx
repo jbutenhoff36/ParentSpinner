@@ -47,7 +47,7 @@ export function NotificationsPrompt({ role }: { role: "parent" | "child" }) {
   };
 
   return (
-    <section className="surface relative mb-6 flex items-start gap-4 p-5 animate-rise" data-testid="card-push-prompt">
+    <section className="surface relative flex items-start gap-3 p-4 animate-rise" data-testid="card-push-prompt">
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-secondary text-secondary-foreground">
         <Bell className="h-5 w-5" aria-hidden="true" />
       </span>
@@ -168,7 +168,7 @@ export function NotifyPrefs({ me }: { me: Me }) {
 export function NotificationsDialog({ open, onOpenChange, me }: { open: boolean; onOpenChange: (o: boolean) => void; me: Me }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" data-testid="dialog-notifications">
+      <DialogContent className="sm:max-w-md" data-testid="dialog-notifications">
         <DialogHeader>
           <DialogTitle>Notifications</DialogTitle>
           <DialogDescription>Turn them on for this phone, then pick what you want to hear about.</DialogDescription>

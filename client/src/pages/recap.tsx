@@ -36,19 +36,35 @@ const STATS: { key: keyof Totals; label: string; icon: typeof Gift; tone: string
 ];
 
 function StatGrid({ totals, compact }: { totals: Totals; compact?: boolean }) {
+  // One kid among several: only what happened, in one line of small labels, instead of a wall of zeros.
+  if (compact) {
+    const some = STATS.filter((s) => totals[s.key] > 0);
+    if (some.length === 0) return <p className="text-sm text-muted-foreground">Nothing yet this month.</p>;
+    return (
+      <dl className="flex flex-wrap gap-1.5">
+        {some.map((s) => (
+          <div key={s.key} className="flex flex-row-reverse items-center gap-1.5 rounded-full border bg-card py-1 pl-1.5 pr-3 text-sm" data-testid={`stat-${s.key}`}>
+            <dt className="text-muted-foreground">{totals[s.key] === 1 ? s.label.replace(/s$/, "") : s.label}</dt>
+            <dd className="flex items-center gap-1.5 font-extrabold tabular-nums">
+              <span className={cn("flex h-7 w-7 items-center justify-center rounded-full", s.tone)}><s.icon className="h-4 w-4" aria-hidden="true" /></span>
+              {totals[s.key]}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
   return (
-    <dl className={cn("grid gap-2", compact ? "grid-cols-4" : "grid-cols-2 lg:grid-cols-4")}>
+    <dl className="grid grid-cols-2 gap-2 md:grid-cols-4">
       {STATS.map((s) => (
-        <div key={s.key} className={cn("relative flex min-w-0 flex-col-reverse justify-end rounded-2xl border bg-card", compact ? "p-2.5 text-center" : "min-h-16 py-3 pl-16 pr-3")} data-testid={`stat-${s.key}`}>
-          <dt className={cn("mt-1 text-xs text-muted-foreground", compact && "leading-tight")}>
-            {!compact && (
-              <span className={cn("absolute left-3 top-3 flex h-10 w-10 items-center justify-center rounded-xl", s.tone)}>
-                <s.icon className="h-5 w-5" aria-hidden="true" />
-              </span>
-            )}
+        <div key={s.key} className="relative flex min-h-16 min-w-0 flex-col-reverse justify-end rounded-2xl border bg-card py-3 pl-14 pr-2" data-testid={`stat-${s.key}`}>
+          <dt className="mt-1 text-xs text-muted-foreground">
+            <span className={cn("absolute left-2.5 top-3 flex h-10 w-10 items-center justify-center rounded-xl", s.tone)}>
+              <s.icon className="h-5 w-5" aria-hidden="true" />
+            </span>
             {s.label}
           </dt>
-          <dd className={cn("font-extrabold tabular-nums leading-none", compact ? "text-xl" : "text-2xl")}>{totals[s.key]}</dd>
+          <dd className="text-2xl font-extrabold tabular-nums leading-none">{totals[s.key]}</dd>
         </div>
       ))}
     </dl>
@@ -106,7 +122,6 @@ export default function RecapPage({ me }: { me: Me }) {
           </div>
         }
       >
-        {isParent ? "How the whole family did, and each kid." : "How your month went."}
       </PageHeader>
 
       {kids.length === 0 ? (
@@ -115,14 +130,14 @@ export default function RecapPage({ me }: { me: Me }) {
         </div>
       ) : (
         <div className="space-y-6">
-          <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-emerald-700 via-teal-700 to-sky-700 p-6 text-white shadow-xl shadow-emerald-500/20" data-testid="recap-hero">
+          <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-700 via-teal-700 to-sky-700 p-5 text-white shadow-xl shadow-emerald-500/20" data-testid="recap-hero">
             <Sun className="absolute -right-6 -top-6 h-36 w-36 text-white/10" aria-hidden="true" />
             <p className="relative text-sm font-semibold ">{isParent && kids.length > 1 ? "Days nobody got a Bad spin" : "Days with no Bad spins"}</p>
             <p className="relative mt-1 text-5xl font-extrabold tabular-nums" data-testid="text-bad-free-days">
-              {badFree}<span className="text-2xl font-bold"> / {days}</span>
+              {badFree}<span className="text-2xl font-bold"> of {days} days</span>
             </p>
             <p className="relative mt-2">
-              {days === 0 ? "This month hasn't started yet." : badFree === days ? "A perfect month so far. Amazing! 🎉" : badFree >= days * 0.75 ? "Great month. Keep it going!" : "Every Good day counts. Next month is a fresh start."}
+              {days === 0 ? "This month hasn't started yet." : badFree === days ? "A perfect month so far. Amazing! 🎉" : badFree >= days * 0.75 ? "Great month. Keep it going!" : recap.isCurrent ? "Every good day counts. Keep going!" : "Every good day counts. A new month is a fresh start."}
             </p>
           </section>
 
@@ -153,7 +168,7 @@ export default function RecapPage({ me }: { me: Me }) {
                 {k.totals.trades > 0 && (isParent ? kids.length === 1 : true) && (
                   <p className="mt-2 text-sm text-muted-foreground">{k.totals.prizesTraded} prizes traded in for {k.totals.trades} new spin{k.totals.trades === 1 ? "" : "s"}.</p>
                 )}
-                <div className="mt-4">
+                {(k.prizes.length > 0 || kids.length === 1) && <div className="mt-4">
                   {isParent ? <PrizesHeading under={kids.length > 1 ? "h4" : "h3"}>Prizes won</PrizesHeading> : <PrizesHeading under="h2">Prizes I won</PrizesHeading>}
                   {k.prizes.length === 0 ? (
                     <p className="text-sm text-muted-foreground">No Good spins this month{recap.isCurrent ? " yet" : ""}.</p>
@@ -166,7 +181,7 @@ export default function RecapPage({ me }: { me: Me }) {
                       ))}
                     </ul>
                   )}
-                </div>
+                </div>}
               </article>
             ))}
           </section>

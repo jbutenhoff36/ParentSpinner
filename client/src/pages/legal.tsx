@@ -27,8 +27,8 @@ function Contact() {
 
 function LegalLayout({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <main id="main" tabIndex={-1} className="min-h-[100dvh] px-5 py-8 outline-none">
-      <article className="surface mx-auto max-w-2xl p-6 md:p-10">
+    <main id="main" tabIndex={-1} className="screen px-3 outline-none sm:px-5">
+      <article className="surface mx-auto max-w-2xl p-5 md:p-10">
         <Link href="/" className="inline-flex items-center gap-2 min-h-11 text-sm font-semibold text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Back to {APP_NAME}
         </Link>

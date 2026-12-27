@@ -102,7 +102,7 @@ export function PageTips({ me }: { me: Me }) {
       aria-labelledby="page-tip-title"
       aria-live="polite"
       data-testid="card-page-tip"
-      className="fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-2xl border border-border bg-card p-4 shadow-xl md:bottom-6"
+      className="fixed inset-x-3 bottom-[calc(var(--tabs)+0.75rem)] z-40 mx-auto max-w-md rounded-2xl border border-border bg-card p-4 shadow-xl md:bottom-6"
     >
       <div className="flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">

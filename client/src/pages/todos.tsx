@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearch } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
-import { Check, Gift, Brush, Flame, X, PartyPopper, Hourglass } from "lucide-react";
+import { Check, Gift, Brush, Flame, PartyPopper, Hourglass, Trash2 } from "lucide-react";
 import type { PendingConsequence, SpinRequest } from "@shared/schema";
 import { PageHeader } from "@/components/app-shell";
 import { KidAvatar } from "@/components/kid-avatar";
@@ -81,7 +81,7 @@ export default function TodosPage({ me }: { me: Me }) {
     .filter((g) => g.items.length);
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-3xl">
       <PageHeader
         eyebrow={isParent ? "Earned from spins" : "Your list"}
         title={isParent ? "To-dos" : "My prizes and chores"}
@@ -89,7 +89,7 @@ export default function TodosPage({ me }: { me: Me }) {
       />
 
       {isParent && kids.length > 1 && (
-        <div className="mb-5 flex flex-wrap gap-2" role="radiogroup" aria-label="Show to-dos for" onKeyDown={choiceKeys}>
+        <div className="mb-4 flex flex-wrap gap-2" role="radiogroup" aria-label="Show to-dos for" onKeyDown={choiceKeys}>
           {[{ id: "all" as const, name: "Everyone" }, ...kids].map((k, i) => (
             <button
               key={k.id}
@@ -140,33 +140,33 @@ export default function TodosPage({ me }: { me: Me }) {
           </p>
         </div>
       ) : (
-        <div className="space-y-8" data-testid="pending-list">
+        <div className="space-y-5 md:space-y-6" data-testid="pending-list">
           {groups.map((g) => (
             <section key={g.type}>
-              <h2 className="eyebrow mb-3">{(isParent ? HEADING : KID_HEADING)[g.type]} · {g.items.length}</h2>
-              <ul className="space-y-3">
+              <h2 className="eyebrow mb-2">{(isParent ? HEADING : KID_HEADING)[g.type]} · {g.items.length}</h2>
+              <ul className="surface divide-y">
                 {g.items.map((item) => {
                   const Icon = ICON[item.type] || Gift;
                   const kid = kids.find((k) => k.id === item.childId);
                   return (
-                    <li key={item.id} className="surface flex flex-wrap items-center gap-x-4 gap-y-3 p-4" data-testid={`pending-item-${item.id}`}>
-                      <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl", TONE[item.type])}>
-                        <Icon className="h-6 w-6" aria-hidden="true" />
+                    <li key={item.id} className="flex items-center gap-3 py-2.5 pl-3.5 pr-2.5 md:py-3 md:pl-4" data-testid={`pending-item-${item.id}`}>
+                      <span className={cn("h-10 w-10 shrink-0 items-center justify-center rounded-xl", TONE[item.type], isParent ? "hidden sm:flex" : "flex")}>
+                        <Icon className="h-5 w-5" aria-hidden="true" />
                       </span>
-                      <div className="min-w-0 flex-1 basis-40">
+                      <div className="min-w-0 flex-1">
                         <p className="font-bold leading-snug [overflow-wrap:anywhere]">{item.text}</p>
-                        <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+                        <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
                           {isParent && kid && <><KidAvatar name={kid.name} avatar={kid.avatar} className="h-5 w-5 text-[0.625rem] ring-0" />{kidName(item.childId)} ·</>}
-                          {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
-                          {inTrade.has(item.id) && <span className="ml-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-secondary-foreground">In a trade</span>}
+                          <span>{formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}</span>
+                          {inTrade.has(item.id) && <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-secondary-foreground">In a trade</span>}
                         </p>
                       </div>
                       {isParent && (
-                        <div className="flex w-full items-center justify-end gap-2 border-t pt-3 sm:w-auto sm:border-0 sm:pt-0">
-                          <Button variant="ghost" size="sm" className="text-muted-foreground" aria-label={`Remove ${item.text}`} onClick={() => removeWithUndo(item.id, item.text)}>
-                            <X /> Remove
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Button variant="ghost" size="icon" className="text-muted-foreground" aria-label={`Remove ${item.text}`} title="Remove" onClick={() => removeWithUndo(item.id, item.text)}>
+                            <Trash2 />
                           </Button>
-                          <Button size="sm" aria-label={`Done: ${item.text}`} className="flex-1 bg-success sm:flex-none text-success-foreground hover:bg-success/90 shadow-success/30" onClick={() => act.mutate({ id: item.id, kind: "complete" })} disabled={act.isPending} data-testid={`button-complete-${item.id}`}>
+                          <Button aria-label={`Done: ${item.text}`} className="bg-success px-4 text-success-foreground shadow-success/30 hover:bg-success/90" onClick={() => act.mutate({ id: item.id, kind: "complete" })} disabled={act.isPending} data-testid={`button-complete-${item.id}`}>
                             <Check strokeWidth={3} /> Done
                           </Button>
                         </div>

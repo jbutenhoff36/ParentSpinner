@@ -88,7 +88,7 @@ export function AskBonusSpin({ className, variant = "outline", tone = "default" 
   return (
     <>
       <Button variant={variant} className={className} onClick={() => setOpen(true)} data-testid="button-ask-bonus">
-        <Sparkles /> Did something great? Ask for a bonus spin
+        <Sparkles /> Ask for a bonus spin
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md" data-testid="dialog-ask-bonus">

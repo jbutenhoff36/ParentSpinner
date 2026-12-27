@@ -258,7 +258,7 @@ function AccountCard({ me }: { me: Me }) {
       {providers?.google && (
         <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border p-4">
           <GoogleG />
-          <div className="flex-1">
+          <div className="min-w-0 flex-1 basis-52">
             <p className="font-semibold">Sign in with Google</p>
             <p className="text-sm text-muted-foreground">{me.googleLinked ? "Connected" : "Connect it so you can still get in if you forget your password."}</p>
           </div>
@@ -293,7 +293,7 @@ function AccountCard({ me }: { me: Me }) {
         </Button>
       </form>
       <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-destructive/40 p-4">
-        <div className="flex-1">
+        <div className="min-w-0 flex-1 basis-52">
           <p className="font-semibold">Delete account</p>
           <p className="text-sm text-muted-foreground">
             {me.parentId == null

@@ -54,7 +54,7 @@ export default function SignedIn() {
 
   if (isError && !me) {
     return (
-      <main className="mx-auto flex min-h-[100dvh] max-w-md items-center px-4">
+      <main className="mx-auto screen flex max-w-md items-center px-4">
         <LoadError className="w-full" onRetry={() => void refetch()} retrying={isFetching} />
       </main>
     );

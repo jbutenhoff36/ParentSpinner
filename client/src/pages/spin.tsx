@@ -4,7 +4,6 @@ import { useSearch } from "wouter";
 import { Sparkles, Hourglass, Lock, Gift, Brush, Flame } from "lucide-react";
 import type { Consequence, ChildProfile, SpinRequest } from "@shared/schema";
 import { PrizeWheel, type PrizeWheelHandle, type WheelSlice } from "@/components/ui/prize-wheel";
-import { PageHeader } from "@/components/app-shell";
 import { KidAvatar } from "@/components/kid-avatar";
 import { ProgressRing } from "@/components/progress-ring";
 import { ConfettiCelebration } from "@/components/ui/confetti-celebration";
@@ -206,15 +205,22 @@ export default function SpinPage({ me }: { me: Me }) {
   const isGood = result?.type === "good";
   const busy = accept.isPending || request.isPending || respin.isPending;
   const meta = TYPE_META[type];
+  const spinLabel = !kid ? "Pick a kid first"
+    : !options.length ? "This wheel is empty"
+    : lockedHere ? "Spin locked in"
+    : needsSpin && spinsLeft <= 0 ? (waiting > 0 ? "Waiting for a parent" : "No spins yet")
+    : !kidOwesSpin ? "No spins to do" : "Spin!";
 
   return (
     <div>
       <div aria-live="polite" className="sr-only">{announcement}</div>
-      <PageHeader eyebrow={isChild ? `Your ${meta.long}` : "Spin"} title={isChild ? (needsSpin ? "Spin to win" : "Uh-oh. Time to spin") : `${meta.long}`} />
+      <h1 className={cn("mb-3 text-2xl font-extrabold leading-tight md:mb-6 md:text-3xl", !isChild && "sr-only md:not-sr-only")}>
+        {isChild ? (needsSpin ? "Spin to win" : "Uh-oh. Time to spin") : meta.long}
+      </h1>
 
-      <div className="grid items-start gap-4 md:gap-8 md:grid-cols-[1fr_minmax(0,360px)] xl:grid-cols-[1fr_minmax(0,400px)] xl:gap-12">
+      <div className="grid items-start gap-3 md:gap-8 md:grid-cols-[1fr_minmax(0,360px)] xl:grid-cols-[1fr_minmax(0,400px)] xl:gap-12">
         {/* Controls */}
-        <div className="order-1 space-y-3 md:order-2 md:space-y-5">
+        <div className="order-1 min-w-0 space-y-2.5 md:order-2 md:space-y-5">
           {(!isChild || kidTypes.length > 1) && (
             <div className={cn("grid gap-1 rounded-2xl bg-muted p-1", (isChild ? kidTypes.length : 3) === 2 ? "grid-cols-2" : "grid-cols-3")} role="group" aria-label="Which wheel">
               {(isChild ? kidTypes : (["good", "bad", "fighting"] as ConsequenceType[])).map((t) => {
@@ -227,7 +233,7 @@ export default function SpinPage({ me }: { me: Me }) {
                     aria-pressed={type === t}
                     data-testid={`button-type-${t}`}
                     className={cn(
-                      "flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold transition-all",
+                      "flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition-all",
                       type === t ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
@@ -240,7 +246,7 @@ export default function SpinPage({ me }: { me: Me }) {
 
           {!isChild && (
             <div>
-              <p className="eyebrow mb-1.5" aria-hidden="true">Spin for</p>
+              <p className={cn("mb-1.5 font-bold", childId != null && "hidden md:block")} aria-hidden="true">Who is this spin for?</p>
               {kids.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Add a kid on the Home screen first.</p>
               ) : (
@@ -271,10 +277,10 @@ export default function SpinPage({ me }: { me: Me }) {
           )}
 
           {kid && (
-            <div className={cn("rounded-3xl p-3.5 md:p-5", needsSpin ? "bg-reward-soft" : meta.soft)} data-testid="card-spin-status">
+            <div className={cn("rounded-2xl px-3.5 py-2.5 md:rounded-3xl md:p-5", needsSpin ? "bg-reward-soft" : meta.soft)} data-testid="card-spin-status">
               {needsSpin ? (
-                <div className="flex items-center gap-4">
-                  <ProgressRing value={kid.goodDayCount} max={goal} size={64} stroke={6} label={`${kid.goodDayCount} of ${goal} good days`}>
+                <div className="flex items-center gap-3">
+                  <ProgressRing value={kid.goodDayCount} max={goal} size={48} stroke={5} label={`${kid.goodDayCount} of ${goal} good days`}>
                     <span className="text-lg font-extrabold tabular-nums">{kid.goodDayCount}</span>
                   </ProgressRing>
                   <div>
@@ -296,7 +302,7 @@ export default function SpinPage({ me }: { me: Me }) {
                 </div>
               ) : null}
               {lockedHere && locked && (
-                <div className="mt-4 rounded-2xl bg-card p-4" data-testid="card-locked-spin">
+                <div className="my-2 rounded-2xl bg-card p-3.5 md:p-4" data-testid="card-locked-spin">
                   <p className="text-sm text-muted-foreground"><Lock className="mr-1 inline h-4 w-4" />Your spin is locked in</p>
                   <p className="mt-0.5 text-lg font-extrabold leading-snug" data-testid="text-locked-prize">{locked.consequence.text}</p>
                   {locked.status === "respin_asked" ? (
@@ -311,9 +317,9 @@ export default function SpinPage({ me }: { me: Me }) {
               )}
               {needsSpin && spinsLeft <= 0 && waiting === 0 && !lockedHere && (
                 isChild
-                  ? <AskBonusSpin className="mt-4 h-auto w-full whitespace-normal py-3" />
+                  ? <AskBonusSpin className="my-2 h-auto min-h-11 w-full whitespace-normal py-2" />
                   : (
-                    <Button variant="outline" className="mt-4 w-full" onClick={() => setBonusOpen(true)} data-testid="button-spin-give-bonus">
+                    <Button variant="outline" className="my-2 w-full" onClick={() => setBonusOpen(true)} data-testid="button-spin-give-bonus">
                       <Sparkles /> Give {kid.name} a bonus spin
                     </Button>
                   )
@@ -332,15 +338,14 @@ export default function SpinPage({ me }: { me: Me }) {
               )}
               {!needsSpin && !isChild && (
                 <p className="text-sm">
-                  <span className="font-bold">{meta.long}.</span>{" "}
-                  Parents can spin this any time. Nothing gets added until you choose to keep it.
+                  You can spin this any time. Nothing is added until you keep it.
                 </p>
               )}
             </div>
           )}
 
           <div className="hidden md:block">
-            <SpinButton canSpin={canSpin} spinning={spinning} label={!kid ? "Pick a kid" : needsSpin && spinsLeft <= 0 ? (waiting > 0 ? "Waiting for a parent" : "No spins yet") : !kidOwesSpin ? "No spins to do" : lockedHere ? "Spin locked in" : "Spin!"} onClick={() => wheelRef.current?.spin()} testId="button-spin" />
+            <SpinButton canSpin={canSpin} spinning={spinning} label={spinLabel} onClick={() => wheelRef.current?.spin()} testId="button-spin" />
           </div>
         </div>
 
@@ -359,10 +364,11 @@ export default function SpinPage({ me }: { me: Me }) {
               ariaLabel={`${meta.long} with ${options.length} choices: ${options.map((o) => o.text).join(", ")}`}
             />
           </div>
-          <div className="mt-4 w-full max-w-xs md:hidden">
-            <SpinButton canSpin={canSpin} spinning={spinning} label={!kid ? "Pick a kid" : needsSpin && spinsLeft <= 0 ? (waiting > 0 ? "Waiting for a parent" : "No spins yet") : !kidOwesSpin ? "No spins to do" : lockedHere ? "Spin locked in" : "Spin!"} onClick={() => wheelRef.current?.spin()} testId="button-spin-mobile" />
+          {/* Stays just above the tab bar, so it can always be reached however tall the phone is. */}
+          <div className="sticky bottom-[calc(var(--tabs)+0.75rem)] z-10 mt-3 w-full max-w-sm md:hidden">
+            <SpinButton canSpin={canSpin} spinning={spinning} label={spinLabel} onClick={() => wheelRef.current?.spin()} testId="button-spin-mobile" />
           </div>
-          {canSpin && <p className="mt-2 text-xs text-muted-foreground">Or grab the arrow and swipe it around</p>}
+          {canSpin && <p className="mt-2 text-center text-sm text-muted-foreground">Or grab the arrow and swipe it around</p>}
         </div>
       </div>
 
@@ -431,7 +437,7 @@ function SpinButton({ canSpin, spinning, label, onClick, testId }: { canSpin: bo
       disabled={spinning}
       aria-disabled={!canSpin}
       data-testid={testId}
-      className={cn("h-14 w-full text-lg md:h-16 font-extrabold", !canSpin && !spinning && "bg-muted text-muted-foreground shadow-none hover:bg-muted")}
+      className={cn("h-14 w-full text-lg md:h-16 font-extrabold", canSpin ? "shadow-lg shadow-primary/40" : !spinning && "border bg-muted text-muted-foreground shadow-none hover:bg-muted")}
     >
       {spinning ? "Spinning…" : label}
     </Button>

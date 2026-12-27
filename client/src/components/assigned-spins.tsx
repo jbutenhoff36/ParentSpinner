@@ -112,7 +112,7 @@ export function WaitingBadSpins({ kid }: { kid: ChildProfile }) {
   });
   if (mine.length === 0) return null;
   return (
-    <ul className="mt-4 space-y-1.5" data-testid={`waiting-bad-spins-${kid.id}`}>
+    <ul className="space-y-1.5" data-testid={`waiting-bad-spins-${kid.id}`}>
       {mine.map((a) => {
         const t = a.type as BadType;
         const Icon = ICON[t];

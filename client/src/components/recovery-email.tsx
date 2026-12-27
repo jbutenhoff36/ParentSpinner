@@ -51,7 +51,7 @@ export function RecoveryEmail({ me }: { me: Me }) {
   const cancel = <Button type="button" variant="ghost" onClick={() => { setStep("closed"); setPassword(""); send.reset(); confirm.reset(); remove.reset(); }}>Cancel</Button>;
 
   return (
-    <div id="recovery-email" className="mb-6 scroll-mt-24 rounded-2xl border p-4" data-testid="setting-recovery-email">
+    <div id="recovery-email" className="mb-6 rounded-2xl border p-4" data-testid="setting-recovery-email">
       <div className="flex flex-wrap items-center gap-3">
         <Mail className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <div className="min-w-0 flex-1 basis-40">
@@ -122,7 +122,7 @@ export function RecoveryPrompt({ me }: { me: Me }) {
     try { localStorage.setItem(DISMISS_KEY, "1"); } catch { /* private mode */ }
   };
   return (
-    <section className="surface relative flex items-start gap-4 p-5 animate-rise" data-testid="card-recovery-prompt">
+    <section className="surface relative flex items-start gap-3 p-4 animate-rise" data-testid="card-recovery-prompt">
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-secondary text-secondary-foreground"><Mail className="h-5 w-5" aria-hidden="true" /></span>
       <div className="min-w-0 flex-1 pr-6">
         <h2 className="font-bold">{me.email ? "Confirm your email" : "Add an email"}</h2>

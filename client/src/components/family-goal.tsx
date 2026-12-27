@@ -44,7 +44,7 @@ function daysWord(n: number) {
 }
 
 /** The family goal banner across the top of every screen, for kids and parents, once a parent sets a goal. */
-export function FamilyGoalBanner({ me, compact }: { me: Me; compact?: boolean }) {
+export function FamilyGoalBanner({ me, compact, className }: { me: Me; compact?: boolean; className?: string }) {
   const { data: goal } = useFamilyGoal();
   const [, setLocation] = useLocation();
   if (!goal) return null;
@@ -57,7 +57,7 @@ export function FamilyGoalBanner({ me, compact }: { me: Me; compact?: boolean })
       <Wrapper
         type={openSetup ? "button" : undefined}
         onClick={openSetup}
-        className="mb-5 flex w-full items-center gap-3 rounded-3xl bg-gradient-to-r from-orange-700 via-rose-600 to-pink-600 p-4 text-left text-white shadow-lg shadow-orange-500/20 md:p-5"
+        className={cn("mb-4 flex w-full items-center gap-3 rounded-2xl bg-gradient-to-r from-orange-700 via-rose-600 to-pink-600 p-4 text-left text-white shadow-lg shadow-orange-500/20 md:mb-6 md:p-5", className)}
         data-testid="banner-family-goal" data-status="won"
       >
         <PartyPopper className="h-9 w-9 shrink-0" aria-hidden="true" />
@@ -79,33 +79,35 @@ export function FamilyGoalBanner({ me, compact }: { me: Me; compact?: boolean })
     <Wrapper
       type={openSetup ? "button" : undefined}
       onClick={openSetup}
-      className="mb-4 block w-full rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-50 to-orange-50 px-3.5 py-3 text-left shadow-sm dark:border-amber-400/30 dark:from-amber-500/10 dark:to-orange-500/10"
+      className={cn("mb-4 block w-full rounded-2xl border border-amber-500/60 bg-gradient-to-r from-amber-50 to-orange-50 px-3 py-2.5 text-left shadow-sm dark:border-amber-400/30 dark:from-amber-500/10 dark:to-orange-500/10 md:mb-6", className)}
       data-testid="banner-family-goal" data-status="active"
     >
       <div className="flex items-center gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-amber-950 shadow-sm">
-          <Trophy className="h-5 w-5" aria-hidden="true" />
+        <span className={cn("flex shrink-0 items-center justify-center rounded-xl bg-amber-400 text-amber-950 shadow-sm", compact ? "h-8 w-8" : "h-10 w-10")}>
+          <Trophy className={compact ? "h-4 w-4" : "h-5 w-5"} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[0.6875rem] font-bold uppercase leading-tight tracking-wide text-amber-800 dark:text-amber-300">Family goal</p>
-          <p className="line-clamp-2 font-extrabold leading-tight" data-testid="text-goal-prize">{goal.prize}</p>
-        </div>
-        <div className="shrink-0 text-right">
-          <p className="font-extrabold leading-none tabular-nums" data-testid="text-goal-progress">
-            <span className="text-xl">{goal.streakDays}</span><span className="text-sm font-semibold text-muted-foreground"> of {goal.days} days</span>
-          </p>
+          <div className="flex items-baseline gap-3">
+            <p className={cn("min-w-0 flex-1 font-bold leading-snug", compact ? "truncate text-sm" : "line-clamp-2")}>
+              <span className={cn("text-amber-800 dark:text-amber-300", compact && "sr-only sm:not-sr-only")}>Family goal: </span>
+              <span data-testid="text-goal-prize">{goal.prize}</span>
+            </p>
+            <p className="shrink-0 text-sm font-bold tabular-nums" data-testid="text-goal-progress">
+              {goal.streakDays} <span className="font-semibold text-muted-foreground">of {goal.days} days</span>
+            </p>
+          </div>
+          <div className={cn("overflow-hidden rounded-full bg-amber-200 dark:bg-white/10", compact ? "mt-1 h-1.5" : "mt-1.5 h-2")} role="progressbar" aria-valuemin={0} aria-valuemax={goal.days} aria-valuenow={goal.streakDays} aria-label="Days with no Bad spins">
+            <div className="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-600 transition-all" style={{ width: `${Math.max(pct, goal.streakDays > 0 ? 3 : 0)}%` }} />
+          </div>
         </div>
       </div>
-      <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-amber-200/70 dark:bg-white/10" role="progressbar" aria-valuemin={0} aria-valuemax={goal.days} aria-valuenow={goal.streakDays} aria-label="Days with no Bad spins">
-        <div className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all" style={{ width: `${Math.max(pct, goal.streakDays > 0 ? 3 : 0)}%` }} />
-      </div>
-      {(!compact || justReset) && <p className="mt-2 text-sm font-semibold text-muted-foreground" data-testid="text-goal-hint">
+      {!compact && <p className="mt-2 text-sm text-muted-foreground" data-testid="text-goal-hint">
         {justReset
-          ? `The count started over after a Bad spin${isParent && goal.lastResetBy ? ` (${goal.lastResetBy})` : ""}. You can do it!`
+          ? `Started over after a Bad spin${isParent && goal.lastResetBy ? ` (${goal.lastResetBy})` : ""}. You can do it!`
           : left === 1
             ? "Just 1 more day with no Bad spins!"
-            : `${daysWord(left)} to go with no Bad spins for anyone`}
-        {goal.bestDays > goal.streakDays && <span className="font-normal"> · Best so far: {daysWord(goal.bestDays)}</span>}
+            : `${daysWord(left)} to go with no Bad spins for anyone.`}
+        {goal.bestDays > goal.streakDays && ` Best so far: ${daysWord(goal.bestDays)}.`}
       </p>}
     </Wrapper>
   );
@@ -201,7 +203,7 @@ export function FamilyGoalCard() {
   );
 
   return (
-    <section id="family-goal" className="surface scroll-mt-24 p-5 md:p-6" data-testid="card-family-goal">
+    <section id="family-goal" className="surface p-5 md:p-6" data-testid="card-family-goal">
       <h2 className="flex items-center gap-2 text-lg font-bold"><Trophy className="h-5 w-5 text-amber-500" /> Family goal</h2>
       <p className="mt-0.5 text-sm text-muted-foreground">
         Optional. If none of the kids get a Bad or Big Bad spin for a set number of days, the whole family wins a big prize.
