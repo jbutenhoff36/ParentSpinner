@@ -46,7 +46,7 @@ function daysWord(n: number) {
 /** The family goal banner across the top of every screen, for kids and parents, once a parent sets a goal. */
 export function FamilyGoalBanner({ me, className }: { me: Me; className?: string }) {
   const { data: goal } = useFamilyGoal();
-  const [, setLocation] = useLocation();
+  const [path, setLocation] = useLocation();
   if (!goal) return null;
   const isParent = me.role === "parent";
   const openSetup = isParent ? () => { setLocation("/setup"); scrollToSection("family-goal"); } : undefined;
@@ -88,8 +88,8 @@ export function FamilyGoalBanner({ me, className }: { me: Me; className?: string
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-3">
-            <p className={cn("min-w-0 flex-1 font-bold leading-snug", "line-clamp-2 text-sm [overflow-wrap:anywhere]")}>
-              <span className={cn("text-amber-800 dark:text-amber-300", "sr-only sm:not-sr-only")}>Family goal: </span>
+            <p className={cn("min-w-0 flex-1 font-bold leading-snug", "line-clamp-3 text-sm [overflow-wrap:anywhere]")}>
+              <span className={cn("text-amber-800 dark:text-amber-300")}>Family goal: </span>
               <span data-testid="text-goal-prize">{goal.prize}</span>
             </p>
             <p className="shrink-0 text-sm font-bold tabular-nums" data-testid="text-goal-progress">
@@ -101,8 +101,8 @@ export function FamilyGoalBanner({ me, className }: { me: Me; className?: string
           </div>
         </div>
       </div>
-      {/* A second line only when there's news: it just started over, or it's nearly won. */}
-      {(justReset || left === 1) && <p className="mt-2 text-sm text-muted-foreground short:hidden" data-testid="text-goal-hint">
+      {/* A second line only on Home, and only when there's news: it just started over, or it's nearly won. */}
+      {path === "/" && (justReset || left === 1) && <p className="mt-2 text-sm text-muted-foreground short:hidden" data-testid="text-goal-hint">
         {justReset
           ? `Started over after a Bad spin${isParent && goal.lastResetBy ? ` (${goal.lastResetBy})` : ""}. You can do it!${goal.bestDays > goal.streakDays ? ` Best so far: ${daysWord(goal.bestDays)}.` : ""}`
           : "Just 1 more day with no Bad spins!"}

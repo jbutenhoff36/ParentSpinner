@@ -39,6 +39,24 @@ const PALETTES: Record<ConsequenceType, { colors: string[]; text: string; odd?: 
 };
 const ICONS: Record<ConsequenceType, typeof Gift> = { good: Gift, bad: Brush, fighting: Flame };
 
+/** Every choice on the wheel in full, since long ones are shortened on their slices. */
+function WheelList({ options, isChild, wide, className }: { options: Consequence[]; isChild: boolean; wide?: boolean; className?: string }) {
+  if (!options.length) return null;
+  return (
+    <details open className={cn("group w-full rounded-2xl border bg-card text-sm", className)} data-testid={wide ? "wheel-list-wide" : "wheel-list"}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-2xl px-4 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        Everything on this wheel <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <ul className={cn("border-t px-4", wide ? "columns-2 gap-6 py-2" : "divide-y")}>
+        {options.map((o) => {
+          const hint = whatItMeans(o.text, isChild);
+          return <li key={o.id} className={wide ? "break-inside-avoid py-1.5" : "py-2"}>{o.text}{hint && <span className="block text-muted-foreground">{hint}</span>}</li>;
+        })}
+      </ul>
+    </details>
+  );
+}
+
 export default function SpinPage({ me }: { me: Me }) {
   const isChild = me.role === "child";
   const search = new URLSearchParams(useSearch());
@@ -374,6 +392,7 @@ export default function SpinPage({ me }: { me: Me }) {
               <SpinButton canSpin={canSpin} spinning={spinning} label={spinLabel} onClick={() => wheelRef.current?.spin()} testId="button-spin" />
             </div>
           )}
+          <WheelList options={options} isChild={isChild} wide className="hidden lg:block" />
         </div>
 
         {/* Wheel */}
@@ -392,26 +411,14 @@ export default function SpinPage({ me }: { me: Me }) {
               ariaLabel={`${meta.long} with ${options.length} choices: ${options.map((o) => o.text).join(", ")}`}
             />
           </div>
-          {/* Stays just above the tab bar, so it can always be reached however tall the phone is. Small phones have it beside the spin count instead, and the kid buttons say "Who is this spin for?" until one is picked. */}
+          {/* Stays just above the tab bar, so it can always be reached however tall the phone is. Small phones have it beside the spin count instead once a kid is picked. */}
           {showSpin && (
-            <div className={cn("sticky bottom-[calc(var(--tabs)+0.75rem)] z-10 mt-3 w-full max-w-sm lg:hidden", options.length > 0 && "short:hidden")}>
+            <div className={cn("sticky bottom-[calc(var(--tabs)+0.75rem)] z-10 mt-3 w-full max-w-sm lg:hidden", options.length > 0 && kid && "short:hidden")}>
               <SpinButton canSpin={canSpin} spinning={spinning} label={spinLabel} onClick={() => wheelRef.current?.spin()} testId="button-spin-mobile" />
             </div>
           )}
           {canSpin && <p className="mt-2 text-center text-sm text-muted-foreground">Or grab the arrow and swipe it around</p>}
-          {options.length > 0 && (
-            <details className="group mt-3 w-full max-w-sm rounded-2xl border bg-card text-sm" data-testid="wheel-list">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">
-                See everything on this wheel <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
-              </summary>
-              <ul className="divide-y border-t px-4">
-                {options.map((o) => {
-                  const hint = whatItMeans(o.text, isChild);
-                  return <li key={o.id} className="py-2">{o.text}{hint && <span className="block text-muted-foreground">{hint}</span>}</li>;
-                })}
-              </ul>
-            </details>
-          )}
+          <WheelList options={options} isChild={isChild} className="mt-3 max-w-sm lg:hidden" />
         </div>
       </div>
 

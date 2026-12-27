@@ -31,7 +31,7 @@ export default function LoginPage() {
   const kidSignIn = role === "child" && !kidUsername;
   const [join, setJoin] = useState<{ code: string; profileId: number | null; full?: boolean }>({ code: "", profileId: null });
   const [pjoin, setPjoin] = useState<ParentJoin>({ mode: "new", code: "", valid: true });
-  const { data: providers } = useQuery<Providers>({ queryKey: ["/api/auth/providers"] });
+  const { data: providers, isPending: asking } = useQuery<Providers>({ queryKey: ["/api/auth/providers"] });
 
   useEffect(() => {
     if (window.location.search) window.history.replaceState(null, "", "/login");
@@ -121,6 +121,8 @@ export default function LoginPage() {
       )}
 
       {role === "parent" && google}
+      {/* Holds the Google button's place until it's here, so the boxes below don't move just as someone taps one. */}
+      {role === "parent" && asking && <div className="invisible" aria-hidden="true"><div className="mt-4 h-12" /><OrLine>or</OrLine></div>}
 
       {mode === "signin" && kidSignIn ? (
         <div className="mt-5">
@@ -130,7 +132,7 @@ export default function LoginPage() {
           </button>
         </div>
       ) : mode === "signin" ? (
-        <form className={cn("grid gap-4", (role === "child" || !providers?.google) && "mt-5")} onSubmit={(e) => { e.preventDefault(); if (!u || !password) return setError("Type your username and password first."); setError(""); signIn.mutate(); }}>
+        <form className={cn("grid gap-4", (role === "child" || (!asking && !providers?.google)) && "mt-5")} onSubmit={(e) => { e.preventDefault(); if (!u || !password) return setError("Type your username and password first."); setError(""); signIn.mutate(); }}>
           <div className="grid gap-2">
             <Label htmlFor="login-username">Username</Label>
             <Input id="login-username" name="username" autoComplete="username" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} />
@@ -158,7 +160,7 @@ export default function LoginPage() {
           </details>
         </form>
       ) : (
-        <form className={cn("grid gap-4", (role === "child" || !providers?.google) && "mt-5")} onSubmit={(e) => { e.preventDefault(); setError(""); if (canSignUp) signUp.mutate(); }}>
+        <form className={cn("grid gap-4", (role === "child" || (!asking && !providers?.google)) && "mt-5")} onSubmit={(e) => { e.preventDefault(); setError(""); if (canSignUp) signUp.mutate(); }}>
           {role === "child" && <KidJoinFields onSignIn={() => { setMode("signin"); setKidUsername(false); setError(""); }} onChange={setJoin} initialCode={invite?.kind === "kid" ? invite.code : ""} />}
           {role === "parent" && <ParentJoinFields onChange={setPjoin} initialCode={invite?.kind === "parent" ? invite.code : ""} />}
           {role === "child" ? join.profileId !== null && (

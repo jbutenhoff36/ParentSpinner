@@ -171,7 +171,7 @@ export default function ParentHome({ me }: { me: Me }) {
         </div>
 
         {kids.length > 1 && (
-          <div className="mb-3 flex flex-wrap items-center gap-2 md:hidden" role="group" aria-label="Log a good day for today" data-testid="quick-good-days">
+          <div className="mb-3 flex flex-wrap items-center gap-2 short:hidden md:hidden" role="group" aria-label="Log a good day for today" data-testid="quick-good-days">
             <span className="text-sm font-semibold text-muted-foreground" aria-hidden="true">Good day:</span>
             {kids.map((kid) => (
               <QuickGoodDay key={kid.id} kid={kid} busy={logDay.isPending || undoDay.isPending} onLog={() => logDay.mutate({ kid, day: dayKey() })} />
@@ -302,7 +302,6 @@ function KidCard({
   const today = dayKey();
   const loggedToday = logged.has(today);
   const days = Array.from({ length: 7 }, (_, i) => subDays(new Date(), 6 - i));
-  const left = goal - kid.goodDayCount;
 
   return (
     <article className="surface flex min-w-0 flex-col gap-3 p-4 md:gap-4 lg:p-5" data-testid={`card-child-${kid.id}`}>
@@ -321,13 +320,13 @@ function KidCard({
             <h3 className="min-w-0 flex-1 self-center text-xl font-bold leading-tight line-clamp-2 [overflow-wrap:anywhere]" data-testid={`text-child-name-${kid.id}`}>{kid.name}</h3>
             <KidMenu kid={kid} onMenu={onMenu} />
           </div>
-          {kid.earnedSpins > 0 ? (
-            <p className="mt-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-reward-soft px-2 py-0.5 text-sm font-bold text-amber-800 dark:text-amber-300" data-testid={`text-spins-${kid.id}`}>
-              <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" /> {kid.earnedSpins} spin{kid.earnedSpins > 1 ? "s" : ""} ready
-            </p>
-          ) : (
-            <p className="text-sm font-semibold text-muted-foreground" data-testid={`text-spins-${kid.id}`}>{left} more to the next spin</p>
-          )}
+          {/* The same height with or without a spin, so cards side by side line up. */}
+          <p
+            className={cn("mt-1 flex h-6 w-fit items-center gap-1 whitespace-nowrap text-sm", kid.earnedSpins > 0 ? "rounded-full bg-reward-soft px-2 font-bold text-amber-800 dark:text-amber-300" : "font-semibold text-muted-foreground")}
+            data-testid={`text-spins-${kid.id}`}
+          >
+            {kid.earnedSpins > 0 ? <><Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" /> {kid.earnedSpins} spin{kid.earnedSpins > 1 ? "s" : ""} ready</> : "No spin yet"}
+          </p>
           <div className="mt-2 flex items-center gap-2">
             <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-foreground/15" role="progressbar" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={kid.goodDayCount} aria-label={`${kid.name}'s good days`}>
               <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.min(100, (kid.goodDayCount / goal) * 100)}%` }} />

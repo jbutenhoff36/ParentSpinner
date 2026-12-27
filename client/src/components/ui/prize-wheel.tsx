@@ -215,12 +215,12 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
     // Labels along each slice's middle, from the rim inward, kept upright
     // Text grows with the wheel, so big screens get readable labels
     const grow = Math.max(1, size / 380);
-    const fontSize = (n > 14 ? 11 : n > 10 ? 12.5 : 14.5) * grow;
+    const fontSize = (n > 14 ? 12 : n > 10 ? 12.5 : 14.5) * grow;
     ctx.font = labelFont(fontSize);
     const start = r - 12 * grow; // where labels begin, near the rim
     const half = Math.tan(Math.min(arc, 1.2) / 2); // half a slice's width, for each px from the middle
     ctx.textBaseline = 'middle';
-    const maxText = r * 0.6;
+    const maxText = r * 0.53; // stops short of the arrow, so the word it lands on stays readable
     for (let i = 0; i < n; i++) {
       const s = list[i] || { label: '', color: '#e5e7eb', textColor: '#1f2937' };
       ctx.save();
@@ -303,7 +303,7 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const { c, r } = geometry();
-    const L = r * 0.5; // tip distance from center (short enough to leave the labels readable)
+    const L = r * 0.42; // tip distance from center (short enough to leave the labels readable)
     const tail = r * 0.24;
     const head = Math.max(26, r * 0.22);
     const headW = Math.max(14, r * 0.11);
@@ -618,34 +618,45 @@ export default PrizeWheel;
 
 const labelFont = (px: number) => `800 ${px}px "Plus Jakarta Sans Variable", system-ui, sans-serif`;
 
+const SMALLEST = 0.85; // of the wheel's normal letters: smaller than this is hard for a kid to read
+
 /**
- * Fits a label on its slice: on as few lines as keep it biggest, up to three. Only a very long one is cut.
+ * Fits a label on its slice at a size that stays readable: whole if it can be, then without what's in
+ * brackets, then its first words. The list under the wheel always has the full words.
  * Slices narrow toward the middle, so what counts is the room at the end of the label nearest the middle:
  * `start` is how far out the label begins and `half` is half the slice's width for each px from the middle.
  */
 function fitLabel(ctx: CanvasRenderingContext2D, label: string, max: number, start: number, half: number, px: number) {
   const wide = (t: string) => ctx.measureText(t).width;
   const fits = (w: number, lines: number) => Math.min(1, max / w, (start * half) / (lines * 0.54 * px + w * half));
-  if (!label || fits(wide(label), 1) === 1) return { lines: [label], scale: 1 };
-  const words = label.split(/\s+/);
-  const part = (a: number, b?: number) => words.slice(a, b).join(' ');
-  const ways: string[][] = [[label]];
-  for (let i = 1; i < words.length; i++) {
-    ways.push([part(0, i), part(i)]);
-    for (let j = i + 1; j < words.length; j++) ways.push([part(0, i), part(i, j), part(j)]);
-  }
-  // How big each way of breaking the label could be drawn; a tie goes to fewer lines.
-  const sizeOf = (w: string[]) => fits(Math.max(...w.map(wide)), w.length) - w.length * 0.01;
-  const best = ways.reduce((a, b) => (sizeOf(b) > sizeOf(a) ? b : a));
-  const scale = Math.max(0.72, sizeOf(best) + best.length * 0.01);
-  const widest = Math.min(max / scale, start / scale - (best.length * 0.54 * px) / half) + 0.5;
-  const lines = best.map((line) => {
-    if (wide(line) <= widest) return line;
-    let cut = line;
-    while (cut.length > 1 && wide(cut + '…') > widest) cut = cut.slice(0, -1);
-    return cut.trimEnd() + '…';
+  // The biggest way to write it on up to three lines; a tie goes to fewer lines.
+  const place = (text: string) => {
+    const words = text.split(/\s+/);
+    const part = (a: number, b?: number) => words.slice(a, b).join(' ');
+    let best = { lines: [text], scale: fits(wide(text), 1) };
+    const attempt = (lines: string[]) => {
+      const scale = fits(Math.max(...lines.map(wide)), lines.length);
+      if (scale > best.scale + 0.01) best = { lines, scale };
+    };
+    for (let i = 1; i < words.length; i++) attempt([part(0, i), part(i)]);
+    for (let i = 1; i < words.length; i++) for (let j = i + 1; j < words.length; j++) attempt([part(0, i), part(i, j), part(j)]);
+    return best;
+  };
+  const whole = label.trim();
+  if (!whole) return { lines: [''], scale: 1 };
+  const plain = whole.replace(/\s*\([^)]*\)/g, '').trim() || whole;
+  const words = plain.split(/\s+/);
+  const shorter = words.slice(1).map((_, i) => {
+    const kept = words.slice(0, words.length - 1 - i);
+    while (kept.length > 1 && /^(a|an|the|of|or|and|to|in|on|for|with|no|your)$/i.test(kept[kept.length - 1])) kept.pop();
+    return kept.join(' ').replace(/[,;:.]+$/, '') + '…';
   });
-  return { lines, scale };
+  let last = place(whole);
+  for (const text of [whole, plain, ...shorter]) {
+    last = place(text);
+    if (last.scale >= SMALLEST) return last;
+  }
+  return last;
 }
 
 /** True for light text colors like white, so the label shadow can go dark instead. */
