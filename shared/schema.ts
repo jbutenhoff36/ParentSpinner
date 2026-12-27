@@ -342,7 +342,7 @@ export const DEFAULT_BAD_CONSEQUENCES = [
   { section: 12, text: "Wipe down stove, dishwasher and fridge", type: "bad" },
   { section: 13, text: "Dust", type: "bad" },
   { section: 14, text: "Wash inside of two windows", type: "bad" },
-  { section: 15, text: "Take out a trash and re-bag", type: "bad" },
+  { section: 15, text: "Take out the trash and put in a new bag", type: "bad" },
   { section: 16, text: "Pay $1", type: "bad" },
   { section: 17, text: "Parent's choice", type: "bad" },
   { section: 18, text: "Kid's choice", type: "bad" }
@@ -352,7 +352,7 @@ export const DEFAULT_FIGHTING_CONSEQUENCES = [
   { section: 1, text: "Get-along shirt for 1 hour", type: "fighting" },
   { section: 2, text: "No game/TV for the day", type: "fighting" },
   { section: 3, text: "Lose the toy you fought over for a day", type: "fighting" },
-  { section: 4, text: "-30 minute early bed time", type: "fighting" },
+  { section: 4, text: "Bedtime 30 minutes earlier", type: "fighting" },
   { section: 5, text: "Say 5 nice things to each other", type: "fighting" },
   { section: 6, text: "Sit out of activity", type: "fighting" },
   { section: 7, text: "Clean the other kid's dishes", type: "fighting" },

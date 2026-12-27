@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { KidAvatar } from "@/components/kid-avatar";
 import { BrandMark } from "@/components/brand-mark";
+import { WheelArt } from "@/components/wheel-art";
 import { ThemeMenu, ThemeToggle } from "@/components/theme-toggle";
 import { PasswordInput } from "@/components/ui/password-input";
 import { choiceKeys, choiceTab } from "@/lib/choice-keys";
@@ -338,15 +339,12 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
     <div className="grid min-h-[100dvh] lg:grid-cols-[1.1fr_1fr]">
       <aside className="sticky top-0 hidden h-[100dvh] overflow-hidden bg-gradient-to-br from-[#5B3DF0] via-[#8B5CF6] to-[#EC4899] p-12 text-white lg:flex lg:flex-col">
         <div className="flex items-center gap-3 text-xl font-extrabold"><BrandMark className="h-10 w-10" /> {APP_NAME}</div>
-        <div className="my-auto max-w-lg">
+        <div className="mt-[7vh] max-w-lg">
           <p className="text-3xl font-extrabold leading-tight tracking-tight xl:text-4xl"><span className="block">Good choices get rewards.</span> <span className="block">Bad choices get consequences.</span></p>
           <p className="mt-5 text-lg text-white/85">Turn your family's rules into wheels. Good days earn kids a spin for a reward, and misbehavior gets a fair spin for a consequence. Clear, consistent, and even a little fun.</p>
-          <ul className="mt-8 space-y-3 text-white/90">
-            {["Good days earn a spin on the Good wheel", "Misbehavior gets a spin on the Bad wheel", "The Big Bad wheel handles the serious stuff", "You decide who spins and approve every prize"].map((t) => (
-              <li key={t} className="flex items-center gap-3"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20"><Check className="h-4 w-4" /></span>{t}</li>
-            ))}
-          </ul>
+          <p className="mt-4 flex items-center gap-3 font-semibold"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/20"><Check className="h-4 w-4" aria-hidden="true" /></span>You decide who spins, and approve every prize.</p>
         </div>
+        <div className="relative mt-10 min-h-0 flex-1"><WheelArt className="absolute left-1/2 top-0 w-[min(100%,34rem)] -translate-x-1/2 drop-shadow-2xl" /></div>
       </aside>
       <main className="screen relative flex flex-col items-center px-5 lg:justify-center">
         <ThemeToggle compact className="absolute right-4 top-4 hidden w-auto lg:flex" />
@@ -358,7 +356,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
           </div>
           <ThemeMenu className="-mr-2 self-start" />
         </div>
-        <div className="w-full max-w-sm">{children}</div>
+        <div className="w-full max-w-sm lg:pt-8">{children}</div>
         <nav className="mt-auto flex pt-6 lg:mt-10 lg:pt-0 gap-2 text-xs text-muted-foreground" aria-label="Legal">
           <a href="/privacy" className="px-2 py-1.5 underline hover:text-foreground">Privacy</a>
           <a href="/terms" className="px-2 py-1.5 underline hover:text-foreground">Terms</a>

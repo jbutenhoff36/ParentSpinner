@@ -413,7 +413,7 @@ export default function SpinPage({ me }: { me: Me }) {
           </div>
           {/* Stays just above the tab bar, so it can always be reached however tall the phone is. Small phones have it beside the spin count instead once a kid is picked. */}
           {showSpin && (
-            <div className={cn("sticky bottom-[calc(var(--tabs)+0.75rem)] z-10 mt-3 w-full max-w-sm lg:hidden", options.length > 0 && kid && "short:hidden")}>
+            <div className={cn("sticky bottom-[calc(var(--tabs)+0.75rem)] z-10 mt-3 w-full max-w-sm lg:hidden", options.length > 0 && kid && "short:hidden", !kid && "short:static")}>
               <SpinButton canSpin={canSpin} spinning={spinning} label={spinLabel} onClick={() => wheelRef.current?.spin()} testId="button-spin-mobile" />
             </div>
           )}
@@ -466,7 +466,7 @@ export default function SpinPage({ me }: { me: Me }) {
                   <Input id="keep-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder={isGood ? "e.g. Great week at school" : "e.g. Didn't listen at bedtime"} data-testid="input-keep-reason" />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <Button variant="outline" size="lg" onClick={closeReveal} disabled={busy} data-testid="button-reset">Skip</Button>
+                  <Button variant="outline" size="lg" onClick={closeReveal} disabled={busy} data-testid="button-reset">{isGood ? "Don't keep it" : "Let it go"}</Button>
                   <Button size="lg" onClick={() => accept.mutate()} disabled={busy} data-testid="button-accept-consequence">
                     {accept.isPending ? "Adding…" : "Keep it"}
                   </Button>
