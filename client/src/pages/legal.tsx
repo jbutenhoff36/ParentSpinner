@@ -34,7 +34,7 @@ function LegalLayout({ title, children }: { title: string; children: React.React
         </Link>
         <div className="mt-6 flex items-center gap-3">
           <BrandMark className="h-10 w-10" />
-          <h1 className="text-3xl font-extrabold">{title}</h1>
+          <h1 className="text-2xl font-extrabold md:text-3xl">{title}</h1>
         </div>
         <p className="mt-2 text-sm text-muted-foreground">Last updated {UPDATED}</p>
         <div className="mt-6 space-y-4 leading-relaxed [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-bold [&_li]:ml-5 [&_li]:list-disc">

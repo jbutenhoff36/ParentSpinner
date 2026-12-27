@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Brush, CalendarCheck, Check, Flame, Gift, Plus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -44,7 +44,9 @@ export default function GetStartedPage({ me }: { me: Me }) {
         { id: "how", title: "How it works" },
         { id: "wheels", title: "Your wheels" },
       ];
-  const [i, setI] = useState(0);
+  // The step is in the address, so Back on the phone or browser goes to the step before.
+  const asked = Number(new URLSearchParams(useSearch()).get("step")) || 1;
+  const i = Math.min(steps.length, Math.max(1, Math.trunc(asked))) - 1;
   const [warn, setWarn] = useState(false);
   const balance = useWheelBalance();
   const step = steps[i];
@@ -60,7 +62,7 @@ export default function GetStartedPage({ me }: { me: Me }) {
   });
 
   const go = (n: number) => {
-    setI(n);
+    setLocation(n === 0 ? "/get-started" : `/get-started?step=${n + 1}`);
     window.scrollTo({ top: 0 });
   };
   const next = () => {
@@ -74,14 +76,14 @@ export default function GetStartedPage({ me }: { me: Me }) {
   };
 
   return (
-    <div className="mx-auto max-w-2xl" data-testid="page-get-started">
+    <div className="mx-auto flex max-w-2xl flex-col max-md:min-h-[calc(100dvh-var(--header)-1rem-1px)]" data-testid="page-get-started">
       <div className="mb-2 flex items-center justify-between gap-3">
         <p className="eyebrow">Setup guide · Step {i + 1} of {steps.length}</p>
         <Button variant="ghost" size="sm" onClick={() => finish.mutate()} disabled={finish.isPending} data-testid="button-skip-guide">
           Skip for now
         </Button>
       </div>
-      <ol className="mb-4 flex gap-1.5" aria-label="Steps">
+      <ol className="-mt-2 mb-2 flex gap-1.5 md:mb-4" aria-label="Steps">
         {steps.map((s, n) => (
           <li key={s.id} className="flex-1">
             <button
@@ -100,7 +102,8 @@ export default function GetStartedPage({ me }: { me: Me }) {
       {step.id === "wheels" && <WheelsStep />}
       {step.id === "invite" && <InviteStep me={me} />}
 
-      <div className="sticky bottom-0 z-10 -mx-4 mt-6 flex items-center gap-2 border-t bg-background/95 px-4 pb-[max(var(--bar-bottom),0.75rem)] pt-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
+      <div className="mt-auto pt-6" />
+      <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-2 border-t bg-background/95 px-4 pb-[max(var(--bar-bottom),0.75rem)] pt-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
         {i > 0 && (
           <Button variant="outline" size="lg" className="px-5 md:px-8" onClick={() => go(i - 1)} data-testid="button-guide-back">
             <ArrowLeft /> Back

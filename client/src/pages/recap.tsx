@@ -64,7 +64,7 @@ function StatGrid({ totals, compact }: { totals: Totals; compact?: boolean }) {
             </span>
             {s.label}
           </dt>
-          <dd className="text-2xl font-extrabold tabular-nums leading-none">{totals[s.key]}</dd>
+          <dd className={cn("text-2xl font-extrabold tabular-nums leading-none", !totals[s.key] && "text-muted-foreground")}>{totals[s.key]}</dd>
         </div>
       ))}
     </dl>
@@ -134,7 +134,7 @@ export default function RecapPage({ me }: { me: Me }) {
             <Sun className="absolute -right-6 -top-6 h-36 w-36 text-white/10" aria-hidden="true" />
             <p className="relative text-sm font-semibold ">{isParent && kids.length > 1 ? "Days nobody got a Bad spin" : "Days with no Bad spins"}</p>
             <p className="relative mt-1 text-5xl font-extrabold tabular-nums" data-testid="text-bad-free-days">
-              {badFree}<span className="text-2xl font-bold"> of {days} days</span>
+              {badFree}<span className="text-2xl font-bold"> of {days} {days === 1 ? "day" : "days"}</span>
             </p>
             <p className="relative mt-2">
               {days === 0 ? "This month hasn't started yet." : badFree === days ? "A perfect month so far. Amazing! 🎉" : badFree >= days * 0.75 ? "Great month. Keep it going!" : recap.isCurrent ? "Every good day counts. Keep going!" : "Every good day counts. A new month is a fresh start."}

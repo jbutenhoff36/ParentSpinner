@@ -213,7 +213,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
       <main id="main" tabIndex={-1} className={cn("mx-auto max-w-5xl px-4 pt-4 outline-none md:pt-8 xl:max-w-6xl", guide ? "pb-0 md:pb-12" : "pb-[calc(var(--tabs)+1.5rem)] md:pb-12")}>
         {/* The wheel needs the whole screen, so the goal banner sits out the Spin screen. */}
         {!location.startsWith("/spin") && !guide && (
-          <FamilyGoalBanner me={me} compact={location !== "/"} className={cn(/^\/(todos|recap)/.test(location) && "mx-auto max-w-3xl")} />
+          <FamilyGoalBanner me={me} compact={location !== "/"} className={cn((me.role === "child" || /^\/(todos|recap|setup)/.test(location)) && "mx-auto max-w-3xl")} />
         )}
         {children}
       </main>

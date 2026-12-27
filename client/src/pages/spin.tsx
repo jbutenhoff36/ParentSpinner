@@ -250,7 +250,7 @@ export default function SpinPage({ me }: { me: Me }) {
               {kids.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Add a kid on the Home screen first.</p>
               ) : (
-                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Spin for" onKeyDown={choiceKeys}>
+                <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0 [&>button]:shrink-0" role="radiogroup" aria-label="Spin for" onKeyDown={choiceKeys}>
                   {kids.map((k, i) => (
                     <button
                       key={k.id}

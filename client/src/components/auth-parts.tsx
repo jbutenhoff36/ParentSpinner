@@ -46,7 +46,7 @@ export function RolePicker({ role, onChange }: { role: Role; onChange: (r: Role)
 type Profile = { id: number; name: string; avatar: string | null };
 
 /** Kid sign-up: enter the parent code, then pick which kid you are. */
-export function KidJoinFields({ onChange, initialCode = "" }: { onChange: (v: { code: string; profileId: number | null }) => void; initialCode?: string }) {
+export function KidJoinFields({ onChange, onSignIn, initialCode = "" }: { onChange: (v: { code: string; profileId: number | null; full: boolean }) => void; onSignIn?: () => void; initialCode?: string }) {
   const [code, setCode] = useState(initialCode);
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [parentName, setParentName] = useState("");
@@ -54,8 +54,8 @@ export function KidJoinFields({ onChange, initialCode = "" }: { onChange: (v: { 
   const [picked, setPicked] = useState<number | null>(null);
 
   useEffect(() => {
-    onChange({ code, profileId: picked });
-  }, [code, picked]);
+    onChange({ code, profileId: picked, full: profiles?.length === 0 });
+  }, [code, picked, profiles]);
 
   useEffect(() => {
     const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -106,7 +106,10 @@ export function KidJoinFields({ onChange, initialCode = "" }: { onChange: (v: { 
         <div className="grid gap-2">
           <p id="which-kid" className="text-sm font-medium">Which one are you?</p>
           {profiles.length === 0 ? (
-            <p className="rounded-xl bg-muted p-3 text-sm">Every kid in this family already has a login. If one is yours, go to Sign in and pick I'm a kid. If not, ask your parent to add you first.</p>
+            <>
+              <p className="rounded-xl bg-muted p-3 text-sm">Every kid in this family already has a login. If one is yours, sign in instead. If not, ask your parent to add you first.</p>
+              {onSignIn && <Button type="button" size="lg" className="mt-1 h-12" onClick={() => { rememberFamilyCode(code); onSignIn(); }} data-testid="button-kid-signin-instead">Sign in instead</Button>}
+            </>
           ) : (
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="which-kid" onKeyDown={choiceKeys}>
               {profiles.map((p, i) => (

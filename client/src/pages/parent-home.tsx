@@ -168,7 +168,7 @@ export default function ParentHome({ me }: { me: Me }) {
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className={cn("grid grid-cols-1 gap-4 md:grid-cols-2", kids.length === 3 && "lg:grid-cols-3")}>
             {kids.map((kid) => (
               <KidCard
                 key={kid.id}
@@ -268,21 +268,21 @@ function KidCard({
   const left = goal - kid.goodDayCount;
 
   return (
-    <article className="surface flex min-w-0 flex-col gap-3 p-4 sm:p-5 md:gap-4" data-testid={`card-child-${kid.id}`}>
-      <div className="flex items-center gap-4">
+    <article className="surface flex min-w-0 flex-col gap-3 p-4 md:gap-4 lg:p-5" data-testid={`card-child-${kid.id}`}>
+      <div className="flex items-center gap-3 lg:gap-4">
         <button
           type="button" onClick={() => onMenu("edit")} aria-label={`Edit ${kid.name}'s name or photo`} data-testid={`button-kid-photo-${kid.id}`}
           className="group relative shrink-0 rounded-3xl transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
-          <KidAvatar name={kid.name} avatar={kid.avatar} className="h-[4.5rem] w-[4.5rem] rounded-3xl text-3xl shadow-md md:h-24 md:w-24 md:text-4xl" />
+          <KidAvatar name={kid.name} avatar={kid.avatar} className="h-[4.5rem] w-[4.5rem] rounded-3xl text-3xl shadow-md lg:h-24 lg:w-24 lg:text-4xl" />
           <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow" aria-hidden="true">
             <Pencil className="h-3.5 w-3.5" />
           </span>
         </button>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-xl font-bold" data-testid={`text-child-name-${kid.id}`}>{kid.name}</h3>
+          <h3 className="text-xl font-bold leading-tight line-clamp-2 [overflow-wrap:anywhere]" data-testid={`text-child-name-${kid.id}`}>{kid.name}</h3>
           {kid.earnedSpins > 0 ? (
-            <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-reward-soft px-2.5 py-0.5 text-sm font-bold text-amber-800 dark:text-amber-300" data-testid={`text-spins-${kid.id}`}>
+            <p className="mt-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-reward-soft px-2 py-0.5 text-sm font-bold text-amber-800 dark:text-amber-300" data-testid={`text-spins-${kid.id}`}>
               <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" /> {kid.earnedSpins} spin{kid.earnedSpins > 1 ? "s" : ""} ready
             </p>
           ) : (
@@ -358,10 +358,10 @@ function KidCard({
           <Sparkles /> Bonus spin
         </Button>
         <Button variant="ghost" size="sm" className="h-auto min-h-14 flex-col gap-1 whitespace-normal bg-chore-soft px-1 py-2 leading-tight text-xs text-sky-800 hover:bg-chore-soft/70 dark:text-sky-300" onClick={() => onMenu("assignBad")} data-testid={`button-assign-bad-${kid.id}`}>
-          <Brush /> Give Bad
+          <Brush /> Bad spin
         </Button>
         <Button variant="ghost" size="sm" className="h-auto min-h-14 flex-col gap-1 whitespace-normal bg-fight-soft px-1 py-2 leading-tight text-xs text-rose-800 hover:bg-fight-soft/70 dark:text-rose-300" onClick={() => onMenu("assignBigBad")} data-testid={`button-assign-bigbad-${kid.id}`}>
-          <Flame /> Give Big Bad
+          <Flame /> Big Bad
         </Button>
         <Button variant="ghost" size="sm" className="h-auto min-h-14 flex-col gap-1 whitespace-normal bg-muted px-1 py-2 leading-tight text-xs hover:bg-muted/70" onClick={() => onMenu("stats")} data-testid={`button-edit-spins-${kid.id}`}>
           <SlidersHorizontal /> Edit spins

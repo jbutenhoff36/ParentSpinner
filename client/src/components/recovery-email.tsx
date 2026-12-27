@@ -54,7 +54,7 @@ export function RecoveryEmail({ me }: { me: Me }) {
     <div id="recovery-email" className="mb-6 rounded-2xl border p-4" data-testid="setting-recovery-email">
       <div className="flex flex-wrap items-center gap-3">
         <Mail className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <div className="min-w-0 flex-1 basis-40">
+        <div className="min-w-0 flex-1 basis-52">
           <p className="font-semibold">Email for password reset</p>
           <p className="break-words text-sm text-muted-foreground" data-testid="text-recovery-email">
             {!me.email ? "None yet. Add one so you can get back in if you forget your password."

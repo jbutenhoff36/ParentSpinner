@@ -16,7 +16,11 @@ export async function families(base) {
   const [robin, sam, alex] = fam.kids;
   const who = { out: null, parent: fam.parent, robin: robin.client, sam: sam.client, alex: alex.client, fresh: fresh.parent, quiet: quiet.parent, jamie: quiet.kids[0].client, long: long.parent, max: long.kids[0].client };
   for (const c of Object.values(who)) if (c) await c.ok("POST", "/api/auth/tips-seen", { off: true });
-  return { fam, who, code: fam.me.joinCode, robin, sam, alex };
+  // The same people, for signing in on a phone where a test can't hand over the cookie.
+  const grownUp = (f) => ["/api/auth/login", { username: f.username, password: PARENT_PASSWORD }];
+  const kid = (f, i) => ["/api/auth/kid-login", { code: f.me.joinCode, childProfileId: f.kids[i].id, pin: f.pin }];
+  const login = { parent: grownUp(fam), robin: kid(fam, 0), sam: kid(fam, 1), alex: kid(fam, 2), fresh: grownUp(fresh), quiet: grownUp(quiet), jamie: kid(quiet, 0), long: grownUp(long), max: kid(long, 0) };
+  return { fam, who, login, code: fam.me.joinCode, robin, sam, alex };
 }
 
 /** [name, who is signed in, path, what to do there, options]. `keyboard`: the keyboard is open at the end. */

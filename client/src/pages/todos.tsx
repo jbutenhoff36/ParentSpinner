@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearch } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { formatDistanceToNow } from "date-fns";
 import { Check, Gift, Brush, Flame, PartyPopper, Hourglass, Trash2 } from "lucide-react";
 import type { PendingConsequence, SpinRequest } from "@shared/schema";
 import { PageHeader } from "@/components/app-shell";
@@ -11,7 +10,7 @@ import { TradeForSpin, useMyPendingTrade, useTradeRequests } from "@/components/
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { errorMessage, useChildren, type ConsequenceType, type Me } from "@/lib/api";
+import { ago, errorMessage, useChildren, type ConsequenceType, type Me } from "@/lib/api";
 import { choiceKeys, choiceTab } from "@/lib/choice-keys";
 import { useUndoRemove } from "@/hooks/use-undo-remove";
 import { LoadError } from "@/components/load-error";
@@ -157,7 +156,7 @@ export default function TodosPage({ me }: { me: Me }) {
                         <p className="font-bold leading-snug [overflow-wrap:anywhere]">{item.text}</p>
                         <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
                           {isParent && kid && <><KidAvatar name={kid.name} avatar={kid.avatar} className="h-5 w-5 text-[0.625rem] ring-0" />{kidName(item.childId)} ·</>}
-                          <span>{formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}</span>
+                          <span>{ago(item.createdAt)}</span>
                           {inTrade.has(item.id) && <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-secondary-foreground">In a trade</span>}
                         </p>
                       </div>

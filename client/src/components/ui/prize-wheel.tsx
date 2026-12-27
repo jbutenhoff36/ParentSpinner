@@ -582,7 +582,7 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
   };
 
   return (
-    <div ref={wrapRef} className="relative w-full max-w-[clamp(230px,calc(100dvh-var(--header)-var(--tabs)-300px),400px)] mx-auto select-none md:max-w-[min(560px,calc(100dvh-240px))] xl:max-w-[min(720px,calc(100dvh-220px))]">
+    <div ref={wrapRef} className="relative w-full max-w-[clamp(200px,calc(100dvh-var(--header)-var(--tabs)-300px),400px)] mx-auto select-none md:max-w-[min(560px,calc(100dvh-240px))] xl:max-w-[min(720px,calc(100dvh-220px))]">
       <canvas
         ref={canvasRef}
         role="img"

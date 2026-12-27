@@ -1,3 +1,4 @@
+import { formatDistanceToNowStrict } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
 import type { ChildProfile, Configuration } from "@shared/schema";
 import type { TipsState } from "@shared/tips";
@@ -92,3 +93,9 @@ export const TYPE_META: Record<ConsequenceType, { label: string; long: string; t
   bad: { label: "Bad", long: "Bad wheel", tone: "bg-chore", soft: "bg-chore-soft", text: "text-sky-700 dark:text-sky-300" },
   fighting: { label: "Big Bad", long: "Big Bad wheel", tone: "bg-fight", soft: "bg-fight-soft", text: "text-rose-700 dark:text-rose-300" },
 };
+
+/** "just now", "5 min ago", "2 hours ago", "3 days ago". */
+export function ago(date: string | Date) {
+  const at = new Date(date);
+  return Date.now() - at.getTime() < 60_000 ? "just now" : formatDistanceToNowStrict(at, { addSuffix: true }).replace(/minutes?/, "min");
+}

@@ -7,8 +7,7 @@ import { Check, Gift, Repeat, RotateCcw, Sparkles } from "lucide-react";
 import { useTradeRequests } from "@/components/trade-spin";
 import { apiRequest } from "@/lib/queryClient";
 import type { BonusRequest } from "@shared/schema";
-import { formatDistanceToNow } from "date-fns";
-import { errorMessage } from "@/lib/api";
+import { ago, errorMessage } from "@/lib/api";
 
 export function usePendingApprovals(enabled: boolean) {
   return useQuery({
@@ -197,7 +196,7 @@ function Ask({ icon: Icon, kid, says, at, children, no, yes, busy, testId }: {
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm leading-snug text-muted-foreground">
-            <span className="font-semibold text-foreground">{kid || "Your child"}</span> {says} · {formatDistanceToNow(new Date(at), { addSuffix: true })}
+            <span className="font-semibold text-foreground">{kid || "Your child"}</span> {says} · {ago(at)}
           </p>
           <p className="mt-0.5 font-bold leading-snug [overflow-wrap:anywhere]">{children}</p>
         </div>

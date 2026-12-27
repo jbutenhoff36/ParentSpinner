@@ -40,7 +40,7 @@ const drawBars = ({ name, top, bottom, dark, keyboard }) => {
 const measure = ({ top, bottom, atTop, atEnd }) => {
   const H = window.innerHeight, W = window.innerWidth, bad = [];
   const say = (el) => (el.getAttribute?.("aria-label") || el.textContent || el.tagName).trim().slice(0, 40);
-  const seen = (el) => { const s = getComputedStyle(el); return s.visibility !== "hidden" && s.opacity !== "0" && !el.closest(".sr-only,[aria-hidden=true],#test-bars"); };
+  const seen = (el) => { const s = getComputedStyle(el); return s.visibility !== "hidden" && s.opacity !== "0" && (el.checkVisibility?.({ contentVisibilityAuto: true }) ?? true) && !el.closest("details:not([open]) > :not(summary)") && !el.closest(".sr-only,[aria-hidden=true],#test-bars"); };
   const boxes = (root) => [...root.querySelectorAll("h1,h2,h3,p,a,button,input,label,svg,img,canvas,li,span")].filter((el) => seen(el) && !el.querySelector("h1,h2,h3,p,a,button,input"))
     .map((el) => ({ el, r: el.getBoundingClientRect() })).filter(({ r }) => r.width > 1 && r.height > 1);
   const dialog = document.querySelector("[role=dialog][data-state=open],[role=alertdialog][data-state=open]");
@@ -54,7 +54,7 @@ const measure = ({ top, bottom, atTop, atEnd }) => {
   }
   const header = document.querySelector("header");
   if (!dialog && !menu) {
-    for (const { el, r } of boxes(header || document.body)) if (top && (header || atTop) && r.top < top - 1 && r.bottom > 0) { bad.push(`"${say(el)}" is under the top bar`); break; }
+    for (const { el, r } of boxes(header || document.body)) if (top && (header || (atTop && window.scrollY === 0)) && r.top < top - 1 && r.bottom > 0) { bad.push(`"${say(el)}" is under the top bar`); break; }
   }
   const nav = [...document.querySelectorAll("nav")].find((n) => getComputedStyle(n).position === "fixed" && n.offsetHeight);
   const info = {};
@@ -76,7 +76,7 @@ const measure = ({ top, bottom, atTop, atEnd }) => {
       info.spinToTabs = Math.round(n.top - spin.getBoundingClientRect().bottom);
       if (info.spinToTabs < 0) bad.push("the Spin button is behind the tab bar");
     }
-  } else if (atEnd && bottom && !dialog && !menu) {
+  } else if (atEnd && bottom && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2 && !dialog && !menu) {
     const last = Math.max(...boxes(document.body).map(({ r }) => r.bottom));
     if (last > H - bottom) bad.push(`the end of the page is ${Math.round(last - (H - bottom))}px under the bottom bar`);
   }

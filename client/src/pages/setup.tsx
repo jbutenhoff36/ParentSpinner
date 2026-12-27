@@ -29,7 +29,7 @@ const ICONS: Record<ConsequenceType, typeof Gift> = { good: Gift, bad: Brush, fi
 
 export default function SetupPage({ me }: { me: Me }) {
   return (
-    <div className="mx-auto max-w-2xl space-y-8">
+    <div className="mx-auto max-w-3xl space-y-6 md:space-y-8">
       <PageHeader
         eyebrow="Setup" title="Your family's rules"
         action={<Button variant="outline" size="sm" asChild data-testid="button-setup-guide"><Link href="/get-started"><Compass /> Setup guide</Link></Button>}

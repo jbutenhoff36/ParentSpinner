@@ -93,6 +93,7 @@
     -webkit-tap-highlight-color: transparent;
     /* Anything scrolled to stops below the header instead of under it. */
     scroll-padding-top: calc(var(--header) + 0.5rem);
+    scroll-padding-bottom: calc(var(--tabs) + 1rem);
   }
   /* A phone on its side: keep clear of the camera cutout. */
   #root {
@@ -142,6 +143,17 @@
     padding-top: calc(var(--bar-top) + 1.25rem);
     padding-bottom: calc(var(--bar-bottom) + 1.5rem);
   }
+  /* Pages with no header or tab bar: keep what scrolls by from showing through the phone's own bars. */
+  .screen::before, .screen::after {
+    content: "";
+    position: fixed;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    background: hsl(var(--background) / 0.94);
+  }
+  .screen::before { top: 0; height: var(--bar-top); }
+  .screen::after { bottom: 0; height: var(--bar-bottom); }
   .max-h-screen-safe {
     max-height: calc(100dvh - var(--bar-top) - var(--bar-bottom) - 1.5rem);
   }

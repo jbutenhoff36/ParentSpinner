@@ -88,12 +88,12 @@ export function FamilyGoalBanner({ me, compact, className }: { me: Me; compact?:
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-3">
-            <p className={cn("min-w-0 flex-1 font-bold leading-snug", compact ? "truncate text-sm" : "line-clamp-2")}>
+            <p className={cn("min-w-0 flex-1 font-bold leading-snug", compact ? "truncate text-sm" : "[overflow-wrap:anywhere]")}>
               <span className={cn("text-amber-800 dark:text-amber-300", compact && "sr-only sm:not-sr-only")}>Family goal: </span>
               <span data-testid="text-goal-prize">{goal.prize}</span>
             </p>
             <p className="shrink-0 text-sm font-bold tabular-nums" data-testid="text-goal-progress">
-              {goal.streakDays} <span className="font-semibold text-muted-foreground">of {goal.days} days</span>
+              {goal.streakDays} <span className="font-semibold text-muted-foreground">of {daysWord(goal.days)}</span>
             </p>
           </div>
           <div className={cn("overflow-hidden rounded-full bg-amber-200 dark:bg-white/10", compact ? "mt-1 h-1.5" : "mt-1.5 h-2")} role="progressbar" aria-valuemin={0} aria-valuemax={goal.days} aria-valuenow={goal.streakDays} aria-label="Days with no Bad spins">
@@ -132,7 +132,7 @@ export function FamilyGoalCard() {
     setDays(goal.days);
     setPrize(goal.prize);
     setStart(active ? dayKey(new Date(goal.streakStart)) : dayKey());
-  }, [goal?.id, goal?.days, goal?.prize, goal?.streakStart]);
+  }, [goal?.id, goal?.days, goal?.prize, goal?.streakStart, editing]); // opening or cancelling a change starts from what's saved
 
   const done = (title: string, description?: string) => {
     refreshFamilyGoal(qc);
