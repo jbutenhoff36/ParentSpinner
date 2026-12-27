@@ -1,3 +1,4 @@
+import { LoadingCards } from "@/components/loading-cards";
 import { lazy, Suspense, useEffect } from "react";
 import { Switch, Route, Redirect, useLocation } from "wouter";
 import NotFound from "@/pages/not-found";
@@ -28,7 +29,7 @@ function PageLoading() {
   return (
     <div role="status" aria-label="Loading" className="space-y-4">
       <div className="h-9 w-2/3 animate-pulse rounded-xl bg-muted" />
-      <div className="surface h-64 animate-pulse" />
+      <LoadingCards rows={3} />
     </div>
   );
 }
@@ -54,7 +55,7 @@ export default function SignedIn() {
 
   if (isError && !me) {
     return (
-      <main className="mx-auto flex min-h-[100dvh] max-w-md items-center px-4">
+      <main className="mx-auto screen flex max-w-md items-center px-4">
         <LoadError className="w-full" onRetry={() => void refetch()} retrying={isFetching} />
       </main>
     );

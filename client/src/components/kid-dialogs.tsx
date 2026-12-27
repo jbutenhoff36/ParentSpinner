@@ -4,7 +4,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Camera, X } from "lucide-react";
+import { Camera, Minus, Plus, X } from "lucide-react";
 import { KidAvatar } from "@/components/kid-avatar";
 import { shrinkPhoto } from "@/lib/avatar";
 import type { ChildProfile } from "@shared/schema";
@@ -44,7 +44,7 @@ export function KidFormDialog({
         >
           <div className="flex items-center gap-4">
             <div className="relative">
-              <KidAvatar name={name || "?"} avatar={avatar} className="h-20 w-20 text-2xl" />
+              <KidAvatar name={name || "?"} avatar={avatar} className="h-20 w-20 rounded-3xl text-2xl" />
               {avatar && (
                 <button type="button" onClick={() => setAvatar(null)} className="absolute -right-2 -top-2 flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-background" aria-label="Remove photo">
                   <X className="h-4 w-4" />
@@ -78,7 +78,7 @@ export function KidFormDialog({
             <Input id="kid-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Max" maxLength={50} autoFocus data-testid="input-child-name" />
           </div>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={!name.trim() || saving} data-testid="button-save-child">
               {saving ? "Saving…" : kid ? "Save" : "Add kid"}
             </Button>
@@ -121,7 +121,7 @@ export function StatsDialog({
           )}
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button onClick={() => onSave({ goodDayCount: days, earnedSpins: spins })} disabled={saving} data-testid="button-save-stats">
             {saving ? "Saving…" : "Save"}
           </Button>
@@ -136,13 +136,13 @@ function Stepper({ label, value, onChange, testId }: { label: string; value: num
     <div className="flex items-center justify-between gap-3 rounded-2xl border p-3">
       <span className="text-sm font-medium">{label}</span>
       <div className="flex items-center gap-2">
-        <Button type="button" variant="outline" size="icon-sm" onClick={() => onChange(Math.max(0, value - 1))} aria-label={`Less ${label}`}>−</Button>
+        <Button type="button" variant="outline" size="icon-sm" onClick={() => onChange(Math.max(0, value - 1))} aria-label={`Less ${label}`}><Minus /></Button>
         <input
           type="number" min={0} max={1000} value={value} data-testid={testId} aria-label={label}
           onChange={(e) => onChange(Math.max(0, Math.min(1000, parseInt(e.target.value) || 0)))}
           className="w-12 bg-transparent text-center text-lg font-bold tabular-nums outline-none"
         />
-        <Button type="button" variant="outline" size="icon-sm" onClick={() => onChange(value + 1)} aria-label={`More ${label}`}>+</Button>
+        <Button type="button" variant="outline" size="icon-sm" onClick={() => onChange(value + 1)} aria-label={`More ${label}`}><Plus /></Button>
       </div>
     </div>
   );
@@ -166,7 +166,7 @@ export function PasswordDialog({
           <Label htmlFor="kid-new-pin" className="-mb-2">New PIN or password</Label>
           <Input id="kid-new-pin" type="text" autoComplete="off" autoCapitalize="none" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="4+ numbers or characters" autoFocus data-testid="input-child-password" />
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={pw.length < 4 || saving} data-testid="button-save-child-password">{saving ? "Saving…" : "Save"}</Button>
           </DialogFooter>
         </form>
@@ -176,11 +176,15 @@ export function PasswordDialog({
 }
 
 export function ConfirmDialog({
-  open, onOpenChange, title, description, confirmLabel, onConfirm, destructive,
+  open, onOpenChange, title, description, confirmLabel, onConfirm, destructive, typeWord,
 }: {
   open: boolean; onOpenChange: (o: boolean) => void; title: string; description: string;
   confirmLabel: string; onConfirm: () => void; destructive?: boolean;
+  /** For what can't be undone and is big: the button waits until this word is typed. */
+  typeWord?: string;
 }) {
+  const [typed, setTyped] = useState("");
+  useEffect(() => { if (!open) setTyped(""); }, [open]);
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="sm:max-w-sm">
@@ -188,9 +192,16 @@ export function ConfirmDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {typeWord && (
+          <div className="grid gap-1.5">
+            <Label htmlFor="confirm-word">Type {typeWord} to go ahead</Label>
+            <Input id="confirm-word" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} data-testid="input-confirm-word" />
+          </div>
+        )}
         <AlertDialogFooter>
           <AlertDialogCancel className="rounded-full">Cancel</AlertDialogCancel>
           <AlertDialogAction
+            disabled={!!typeWord && typed.trim().toUpperCase() !== typeWord}
             onClick={onConfirm}
             data-testid="button-confirm"
             className={destructive ? "rounded-full bg-destructive text-destructive-foreground hover:bg-destructive/90" : "rounded-full"}
@@ -217,7 +228,7 @@ export function KidPhotoDialog({
       <DialogContent className="sm:max-w-sm" data-testid="dialog-kid-photo">
         <DialogHeader className="items-center text-center">
           <KidAvatar name={kid.name} avatar={kid.avatar} className={`mb-2 h-56 w-56 text-7xl ring-4 sm:h-64 sm:w-64 ${square ? "rounded-[2rem]" : ""}`} />
-          <DialogTitle className="text-center text-2xl">{kid.name}</DialogTitle>
+          <DialogTitle className="pr-0 text-center text-2xl">{kid.name}</DialogTitle>
           <DialogDescription className="text-center">
             {kid.goodDayCount} good day{kid.goodDayCount === 1 ? "" : "s"} · {kid.earnedSpins} spin{kid.earnedSpins === 1 ? "" : "s"} ready
           </DialogDescription>
@@ -227,7 +238,7 @@ export function KidPhotoDialog({
             {actions.map((a) => (
               <Button
                 key={a.label} variant={a.destructive ? "ghost" : "outline"} data-testid={a.testId}
-                className={a.destructive ? "justify-start text-destructive hover:text-destructive" : "justify-start"}
+                className={a.destructive ? "text-destructive hover:text-destructive" : undefined}
                 onClick={a.onClick}
               >
                 <a.icon /> {a.label}

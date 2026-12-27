@@ -20,6 +20,7 @@ import {
   childProfiles, goodDayLog, spinRequests, spins, pendingConsequences, users, pushSubscriptions, bonusRequests, assignedSpins, tradeRequests, appSettings, familyGoals, consentLog, consentNotices,
   type ChildProfile, type User, type FamilyGoal,
 } from "@shared/schema";
+import { isMercy } from "@shared/wheel-items";
 
 declare module "express-session" {
   interface SessionData {
@@ -249,6 +250,9 @@ class HttpError extends Error {
   constructor(public status: number, message: string) {
     super(message);
   }
+}
+class UsernameTaken extends HttpError {
+  constructor() { super(409, "That username is already taken"); }
 }
 
 const wrap =
@@ -642,7 +646,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
       throw new HttpError(400, "Please read the privacy notice and tick the box to agree.");
     }
     if (await storage.getUserByUsername(data.username)) {
-      throw new HttpError(409, "That username is already taken");
+      throw new UsernameTaken();
     }
 
     let parentId: number | null = null;
@@ -680,7 +684,7 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
         notifyOnPending: data.notifyOnPending ?? true,
       });
     } catch (err) {
-      if (pgCode(err) === "23505") throw new HttpError(409, "That username is already taken");
+      if (pgCode(err) === "23505") throw new UsernameTaken();
       throw err;
     }
     // Two people can pick the same kid at once: the first one gets the profile.
@@ -713,13 +717,21 @@ export async function registerRoutes(app: Express, sessionMiddleware: RequestHan
     registerLimit(clientIp(req));
     const data = body(registerSchema, req.body);
     if (data.role === "parent") checkParentPassword(data.password);
-    let username = data.username || "";
-    if (!username) {
+    const passwordHash = await hashPassword(data.password);
+    let user: User | undefined;
+    if (data.username) user = await createAccount(req, { ...data, username: data.username, passwordHash });
+    else {
       if (data.role !== "child") throw new HttpError(400, "Username must be at least 3 characters");
       const profile = data.childProfileId ? await storage.getChildProfile(Number(data.childProfileId)) : undefined;
-      username = await freeKidUsername(profile?.name || "kid");
+      // Two kids with the same name can sign up at the same moment, so a name that was just taken is picked again.
+      for (let tries = 0; !user; tries++) {
+        try {
+          user = await createAccount(req, { ...data, username: await freeKidUsername(profile?.name || "kid"), passwordHash });
+        } catch (err) {
+          if (!(err instanceof UsernameTaken) || tries >= 5) throw err;
+        }
+      }
     }
-    const user = await createAccount(req, { ...data, username, passwordHash: await hashPassword(data.password) });
     res.status(201).json(publicUser(user));
   }));
 
@@ -1636,7 +1648,9 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
   }));
 
   app.delete("/api/pending", requireParent, wrap(async (req, res) => {
-    await storage.deletePendingForChildren(await myChildIds(req.user!));
+    // ?child=ID clears one kid's list, otherwise every kid's.
+    const kid = req.query.child === undefined ? null : await loadChild(req.user!, parseId(String(req.query.child)));
+    await storage.deletePendingForChildren(kid ? [kid.id] : await myChildIds(req.user!));
     res.json({ message: "Cleared" });
   }));
 
@@ -1699,7 +1713,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
       // Every spin is a fresh random pick, and a kid's result locks in when the wheel
       // stops: they send it to a parent, or ask a parent for a respin. No re-rolling.
       if (user.role === "child" && (await storage.getLockedGoodSpin(child.id, user.id, tx))) {
-        throw new HttpError(409, "Your last spin is locked in. Send it to your parent, or ask for a respin.");
+        throw new HttpError(409, "You already won a prize. Ask your parent for it, or ask to spin again.");
       }
       return storage.createSpin({
         id: nanoid(21),
@@ -1750,6 +1764,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
         if (owed) await tx.update(assignedSpins).set({ status: "spun", spinId: spin.id, doneAt: new Date() }).where(eq(assignedSpins.id, owed.id));
       }
 
+      if (isMercy(spin.text)) return null; // nothing to do, so nothing on the list
       const [p] = await tx.insert(pendingConsequences).values({
         consequenceId: spin.consequenceId, text: spin.text, type: spin.type, section: spin.section,
         childId: child.id, userId: user.id,
@@ -1758,8 +1773,8 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
     });
 
     if (spin.type !== "good" && !usedOwed) await resetFamilyStreak(familyIdOf(user), child);
-    notifyUser(child.childUserId, spin.type === "good" ? "You won a prize!" : "Added to your list", reason ? `${pending.text} (for: ${reason})` : pending.text, spin.type === "good" ? "success" : "warning", "/todos", "list");
-    res.status(201).json(pending);
+    notifyUser(child.childUserId, spin.type === "good" ? "You won a prize!" : pending ? "Added to your list" : "Lucky spin!", reason ? `${spin.text} (for: ${reason})` : spin.text, spin.type === "good" ? "success" : "warning", "/todos", "list");
+    res.status(201).json(pending ?? { added: false });
   }));
 
   /**
@@ -1785,6 +1800,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
         type: pick.type, section: pick.section, consequenceId: pick.id, text: pick.text, status: "accepted",
       });
       await tx.update(childProfiles).set({ lastBadSpinDate: new Date() }).where(eq(childProfiles.id, child.id));
+      if (isMercy(pick.text)) return { pending: null, assigned: claimed };
       const [p] = await tx.insert(pendingConsequences).values({
         consequenceId: pick.id, text: pick.text, type: pick.type, section: pick.section,
         childId: child.id, userId: claimed.assignedBy,
@@ -1793,9 +1809,9 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
     });
 
     const wheel = type === "bad" ? "Bad" : "Big Bad";
-    void notifyParents(child.userId, `${child.name} spun the ${wheel} wheel`, `Landed on "${pick.text}"${assigned.reason ? ` (for: ${assigned.reason})` : ""}. It's on their list.`, "info", `/todos?child=${child.id}`, "kidSpins");
+    void notifyParents(child.userId, `${child.name} spun the ${wheel} wheel`, `Landed on "${pick.text}"${assigned.reason ? ` (for: ${assigned.reason})` : ""}. ${pending ? "It's on their list." : "Nothing goes on their list."}`, "info", `/todos?child=${child.id}`, "kidSpins");
     return {
-      spinId, type: pick.type, section: pick.section, locked: true, pendingId: pending.id,
+      spinId, type: pick.type, section: pick.section, locked: true, pendingId: pending?.id ?? null,
       consequence: { id: pick.id, text: pick.text, type: pick.type, section: pick.section },
     };
   }

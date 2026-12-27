@@ -51,10 +51,10 @@ export function RecoveryEmail({ me }: { me: Me }) {
   const cancel = <Button type="button" variant="ghost" onClick={() => { setStep("closed"); setPassword(""); send.reset(); confirm.reset(); remove.reset(); }}>Cancel</Button>;
 
   return (
-    <div id="recovery-email" className="mb-6 scroll-mt-24 rounded-2xl border p-4" data-testid="setting-recovery-email">
+    <div id="recovery-email" className="mb-6 rounded-2xl border p-4" data-testid="setting-recovery-email">
       <div className="flex flex-wrap items-center gap-3">
         <Mail className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <div className="min-w-0 flex-1 basis-40">
+        <div className="min-w-0 flex-1 basis-52">
           <p className="font-semibold">Email for password reset</p>
           <p className="break-words text-sm text-muted-foreground" data-testid="text-recovery-email">
             {!me.email ? "None yet. Add one so you can get back in if you forget your password."
@@ -70,12 +70,12 @@ export function RecoveryEmail({ me }: { me: Me }) {
       </div>
       {step === "email" && (
         <form className="mt-4 grid grid-cols-1 gap-3" onSubmit={(e) => { e.preventDefault(); remove.reset(); send.mutate(); }}>
-          <div className="grid min-w-0 grid-cols-1 gap-1.5">
+          <div className="grid min-w-0 grid-cols-1 gap-2">
             <Label htmlFor="recovery-address">Email</Label>
             <Input id="recovery-address" type="email" required autoComplete="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           {me.hasPassword && (
-            <div className="grid min-w-0 grid-cols-1 gap-1.5">
+            <div className="grid min-w-0 grid-cols-1 gap-2">
               <Label htmlFor="recovery-password">Your current password</Label>
               <PasswordInput id="recovery-password" what="current password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             </div>
@@ -93,7 +93,7 @@ export function RecoveryEmail({ me }: { me: Me }) {
       {step === "code" && (
         <form className="mt-4 grid grid-cols-1 gap-3" onSubmit={(e) => { e.preventDefault(); confirm.mutate(); }}>
           <p role="status" className="break-words text-sm">We sent a 6-number code to <span className="font-semibold">{sentTo}</span>. It can take a minute, so check your spam folder too.</p>
-          <div className="grid min-w-0 grid-cols-1 gap-1.5">
+          <div className="grid min-w-0 grid-cols-1 gap-2">
             <Label htmlFor="recovery-code">Code from the email</Label>
             <Input id="recovery-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} className="font-mono text-lg tracking-[0.3em]" />
           </div>
@@ -122,12 +122,12 @@ export function RecoveryPrompt({ me }: { me: Me }) {
     try { localStorage.setItem(DISMISS_KEY, "1"); } catch { /* private mode */ }
   };
   return (
-    <section className="surface relative flex items-start gap-4 p-5 animate-rise" data-testid="card-recovery-prompt">
+    <section className="surface relative flex items-start gap-3 p-4 animate-rise" data-testid="card-recovery-prompt">
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-secondary text-secondary-foreground"><Mail className="h-5 w-5" aria-hidden="true" /></span>
       <div className="min-w-0 flex-1 pr-6">
         <h2 className="font-bold">{me.email ? "Confirm your email" : "Add an email"}</h2>
         <p className="mt-1 text-sm text-muted-foreground">Then you can get back in if you forget your password.</p>
-        <Button size="sm" className="mt-3" onClick={() => { setLocation("/setup"); scrollToSection("recovery-email"); }} data-testid="button-recovery-prompt">{me.email ? "Confirm it in Setup" : "Add it in Setup"}</Button>
+        <Button size="sm" className="mt-3" onClick={() => { setLocation("/setup"); scrollToSection("recovery-email"); }} variant="outline" data-testid="button-recovery-prompt">{me.email ? "Confirm it in Setup" : "Add it in Setup"}</Button>
       </div>
       <button className="absolute right-1.5 top-1.5 flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" onClick={dismiss} aria-label="Not now, hide this">
         <X className="h-4 w-4" />

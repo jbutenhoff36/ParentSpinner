@@ -22,6 +22,8 @@ interface PrizeWheelProps {
   onTick?: () => void;
   /** Accessible description of the wheel */
   ariaLabel: string;
+  /** Rests the arrow on this slice, for a prize that already landed. */
+  pointAt?: number | null;
 }
 
 const TWO_PI = Math.PI * 2;
@@ -91,7 +93,7 @@ function vibrate(pattern: number | number[]) {
  * friction is nudged a few percent so the arrow coasts to a stop inside that slice.
  */
 export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function PrizeWheel(
-  { slices, canSpin, onBlocked, onSpinStart, onSpinEnd, onWeakSwipe, onTick, ariaLabel },
+  { slices, canSpin, onBlocked, onSpinStart, onSpinEnd, onWeakSwipe, onTick, ariaLabel, pointAt = null },
   ref,
 ) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -213,10 +215,12 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
     // Labels along each slice's middle, from the rim inward, kept upright
     // Text grows with the wheel, so big screens get readable labels
     const grow = Math.max(1, size / 380);
-    const fontSize = (n > 14 ? 11 : n > 10 ? 12.5 : 14.5) * grow;
-    ctx.font = `800 ${fontSize}px "Plus Jakarta Sans Variable", system-ui, sans-serif`;
+    const fontSize = (n > 14 ? 12 : n > 10 ? 12.5 : 14.5) * grow;
+    ctx.font = labelFont(fontSize);
+    const start = r - 12 * grow; // where labels begin, near the rim
+    const half = Math.tan(Math.min(arc, 1.2) / 2); // half a slice's width, for each px from the middle
     ctx.textBaseline = 'middle';
-    const maxText = r * 0.6;
+    const maxText = r * 0.53; // stops short of the arrow, so the word it lands on stays readable
     for (let i = 0; i < n; i++) {
       const s = list[i] || { label: '', color: '#e5e7eb', textColor: '#1f2937' };
       ctx.save();
@@ -225,19 +229,18 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
       ctx.fillStyle = s.textColor;
       ctx.shadowColor = isLight(s.textColor) ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.55)';
       ctx.shadowBlur = 3;
-      let text = s.label;
-      if (ctx.measureText(text).width > maxText) {
-        while (text.length > 1 && ctx.measureText(text + '…').width > maxText) text = text.slice(0, -1);
-        text = text.trimEnd() + '…';
-      }
+      const { lines, scale } = fitLabel(ctx, s.label, maxText, start, half, fontSize);
+      if (scale !== 1) ctx.font = labelFont(fontSize * scale);
+      const lineHeight = fontSize * scale * 1.08;
+      const put = (x: number) => lines.forEach((line, k) => ctx.fillText(line, x, (k - (lines.length - 1) / 2) * lineHeight));
       const screenAngle = norm(mid + rot);
       if (screenAngle > Math.PI / 2 && screenAngle < (3 * Math.PI) / 2) {
         ctx.rotate(Math.PI);
         ctx.textAlign = 'left';
-        ctx.fillText(text, -(r - 12 * grow), 0);
+        put(-start);
       } else {
         ctx.textAlign = 'right';
-        ctx.fillText(text, r - 12 * grow, 0);
+        put(start);
       }
       ctx.restore();
     }
@@ -300,7 +303,7 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const { c, r } = geometry();
-    const L = r * 0.62; // tip distance from center (short enough to leave most labels readable)
+    const L = r * 0.42; // tip distance from center (short enough to leave the labels readable)
     const tail = r * 0.24;
     const head = Math.max(26, r * 0.22);
     const headW = Math.max(14, r * 0.11);
@@ -372,6 +375,14 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     return () => mo.disconnect();
   }, [paintWheel, draw]);
+
+  // A prize that already landed: rest the arrow on it, so the wheel agrees with the words beside it
+  useEffect(() => {
+    const n = latest.current.slices.length;
+    if (pointAt === null || pointAt < 0 || pointAt >= n || frameRef.current !== null) return;
+    angleRef.current = ((pointAt + 0.5) * TWO_PI) / n;
+    draw();
+  }, [pointAt, sliceKey, draw]);
 
   // Repaint once the web font has loaded so labels use it
   useEffect(() => {
@@ -581,7 +592,7 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
   };
 
   return (
-    <div ref={wrapRef} className="relative w-full max-w-[clamp(240px,calc(100dvh-510px),380px)] mx-auto select-none md:max-w-[min(560px,calc(100dvh-240px))] xl:max-w-[min(720px,calc(100dvh-220px))]">
+    <div ref={wrapRef} className="relative w-full max-w-[clamp(200px,calc(100dvh-var(--header)-var(--tabs)-300px),400px)] mx-auto select-none short:max-w-[clamp(288px,calc(100dvh-var(--header)-var(--tabs)-200px),400px)] md:max-w-[clamp(360px,calc(100dvh-var(--header)-400px),600px)] lg:max-w-[min(560px,calc(100dvh-240px))] xl:max-w-[min(720px,calc(100dvh-220px))]">
       <canvas
         ref={canvasRef}
         role="img"
@@ -604,6 +615,49 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
 });
 
 export default PrizeWheel;
+
+const labelFont = (px: number) => `800 ${px}px "Plus Jakarta Sans Variable", system-ui, sans-serif`;
+
+const SMALLEST = 0.85; // of the wheel's normal letters: smaller than this is hard for a kid to read
+
+/**
+ * Fits a label on its slice at a size that stays readable: whole if it can be, then without what's in
+ * brackets, then its first words. The list under the wheel always has the full words.
+ * Slices narrow toward the middle, so what counts is the room at the end of the label nearest the middle:
+ * `start` is how far out the label begins and `half` is half the slice's width for each px from the middle.
+ */
+function fitLabel(ctx: CanvasRenderingContext2D, label: string, max: number, start: number, half: number, px: number) {
+  const wide = (t: string) => ctx.measureText(t).width;
+  const fits = (w: number, lines: number) => Math.min(1, max / w, (start * half) / (lines * 0.54 * px + w * half));
+  // The biggest way to write it on up to three lines; a tie goes to fewer lines.
+  const place = (text: string) => {
+    const words = text.split(/\s+/);
+    const part = (a: number, b?: number) => words.slice(a, b).join(' ');
+    let best = { lines: [text], scale: fits(wide(text), 1) };
+    const attempt = (lines: string[]) => {
+      const scale = fits(Math.max(...lines.map(wide)), lines.length);
+      if (scale > best.scale + 0.01) best = { lines, scale };
+    };
+    for (let i = 1; i < words.length; i++) attempt([part(0, i), part(i)]);
+    for (let i = 1; i < words.length; i++) for (let j = i + 1; j < words.length; j++) attempt([part(0, i), part(i, j), part(j)]);
+    return best;
+  };
+  const whole = label.trim();
+  if (!whole) return { lines: [''], scale: 1 };
+  const plain = whole.replace(/\s*\([^)]*\)/g, '').trim() || whole;
+  const words = plain.split(/\s+/);
+  const shorter = words.slice(1).map((_, i) => {
+    const kept = words.slice(0, words.length - 1 - i);
+    while (kept.length > 1 && /^(a|an|the|of|or|and|to|in|on|for|with|no|your)$/i.test(kept[kept.length - 1])) kept.pop();
+    return kept.join(' ').replace(/[,;:.]+$/, '') + '…';
+  });
+  let last = place(whole);
+  for (const text of [whole, plain, ...shorter]) {
+    last = place(text);
+    if (last.scale >= SMALLEST) return last;
+  }
+  return last;
+}
 
 /** True for light text colors like white, so the label shadow can go dark instead. */
 function isLight(hex: string) {

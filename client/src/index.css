@@ -4,6 +4,12 @@
 
 @layer base {
   :root {
+    /* Space taken by the phone's own bars (clock at the top, buttons or swipe bar at the bottom). 0 on the web. */
+    --bar-top: env(safe-area-inset-top, 0px);
+    --bar-bottom: env(safe-area-inset-bottom, 0px);
+    /* The app's own header and phone tab bar, bars included. */
+    --header: calc(3.5rem + var(--bar-top));
+    --tabs: calc(4rem + max(var(--bar-bottom), 0.5rem));
     --background: 36 18% 90%;
     --foreground: 232 28% 14%;
     --card: 0 0% 100%;
@@ -18,7 +24,7 @@
     --muted-foreground: 232 12% 38%;
     --accent: 252 70% 96%;
     --accent-foreground: 252 55% 38%;
-    --destructive: 356 72% 52%;
+    --destructive: 356 74% 44%;
     --destructive-foreground: 0 0% 100%;
     --border: 36 10% 68%;
     --input: 232 10% 52%;
@@ -59,7 +65,7 @@
     --destructive: 356 80% 64%;
     --destructive-foreground: 245 40% 9%;
     --border: 245 20% 21%;
-    --input: 245 18% 27%;
+    --input: 245 16% 48%;
     --ring: 252 95% 72%;
     --reward: 40 96% 58%;
     --reward-soft: 38 55% 15%;
@@ -85,6 +91,23 @@
 
   html {
     -webkit-tap-highlight-color: transparent;
+    /* Anything scrolled to stops below the header instead of under it. */
+    scroll-padding-top: calc(var(--header) + 0.5rem);
+    scroll-padding-bottom: calc(var(--tabs) + 1rem);
+  }
+  /* While someone types on a phone, the keyboard takes the tab bar's place. */
+  html[data-keyboard] { --tabs: 0px; }
+  html[data-keyboard] .phone-tabs { display: none; }
+  /* A phone on its side: keep clear of the camera cutout. */
+  #root {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  @media (min-width: 768px) {
+    :root {
+      --header: calc(4rem + var(--bar-top));
+      --tabs: 0px;
+    }
   }
   /* Big monitors: scale all text and spacing up a little so nothing looks tiny */
   @media (min-width: 1440px) {
@@ -96,6 +119,7 @@
 
   body {
     @apply font-sans antialiased bg-background text-foreground;
+    overflow-wrap: break-word;
     font-feature-settings: "ss01", "cv11";
   }
 
@@ -114,8 +138,35 @@
   .eyebrow {
     @apply text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground;
   }
+  /* The chosen one in a row of choices: raised above the rest in light and dark. */
+  .seg-on {
+    @apply bg-card text-foreground shadow-sm ring-1 ring-black/10;
+  }
+  .dark .seg-on {
+    @apply bg-[hsl(250_30%_36%)] text-white ring-white/15;
+  }
   .pb-safe {
-    padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+    padding-bottom: max(var(--bar-bottom), 0.5rem);
+  }
+  /* Full screens without the app's header: keep clear of the phone's bars. */
+  .screen {
+    @apply min-h-[100dvh];
+    padding-top: calc(var(--bar-top) + 1.25rem);
+    padding-bottom: calc(var(--bar-bottom) + 1.5rem);
+  }
+  /* Pages with no header or tab bar: keep what scrolls by from showing through the phone's own bars. */
+  .screen::before, .screen::after {
+    content: "";
+    position: fixed;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    background: hsl(var(--background) / 0.94);
+  }
+  .screen::before { top: 0; height: var(--bar-top); }
+  .screen::after { bottom: 0; height: var(--bar-bottom); }
+  .max-h-screen-safe {
+    max-height: calc(100dvh - var(--bar-top) - var(--bar-bottom) - 1.5rem);
   }
 }
 

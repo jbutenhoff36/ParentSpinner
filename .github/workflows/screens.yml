@@ -32,6 +32,11 @@ jobs:
         if: always()
       - run: node tests/screens.mjs
         if: always()
+      # Every core job, start to finish. The app starts fresh, so the checks above don't use up its limit on code guesses.
+      - run: kill "$(cat server.pid)" && sleep 2 && tests/support/start.sh
+        if: always()
+      - run: node tests/jobs.mjs
+        if: always()
       - name: Lighthouse (sign-in page, phone)
         if: always()
         run: |
@@ -45,3 +50,34 @@ jobs:
             screens
             server.log
           retention-days: 7
+
+  # Every screen with the phone's own bars and on web sizes. Each group gets its own app, because the app
+  # allows 30 family-code checks per 15 minutes from one place and all the sizes together use more.
+  layout:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sizes: ["android-buttons,android-swipe", "iphone,small-android", "tablet,laptop,wide"]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:test@127.0.0.1:5432/postgres
+      SIZES: ${{ matrix.sizes }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --include=dev
+      - run: npm run build
+      - run: npm install --no-save playwright-core@1 axe-core@4
+      - run: tests/support/start.sh
+      - run: node tests/layout.mjs

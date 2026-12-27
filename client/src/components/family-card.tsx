@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/kid-dialogs";
 import { ShareInviteButton } from "@/components/share-invite";
 import { apiRequest } from "@/lib/queryClient";
+import { copyText } from "@/lib/copy-text";
 import { useToast } from "@/hooks/use-toast";
 import { errorMessage } from "@/lib/api";
 
@@ -67,15 +68,15 @@ export function FamilyCard() {
           They sign up, choose "I'm a parent", then "Join a family", and enter this code. Don't share it with kids, since it gives full parent access.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="rounded-xl bg-card px-4 py-2 font-mono text-lg font-bold tracking-[0.2em]" data-testid="text-guardian-code">{pretty}</span>
-          <Button variant="outline" size="icon" aria-label="Copy invite code" onClick={() => { navigator.clipboard?.writeText(code); toast({ title: "Invite code copied" }); }}>
+          <span className="rounded-xl bg-card px-2.5 py-2 whitespace-nowrap font-mono text-base font-bold tracking-[0.06em] md:px-4 md:text-lg md:tracking-[0.2em]" data-testid="text-guardian-code">{pretty}</span>
+          <Button variant="outline" size="icon" aria-label="Copy invite code" onClick={() => void copyText(code).then((ok) => toast(ok ? { title: "Invite code copied" } : { title: "Couldn't copy it", description: `The code is ${pretty}.` }))}>
             <Copy />
           </Button>
-          <Button variant="ghost" size="icon" aria-label="Make a new invite code" onClick={() => setConfirm({ kind: "rotate" })}>
-            <RefreshCw />
-          </Button>
-          <ShareInviteButton kind="parent" code={code} />
+          <ShareInviteButton kind="parent" code={code} className="max-md:flex-1" />
         </div>
+        <Button variant="ghost" size="sm" className="-mb-1 -ml-3 mt-2 text-muted-foreground" onClick={() => setConfirm({ kind: "rotate" })}>
+          <RefreshCw /> Make a new code
+        </Button>
       </div>
 
       <ConfirmDialog

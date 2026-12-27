@@ -1,22 +1,24 @@
 import { installDismissed } from "@/lib/install";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Bell, BellOff, Share, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { errorMessage } from "@/lib/api";
 import { disablePush, enablePush, getPushState, type PushState } from "@/lib/push";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NOTIFY_CATEGORIES } from "@shared/notify";
 import type { Me } from "@/lib/api";
 
+const PUSH_STATE = ["push-state"];
+
+/** Shared, so turning notifications on in one place shows everywhere at once. */
 function usePushState() {
-  const [state, setState] = useState<PushState | null>(null);
-  useEffect(() => {
-    getPushState().then(setState).catch(() => setState("unsupported"));
-  }, []);
+  const { data: state = null } = useQuery<PushState>({ queryKey: PUSH_STATE, queryFn: () => getPushState().catch(() => "unsupported" as PushState), staleTime: 0 });
+  const qc = useQueryClient();
+  const setState = (s: PushState) => qc.setQueryData(PUSH_STATE, s);
   return [state, setState] as const;
 }
 
@@ -47,7 +49,7 @@ export function NotificationsPrompt({ role }: { role: "parent" | "child" }) {
   };
 
   return (
-    <section className="surface relative mb-6 flex items-start gap-4 p-5 animate-rise" data-testid="card-push-prompt">
+    <section className="surface relative flex items-start gap-3 p-4 animate-rise" data-testid="card-push-prompt">
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-secondary text-secondary-foreground">
         <Bell className="h-5 w-5" aria-hidden="true" />
       </span>
@@ -64,7 +66,7 @@ export function NotificationsPrompt({ role }: { role: "parent" | "child" }) {
               {role === "parent" ? "Know right away when a kid wins a prize and needs your OK." : "Find out when you earn a spin or your prize gets approved."}
             </p>
             <Button
-              className="mt-3" size="sm" disabled={busy} data-testid="button-enable-push"
+              className="mt-3" variant="outline" size="sm" disabled={busy} data-testid="button-enable-push"
               onClick={async () => {
                 setBusy(true);
                 try {
@@ -121,7 +123,7 @@ export function NotificationsSetting() {
       </div>
       {state === "on" && (
         <>
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => apiRequest("POST", "/api/push/test").then(() => toast({ title: "Test sent" }))}>
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => apiRequest("POST", "/api/push/test").then(() => toast({ title: "Test sent" })).catch((e) => toast({ title: "Couldn't send a test", description: errorMessage(e), variant: "destructive" }))}>
             Send a test
           </Button>
           <Button variant="outline" size="sm" disabled={busy} onClick={() => run(disablePush)}>Turn off</Button>
@@ -137,6 +139,9 @@ export function NotifyPrefs({ me }: { me: Me }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const prefs = me.notifyPrefs ?? {};
+  const [state] = usePushState();
+  // Choices can't do anything on a device that can't show notifications, unless another device of theirs has them on.
+  const cant = state === "blocked" || state === "unsupported" || state === "needs-install";
   const save = useMutation({
     mutationFn: (change: Record<string, boolean>) => apiRequest<{ notifyPrefs: Record<string, boolean> }>("PUT", "/api/auth/notify-prefs", change),
     onMutate: (change) => qc.setQueryData<Me | null>(["/api/auth/me"], (m) => (m ? { ...m, notifyPrefs: { ...(m.notifyPrefs ?? {}), ...change } } : m)),
@@ -147,6 +152,8 @@ export function NotifyPrefs({ me }: { me: Me }) {
     },
   });
   return (
+    <div>
+    {cant && <p className="mb-2 text-sm text-muted-foreground" data-testid="text-prefs-other">These still count on any other device where you've turned notifications on.</p>}
     <ul className="divide-y rounded-2xl border" data-testid="notify-prefs">
       {NOTIFY_CATEGORIES.filter((c) => c.role === me.role).map((c) => (
         <li key={c.key} className="flex items-center gap-3 p-4">
@@ -161,6 +168,7 @@ export function NotifyPrefs({ me }: { me: Me }) {
         </li>
       ))}
     </ul>
+    </div>
   );
 }
 
@@ -168,10 +176,10 @@ export function NotifyPrefs({ me }: { me: Me }) {
 export function NotificationsDialog({ open, onOpenChange, me }: { open: boolean; onOpenChange: (o: boolean) => void; me: Me }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" data-testid="dialog-notifications">
+      <DialogContent className="sm:max-w-md" data-testid="dialog-notifications">
         <DialogHeader>
           <DialogTitle>Notifications</DialogTitle>
-          <DialogDescription>Turn them on for this phone, then pick what you want to hear about.</DialogDescription>
+          <DialogDescription>Turn them on for this device, then pick what you want to hear about.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <NotificationsSetting />

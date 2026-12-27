@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { Home, Disc3, ListChecks, Settings2, LogOut, Copy, ChevronDown, Download, Share2, Bell, BarChart3, Lightbulb } from "lucide-react";
+import { Home, ListChecks, Settings2, LogOut, Copy, ChevronDown, Download, Share2, Bell, BarChart3, Lightbulb } from "lucide-react";
 import { NotificationsDialog } from "@/components/notifications-card";
-import { PageTips, useTipsChange } from "@/components/quick-tips";
+import { PageTips, useTipOpen, useTipsChange } from "@/components/quick-tips";
 import { useAssignedSpins } from "@/components/assigned-spins";
+import { WheelIcon } from "@/components/wheel-icon";
 import { BrandMark } from "@/components/brand-mark";
 import { FamilyGoalBanner } from "@/components/family-goal";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { ThemeMenu, ThemeToggle } from "@/components/theme-toggle";
 import { InviteFamilyDialog } from "@/components/share-invite";
 import { useInstallAction } from "@/components/install-app";
 import { APP_NAME } from "@/lib/brand";
@@ -19,6 +20,7 @@ import type { PendingConsequence, SpinRequest } from "@shared/schema";
 import { authService } from "@/lib/auth-service";
 import { useToast } from "@/hooks/use-toast";
 import { copyText } from "@/lib/copy-text";
+import { useHiddenItems } from "@/hooks/use-undo-remove";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -36,11 +38,12 @@ function useNav(me: Me): NavItem[] {
   const { data: pending = [] } = useQuery<PendingConsequence[]>({ queryKey: ["/api/pending"] });
   const { data: mine = [] } = useQuery<SpinRequest[]>({ queryKey: ["/api/spinrequests/mine"], enabled: !isParent, refetchInterval: 15000 });
   const { data: owed = [] } = useAssignedSpins(!isParent);
-  const todos = pending.filter((p) => !p.completed).length;
+  const hidden = useHiddenItems();
+  const todos = pending.filter((p) => !p.completed && !hidden.has(p.id)).length;
   if (isParent) {
     return [
       { href: "/", label: "Home", icon: Home, badge: approvals.length + bonusAsks.length + respinAsks.length + tradeAsks.length, badgeTone: "bg-rose-600", testId: "nav-home" },
-      { href: "/spin", label: "Spin", icon: Disc3, testId: "nav-spin" },
+      { href: "/spin", label: "Spin", icon: WheelIcon, testId: "nav-spin" },
       { href: "/todos", label: "To-dos", icon: ListChecks, badge: todos, badgeTone: "bg-primary text-primary-foreground", testId: "nav-todos" },
       { href: "/setup", label: "Setup", icon: Settings2, testId: "nav-setup" },
     ];
@@ -49,7 +52,7 @@ function useNav(me: Me): NavItem[] {
   const spins = Math.max(0, (children[0]?.earnedSpins || 0) - waiting) + owed.length;
   return [
     { href: "/", label: "Home", icon: Home, testId: "nav-home" },
-    { href: "/spin", label: "Spin", icon: Disc3, badge: spins, badgeTone: "bg-amber-700", testId: "nav-spin" },
+    { href: "/spin", label: "Spin", icon: WheelIcon, badge: spins, badgeTone: "bg-primary text-primary-foreground", testId: "nav-spin" },
     { href: "/todos", label: "My list", icon: ListChecks, badge: todos, badgeTone: "bg-primary text-primary-foreground", testId: "nav-todos" },
   ];
 }
@@ -101,22 +104,26 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
   const tipsChange = useTipsChange();
   const tipsAgain = () =>
     tipsChange.mutate({ reset: true }, { onSuccess: () => toast({ title: "Tips are back on", description: "They'll show again on each screen." }) });
-  const isActive = (href: string) => (href === "/" ? location === "/" : location.startsWith(href));
-  const name = me.displayName || me.username;
+  const isActive = (href: string) => (href === "/" ? location === "/" || location.startsWith("/recap") : location.startsWith(href));
+  // Kids' logins are often lowercase (robin7): show the name on their profile instead.
+  const { data: myKids = [] } = useChildren();
+  const name = me.displayName || (me.role === "child" && myKids[0]?.name) || me.username;
+  const guide = location.startsWith("/get-started");
+  const tipOpen = useTipOpen(me);
 
   return (
     <div className="min-h-[100dvh] bg-background">
-      <a href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }} className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:font-semibold focus:text-primary-foreground">
+      <a href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }} className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-[calc(var(--bar-top)+0.75rem)] focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:font-semibold focus:text-primary-foreground">
         Skip to main content
       </a>
-      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-5xl items-center gap-2 px-[clamp(0.5rem,4vw,1rem)] sm:gap-3 xl:max-w-6xl">
+      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/90 pt-[var(--bar-top)] backdrop-blur-xl">
+        <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-[clamp(0.5rem,4vw,1rem)] md:h-16 xl:max-w-6xl">
           <Link href="/" className="flex min-w-0 items-center gap-2.5 whitespace-nowrap font-extrabold text-[1rem] tracking-tight sm:text-[1.0625rem]">
             <BrandMark className="h-8 w-8 shrink-0" />
             <span className="truncate" data-testid="text-app-name">{APP_NAME}</span>
           </Link>
 
-          <nav className="ml-6 hidden items-center gap-1 md:flex" aria-label="Main">
+          <nav className="ml-2 hidden items-center gap-0.5 md:flex lg:ml-6 lg:gap-1" aria-label="Main">
             {nav.map((item) => (
               <Link
                 key={item.href}
@@ -124,7 +131,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
                 data-testid={item.testId}
                 aria-current={isActive(item.href) ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors",
+                  "flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-3 text-sm font-semibold transition-colors lg:px-4",
                   isActive(item.href) ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
@@ -135,19 +142,20 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
             ))}
           </nav>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <ThemeToggle compact className="w-auto" />
+          <div className="ml-auto flex shrink-0 items-center gap-1 lg:gap-2">
+            <ThemeMenu className="lg:hidden" />
+            <ThemeToggle compact className="hidden w-auto lg:flex" />
             <DropdownMenu>
               <DropdownMenuTrigger
-                className="flex items-center gap-2 rounded-full border border-border bg-card p-1 text-sm font-semibold hover:bg-muted sm:pr-3"
+                className="flex items-center gap-2 rounded-full border border-border bg-card p-1 text-sm font-semibold hover:bg-muted lg:pr-3"
                 data-testid="button-user-menu"
               >
-                <span className="sr-only">Account menu for</span>
+                <span className="sr-only">Account menu for {name.split(" ")[0]}</span>
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground font-bold" aria-hidden="true">
                   {name.charAt(0).toUpperCase()}
                 </span>
-                <span className="sr-only max-w-[7rem] truncate sm:not-sr-only">{name.split(" ")[0]}</span>
-                <ChevronDown className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
+                <span className="hidden max-w-[7rem] truncate lg:block" aria-hidden="true">{name.split(" ")[0]}</span>
+                <ChevronDown className="hidden h-4 w-4 shrink-0 text-muted-foreground lg:block" aria-hidden="true" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">
                 <DropdownMenuLabel className="font-normal">
@@ -204,17 +212,17 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
 
       {installer.dialog}
       <NotificationsDialog open={notifying} onOpenChange={setNotifying} me={me} />
-      <PageTips me={me} />
       {me.role === "parent" && <InviteFamilyDialog open={inviting} onOpenChange={setInviting} kidCode={me.joinCode} />}
-      <main id="main" tabIndex={-1} className="mx-auto outline-none max-w-5xl px-4 pb-28 pt-5 md:pb-12 md:pt-8 xl:max-w-6xl">
-        {/* The wheel needs the whole screen, so the goal banner sits out the Spin screen. */}
-        {!location.startsWith("/spin") && !location.startsWith("/get-started") && <FamilyGoalBanner me={me} compact={location !== "/"} />}
+      <main id="main" tabIndex={-1} className={cn("mx-auto max-w-5xl px-4 pt-4 outline-none md:pt-8 xl:max-w-6xl", guide ? "pb-0 md:pb-12" : "pb-[calc(var(--tabs)+1.5rem)] md:pb-12")}>
+        <PageTips me={me} />
+        {/* The wheel needs the whole screen, so the goal banner sits out the Spin screen. A tip takes its place until it's read. */}
+        {!location.startsWith("/spin") && !guide && !tipOpen && <FamilyGoalBanner me={me} />}
         {children}
       </main>
 
-      {/* Phone tab bar */}
-      <nav
-        className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/90 backdrop-blur-xl md:hidden"
+      {/* Phone tab bar. The setup guide has its own Next and Back, so the tabs wait until it's done. */}
+      {!guide && <nav
+        className="phone-tabs pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/90 backdrop-blur-xl md:hidden"
         aria-label="Main"
       >
         <div className={cn("mx-auto grid max-w-md", nav.length === 4 ? "grid-cols-4" : "grid-cols-3")}>
@@ -226,7 +234,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
                 href={item.href}
                 data-testid={`${item.testId}-mobile`}
                 aria-current={active ? "page" : undefined}
-                className={cn("flex flex-col items-center gap-1 pt-2.5 pb-1 text-[0.6875rem] font-semibold", active ? "text-primary" : "text-muted-foreground")}
+                className={cn("flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold", active ? "text-primary" : "text-muted-foreground")}
               >
                 <span className={cn("relative flex h-8 w-14 max-w-full items-center justify-center rounded-full transition-colors", active && "bg-secondary")}>
                   <item.icon className="h-[22px] w-[22px]" aria-hidden="true" />
@@ -237,19 +245,19 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
             );
           })}
         </div>
-      </nav>
+      </nav>}
     </div>
   );
 }
 
 /** Page title block used at the top of each screen. */
-export function PageHeader({ eyebrow, title, action, children }: { eyebrow?: string; title: string; action?: React.ReactNode; children?: React.ReactNode }) {
+export function PageHeader({ eyebrow, title, small, action, children }: { eyebrow?: string; title: string; small?: boolean; action?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
-        <h1 className="text-[1.75rem] font-extrabold leading-tight md:text-3xl">{title}</h1>
-        {children && <div className="mt-1 text-muted-foreground">{children}</div>}
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 md:mb-6">
+      <div className="min-w-0 flex-1">
+        {eyebrow && <p className={cn("eyebrow mb-1", small && "short:hidden")}>{eyebrow}</p>}
+        <h1 className={cn("font-extrabold leading-tight md:text-3xl", small ? "text-xl" : "text-2xl")}>{title}</h1>
+        {children && <div className="mt-1 text-balance text-sm text-muted-foreground md:text-base">{children}</div>}
       </div>
       {action}
     </div>

@@ -305,26 +305,20 @@ export type Configuration = typeof configurations.$inferSelect;
 export type InsertConfiguration = z.infer<typeof insertConfigurationSchema>;
 
 // Default wheel content for new families (only used when a family has no wheel items yet;
-// existing families keep whatever they have).
+// existing families keep whatever they have). Twelve each, so the words stay readable on a phone.
 export const DEFAULT_GOOD_CONSEQUENCES = [
   { section: 1, text: "$1", type: "good" },
   { section: 2, text: "1 hour one-on-one with a parent", type: "good" },
   { section: 3, text: "+30 min screen-time", type: "good" },
-  { section: 4, text: "$3", type: "good" },
-  { section: 5, text: "Back rub", type: "good" },
-  { section: 6, text: "Kid's choice", type: "good" },
-  { section: 7, text: "Parent's choice", type: "good" },
-  { section: 8, text: "Small treat", type: "good" },
-  { section: 9, text: "+30 min late bedtime", type: "good" },
-  { section: 10, text: "$5", type: "good" },
-  { section: 11, text: "Pick dinner", type: "good" },
-  { section: 12, text: "Extra snack", type: "good" },
-  { section: 13, text: "Get out of 1 bad consequence", type: "good" },
-  { section: 14, text: "Friend sleepover", type: "good" },
-  { section: 15, text: "Pick lunch", type: "good" },
-  { section: 16, text: "Fun activity", type: "good" },
-  { section: 17, text: "Sleep in living room", type: "good" },
-  { section: 18, text: "$2", type: "good" }
+  { section: 4, text: "Kid's choice", type: "good" },
+  { section: 5, text: "Small treat", type: "good" },
+  { section: 6, text: "Stay up 30 min late", type: "good" },
+  { section: 7, text: "$5", type: "good" },
+  { section: 8, text: "Pick dinner", type: "good" },
+  { section: 9, text: "Get out of 1 bad consequence", type: "good" },
+  { section: 10, text: "Friend sleepover", type: "good" },
+  { section: 11, text: "Fun activity", type: "good" },
+  { section: 12, text: "Sleep in living room", type: "good" }
 ];
 
 export const DEFAULT_BAD_CONSEQUENCES = [
@@ -332,39 +326,27 @@ export const DEFAULT_BAD_CONSEQUENCES = [
   { section: 2, text: "Wash or clean out car", type: "bad" },
   { section: 3, text: "Mercy: no chore this time", type: "bad" },
   { section: 4, text: "Fold and put away a load of laundry", type: "bad" },
-  { section: 5, text: "Clean under couch", type: "bad" },
-  { section: 6, text: "Clean counter top", type: "bad" },
-  { section: 7, text: "Clean a bathroom sink and mirror", type: "bad" },
-  { section: 8, text: "Clean toilet (inside and out)", type: "bad" },
-  { section: 9, text: "Sweep and mop a room in house", type: "bad" },
-  { section: 10, text: "Wipe down table and chairs", type: "bad" },
-  { section: 11, text: "Empty/load dishwasher", type: "bad" },
-  { section: 12, text: "Wipe down stove, dishwasher and fridge", type: "bad" },
-  { section: 13, text: "Dust", type: "bad" },
-  { section: 14, text: "Wash inside of two windows", type: "bad" },
-  { section: 15, text: "Take out a trash and re-bag", type: "bad" },
-  { section: 16, text: "Pay $1", type: "bad" },
-  { section: 17, text: "Parent's choice", type: "bad" },
-  { section: 18, text: "Kid's choice", type: "bad" }
+  { section: 5, text: "Clean counter top", type: "bad" },
+  { section: 6, text: "Clean a bathroom sink and mirror", type: "bad" },
+  { section: 7, text: "Sweep and mop a room", type: "bad" },
+  { section: 8, text: "Wipe down table and chairs", type: "bad" },
+  { section: 9, text: "Empty/load dishwasher", type: "bad" },
+  { section: 10, text: "Dust", type: "bad" },
+  { section: 11, text: "Take out the trash and put in a new bag", type: "bad" },
+  { section: 12, text: "Pay $1", type: "bad" }
 ];
 
 export const DEFAULT_FIGHTING_CONSEQUENCES = [
-  { section: 1, text: "Get-along shirt for 1 hour", type: "fighting" },
-  { section: 2, text: "No game/TV for the day", type: "fighting" },
-  { section: 3, text: "Lose the toy you fought over for a day", type: "fighting" },
-  { section: 4, text: "-30 minute early bed time", type: "fighting" },
-  { section: 5, text: "Say 5 nice things to each other", type: "fighting" },
-  { section: 6, text: "Sit out of activity", type: "fighting" },
-  { section: 7, text: "Clean the other kid's dishes", type: "fighting" },
-  { section: 8, text: "Pay $5", type: "fighting" },
-  { section: 9, text: "Do a chore together", type: "fighting" },
-  { section: 10, text: "Write or draw an apology", type: "fighting" },
-  { section: 11, text: "Fix or clean up what got messed up", type: "fighting" },
-  { section: 12, text: "Pay $3", type: "fighting" },
-  { section: 13, text: "Do something kind for the other person", type: "fighting" },
-  { section: 14, text: "Parent's choice", type: "fighting" },
-  { section: 15, text: "Kid's choice", type: "fighting" },
-  { section: 16, text: "Lose next friend play date", type: "fighting" },
-  { section: 17, text: "Shovel large area/mow lawn", type: "fighting" },
-  { section: 18, text: "Knock snow off tent and boat, or weed garden", type: "fighting" }
+  { section: 1, text: "No game/TV for the day", type: "fighting" },
+  { section: 2, text: "Lose the toy you fought over for a day", type: "fighting" },
+  { section: 3, text: "Bedtime 30 minutes earlier", type: "fighting" },
+  { section: 4, text: "Say 5 nice things to each other", type: "fighting" },
+  { section: 5, text: "Sit out of activity", type: "fighting" },
+  { section: 6, text: "Do a chore together", type: "fighting" },
+  { section: 7, text: "Write or draw an apology", type: "fighting" },
+  { section: 8, text: "Fix or clean up what got messed up", type: "fighting" },
+  { section: 9, text: "Pay $5", type: "fighting" },
+  { section: 10, text: "Do something kind for the other person", type: "fighting" },
+  { section: 11, text: "Lose next friend play date", type: "fighting" },
+  { section: 12, text: "Shovel large area/mow lawn", type: "fighting" }
 ];

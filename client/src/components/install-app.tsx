@@ -64,7 +64,7 @@ export function InstallBanner() {
   const phoneish = window.matchMedia?.("(pointer: coarse)").matches;
   if (mode === "installed" || hidden || (mode === "manual" && !phoneish)) return null;
   return (
-    <div className="surface relative mb-5 flex flex-wrap items-center gap-3 p-4 pr-12" data-testid="install-banner">
+    <div className="surface relative flex flex-wrap items-center gap-3 p-4 pr-12" data-testid="install-banner">
       <BrandMark className="h-10 w-10 shrink-0" />
       <div className="min-w-0 flex-1 basis-32">
         <p className="font-bold leading-tight">Get the app</p>
@@ -72,7 +72,7 @@ export function InstallBanner() {
           {mode === "ios" ? "Add it to your Home Screen for full screen and notifications." : "Add it to your home screen. No app store needed."}
         </p>
       </div>
-      <Button size="sm" onClick={start} data-testid="button-install">
+      <Button variant="outline" size="sm" onClick={start} data-testid="button-install">
         <Download /> {mode === "prompt" ? "Install" : "Add"}
       </Button>
       <button

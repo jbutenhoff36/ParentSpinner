@@ -45,6 +45,7 @@ export function DeleteAccountDialog({ open, onOpenChange, me }: { open: boolean;
       description={copy.description}
       confirmLabel={copy.confirmLabel}
       destructive
+      typeWord={me.parentId == null ? "DELETE" : undefined}
       onConfirm={() => remove.mutate()}
     />
   );

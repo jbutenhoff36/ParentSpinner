@@ -31,8 +31,8 @@ const SCREENS = [
   ["forgot-sent", "out", "/forgot", async (p) => { await p.getByLabel("Your email").fill("nobody@example.com"); await p.getByTestId("button-send-reset").click(); await p.getByTestId("text-reset-sent").waitFor(); }],
   ["reset", "out", `/reset#${resetToken}`],
   ["reset-expired", "out", "/reset"],
-  ["setup-email", "fresh", "/setup", async (p) => { await p.getByRole("button", { name: "Turn off tips" }).click({ timeout: 2000 }).catch(() => {}); await p.getByTestId("button-recovery-email").click(); await p.getByTestId("setting-recovery-email").scrollIntoViewIfNeeded(); }],
-  ["setup-code", "parent", "/setup", async (p) => {
+  ["setup-email", "fresh", "/setup#setup-account", async (p) => { await p.getByRole("button", { name: "Turn off tips" }).click({ timeout: 2000 }).catch(() => {}); await p.getByTestId("button-recovery-email").click(); await p.getByTestId("setting-recovery-email").scrollIntoViewIfNeeded(); }],
+  ["setup-code", "parent", "/setup#setup-account", async (p) => {
     await p.getByRole("button", { name: "Turn off tips" }).click({ timeout: 2000 }).catch(() => {});
     await p.getByTestId("button-recovery-email").click();
     await p.getByLabel("Email", { exact: true }).fill("a.long.sample.address@example.com");
@@ -46,6 +46,9 @@ const SCREENS = [
   ["parent-spin", "parent", "/spin"],
   ["parent-todos", "parent", "/todos"],
   ["parent-setup", "parent", "/setup"],
+  ["parent-rules", "parent", "/setup#setup-rules"],
+  ["parent-family", "parent", "/setup#setup-family"],
+  ["parent-account", "parent", "/setup#setup-account"],
   ["parent-recap", "parent", "/recap"],
   ["kid-home", "robin", "/"],
   ["kid-spin", "robin", "/spin"],
@@ -103,6 +106,13 @@ for (const view of VIEWS) {
         const r = el.getBoundingClientRect();
         return r.width > 1 && r.right > window.innerWidth + 1 && !el.closest("[aria-hidden=true]") && ![...el.children].some((c) => c.getBoundingClientRect().right >= r.right);
       }).map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} "${(el.textContent || "").trim().slice(0, 30)}"`);
+      const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n; (n = words.nextNode());) {
+        if (!n.textContent.trim() || n.parentElement.closest("[aria-hidden=true],.sr-only")) continue;
+        const range = document.createRange(); range.selectNodeContents(n);
+        const r = range.getBoundingClientRect();
+        if (r.width > 1 && r.right > window.innerWidth + 1) over.push(`words "${n.textContent.trim().slice(0, 40)}" end at ${Math.round(r.right)}`);
+      }
       return { title: document.title, over: over.slice(0, 6), wide: document.documentElement.scrollWidth - window.innerWidth, small: [...new Set(small)].slice(0, 25) };
     });
     const wcag = res.filter((v) => v.tags.some((t) => t.startsWith("wcag")));

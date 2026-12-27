@@ -1,3 +1,4 @@
+import { formatDistanceToNowStrict } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
 import type { ChildProfile, Configuration } from "@shared/schema";
 import type { TipsState } from "@shared/tips";
@@ -40,9 +41,14 @@ export const TYPE_HELP: Record<ConsequenceType, string> = {
   fighting: "Bigger consequences for serious stuff: fighting, lying, being mean, breaking big rules.",
 };
 
+/** Shown when a request never got through. */
+export const NO_SIGNAL = "No connection. Check your internet and try again.";
+
 /** apiRequest errors look like `403: {"message":"..."}`; pull out the message. */
 export function errorMessage(error: unknown, fallback = "Something went wrong. Please try again."): string {
   if (!(error instanceof Error)) return fallback;
+  // What fetch throws when the request never got through.
+  if (error instanceof TypeError) return NO_SIGNAL;
   const match = error.message.match(/^\d+: (.*)$/s);
   if (match) {
     try {
@@ -92,3 +98,9 @@ export const TYPE_META: Record<ConsequenceType, { label: string; long: string; t
   bad: { label: "Bad", long: "Bad wheel", tone: "bg-chore", soft: "bg-chore-soft", text: "text-sky-700 dark:text-sky-300" },
   fighting: { label: "Big Bad", long: "Big Bad wheel", tone: "bg-fight", soft: "bg-fight-soft", text: "text-rose-700 dark:text-rose-300" },
 };
+
+/** "just now", "5 min ago", "2 hours ago", "3 days ago". */
+export function ago(date: string | Date) {
+  const at = new Date(date);
+  return Date.now() - at.getTime() < 60_000 ? "just now" : formatDistanceToNowStrict(at, { addSuffix: true }).replace(/minutes?/, "min");
+}

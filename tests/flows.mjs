@@ -65,7 +65,7 @@ const FLOWS = {
     await p.getByTestId("text-spin-result").waitFor({ timeout: 20_000 });
     await p.getByTestId("button-accept-consequence").click();
     await p.getByText("Waiting for your parent").first().waitFor();
-    await p.getByRole("button", { name: "Waiting for a parent" }).waitFor();
+    assert.equal(await p.locator("[data-testid=button-spin]:visible,[data-testid=button-spin-mobile]:visible").count(), 0, "nothing left to spin, so no Spin button");
   },
   "the keyboard can skip the menu": async () => {
     const p = await open(fam.parent, "/todos", { viewport: { width: 1280, height: 800 }, hasTouch: false });
@@ -95,7 +95,7 @@ const FLOWS = {
     const f = await makeFamily(base, { kids: ["Robin"] });
     await f.parent.ok("POST", "/api/auth/onboarding", { done: true }).catch(() => {});
     const email = `parent${Date.now()}@example.com`;
-    const p = await open(f.parent, "/setup");
+    const p = await open(f.parent, "/setup#setup-account");
     await noTips(p);
     await p.getByTestId("button-recovery-email").click();
     await p.getByLabel("Email", { exact: true }).fill(email);

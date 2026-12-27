@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Brush, Flame, X } from "lucide-react";
 import type { AssignedSpin, ChildProfile } from "@shared/schema";
+import { GoalRestartNote } from "@/components/family-goal";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -55,9 +56,9 @@ export function AssignSpinDialog({ open, onOpenChange, kid, initialType = "bad" 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md" data-testid="dialog-assign-spin">
         <DialogHeader>
-          <DialogTitle>Give {kid.name} a Bad spin</DialogTitle>
+          <DialogTitle>Give {kid.name} a {TYPE_META[type].label} spin</DialogTitle>
           <DialogDescription>
-            {kid.name} gets a notification and spins it on their own phone. Whatever it lands on goes straight onto their list, no re-spins.
+            {kid.name} spins it from their own sign-in, and what it lands on goes on their list. To spin it yourself, use the Spin screen.
           </DialogDescription>
         </DialogHeader>
         <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); give.mutate(); }}>
@@ -68,7 +69,7 @@ export function AssignSpinDialog({ open, onOpenChange, kid, initialType = "bad" 
                 <button
                   key={t} type="button" onClick={() => { setType(t); setReason(""); }} aria-pressed={type === t} data-testid={`button-assign-type-${t}`}
                   className={cn("flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold transition-all",
-                    type === t ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                    type === t ? "seg-on" : "text-muted-foreground hover:text-foreground")}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" /> {TYPE_META[t].label}
                 </button>
@@ -84,9 +85,10 @@ export function AssignSpinDialog({ open, onOpenChange, kid, initialType = "bad" 
               <button key={t} type="button" onClick={() => setReason(t)} className="rounded-full border bg-card min-h-10 px-3.5 text-sm font-semibold hover:bg-muted">{t}</button>
             ))}
           </div>
+          <GoalRestartNote />
           <DialogFooter className="mt-2">
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={give.isPending} data-testid="button-give-assigned">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="submit" disabled={give.isPending} className={type === "bad" ? "bg-sky-700 text-white hover:bg-sky-800" : "bg-rose-700 text-white hover:bg-rose-800"} data-testid="button-give-assigned">
               {type === "bad" ? <Brush /> : <Flame />} Give {TYPE_META[type].label} spin
             </Button>
           </DialogFooter>
@@ -112,7 +114,7 @@ export function WaitingBadSpins({ kid }: { kid: ChildProfile }) {
   });
   if (mine.length === 0) return null;
   return (
-    <ul className="mt-4 space-y-1.5" data-testid={`waiting-bad-spins-${kid.id}`}>
+    <ul className="space-y-1.5" data-testid={`waiting-bad-spins-${kid.id}`}>
       {mine.map((a) => {
         const t = a.type as BadType;
         const Icon = ICON[t];
@@ -121,7 +123,7 @@ export function WaitingBadSpins({ kid }: { kid: ChildProfile }) {
             <Icon className={cn("h-4 w-4 shrink-0", TYPE_META[t].text)} aria-hidden="true" />
             <span className="min-w-0 flex-1">
               <span className="font-semibold">{TYPE_META[t].label} spin waiting</span>
-              {a.reason && <span className="text-muted-foreground"> · {a.reason}</span>}
+              {a.reason && <span className="block text-muted-foreground">{a.reason}</span>}
             </span>
             <button
               type="button" disabled={takeBack.isPending} onClick={() => takeBack.mutate(a.id)}

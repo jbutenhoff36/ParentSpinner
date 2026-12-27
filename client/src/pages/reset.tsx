@@ -32,7 +32,7 @@ export function ForgotPage() {
       <AuthLayout>
         <div role="status" data-testid="text-reset-sent">
           <MailCheck className="h-10 w-10 text-primary" aria-hidden="true" />
-          <h1 className="mt-3 text-3xl font-extrabold">Check your email</h1>
+          <h1 className="mt-3 text-2xl font-extrabold md:text-3xl">Check your email</h1>
           <p className="mt-2 text-muted-foreground">
             If <span className="break-words font-semibold text-foreground">{email.trim()}</span> is the confirmed email on a parent's account, a link is on its way. It works for one hour.
           </p>
@@ -50,11 +50,11 @@ export function ForgotPage() {
   }
   return (
     <AuthLayout>
-      <h1 className="text-3xl font-extrabold">Forgot your password?</h1>
+      <h1 className="text-2xl font-extrabold md:text-3xl">Forgot your password?</h1>
       <p className="mt-1 text-muted-foreground">We'll email you a link to choose a new one.</p>
       {ask.isError && <Problem>{errorMessage(ask.error)}</Problem>}
       <form className="mt-6 grid gap-4" onSubmit={(e) => { e.preventDefault(); ask.mutate(); }}>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="forgot-email">Your email</Label>
           <Input id="forgot-email" type="email" required autoComplete="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
@@ -91,7 +91,7 @@ export function ResetPage() {
     return (
       <AuthLayout>
         <div role="status" data-testid="text-reset-done">
-          <h1 className="text-3xl font-extrabold">New password saved</h1>
+          <h1 className="text-2xl font-extrabold md:text-3xl">New password saved</h1>
           <p className="mt-2 text-muted-foreground">Sign in as <span className="font-semibold text-foreground">{save.data.username}</span> with your new password. Every device was signed out to keep your family safe.</p>
         </div>
         <Button size="lg" className="mt-6 h-12 w-full" onClick={() => setLocation("/login")}>Go to sign in</Button>
@@ -102,7 +102,7 @@ export function ResetPage() {
   if (!token || gone(link.error) || gone(save.error)) {
     return (
       <AuthLayout>
-        <h1 className="text-3xl font-extrabold">This link doesn't work anymore</h1>
+        <h1 className="text-2xl font-extrabold md:text-3xl">This link doesn't work anymore</h1>
         <p className="mt-2 text-muted-foreground">Links work once, for one hour. Ask for a new one and open the newest email.</p>
         <Button size="lg" className="mt-6 h-12 w-full" onClick={() => setLocation("/forgot")}>Get a new link</Button>
         {backToSignIn}
@@ -112,7 +112,7 @@ export function ResetPage() {
   if (!link.data) {
     return (
       <AuthLayout>
-        <h1 className="text-3xl font-extrabold">Couldn't check your link</h1>
+        <h1 className="text-2xl font-extrabold md:text-3xl">Couldn't check your link</h1>
         <Problem>{errorMessage(link.error)}</Problem>
         <Button size="lg" className="mt-6 h-12 w-full" disabled={link.isFetching} onClick={() => void link.refetch()}>Try again</Button>
       </AuthLayout>
@@ -120,13 +120,13 @@ export function ResetPage() {
   }
   return (
     <AuthLayout>
-      <h1 className="text-3xl font-extrabold">Choose a new password</h1>
-      <p className="mt-1 text-muted-foreground">For your login <span className="font-semibold text-foreground">{link.data.username}</span>.</p>
+      <h1 className="text-2xl font-extrabold md:text-3xl">Choose a new password</h1>
+      <p className="mt-1 text-muted-foreground">For your login <span className="font-semibold text-foreground [overflow-wrap:anywhere]">{link.data.username}</span>.</p>
       {save.isError && <Problem>{errorMessage(save.error)}</Problem>}
       <form className="mt-6 grid gap-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         {/* Lets the phone's password manager update the right login. */}
         <input type="text" name="username" autoComplete="username" value={link.data.username} readOnly hidden />
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="reset-password">New password</Label>
           <PasswordInput id="reset-password" what="new password" autoComplete="new-password" aria-describedby="reset-help" value={password} onChange={(e) => setPassword(e.target.value)} />
           <p id="reset-help" className="text-xs text-muted-foreground">At least 8 characters.</p>

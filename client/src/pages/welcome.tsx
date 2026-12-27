@@ -61,7 +61,7 @@ export default function WelcomePage() {
 
   return (
     <AuthLayout>
-      <h1 className="text-3xl font-extrabold">Welcome{data.name ? `, ${data.name.split(" ")[0]}` : ""}!</h1>
+      <h1 className="text-2xl font-extrabold md:text-3xl">Welcome{data.name ? `, ${data.name.split(" ")[0]}` : ""}!</h1>
       <p className="mt-1 text-muted-foreground">One last step{data.email ? ` for ${data.email}` : ""}.</p>
       {error && (
         <p role="alert" className="mt-4 flex items-start gap-2 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
@@ -72,7 +72,7 @@ export default function WelcomePage() {
         <RolePicker role={role} onChange={setRole} />
         {role === "child" && <KidJoinFields onChange={setJoin} initialCode={invite?.kind === "kid" ? invite.code : ""} />}
           {role === "parent" && <ParentJoinFields onChange={setPjoin} initialCode={invite?.kind === "parent" ? invite.code : ""} />}
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="welcome-username">Pick a username</Label>
           <Input id="welcome-username" value={name} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" data-testid="input-welcome-username" />
           <p className="text-xs text-muted-foreground">Shown to your family. You'll sign in with Google, so no password needed.</p>

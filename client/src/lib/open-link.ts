@@ -20,13 +20,19 @@ export function openAppLink(url: string | undefined | null) {
 }
 
 /** Scrolls to an element by id, waiting a little for it to appear while data loads. */
-export function scrollToSection(id: string) {
+export function scrollToSection(id: string, flash = true) {
   if (!id) return;
   let tries = 0;
   const attempt = () => {
     const el = document.getElementById(id);
     if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
+      // Anything folded away around it opens first, so there is something to scroll to.
+      el.dispatchEvent(new CustomEvent("open-section", { bubbles: true }));
+      requestAnimationFrame(() => requestAnimationFrame(() => el.scrollIntoView({ behavior: "smooth", block: "start" })));
+      if (!flash) {
+        el.focus({ preventScroll: true });
+        return;
+      }
       el.classList.add("flash-target");
       setTimeout(() => el.classList.remove("flash-target"), 1600);
       return;

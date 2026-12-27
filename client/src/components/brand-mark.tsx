@@ -8,7 +8,7 @@ export function BrandMark({ className }: { className?: string }) {
       alt=""
       aria-hidden="true"
       draggable={false}
-      className={cn("h-9 w-9 select-none rounded-[22%]", className)}
+      className={cn("h-9 w-9 select-none rounded-[22%] dark:ring-1 dark:ring-white/20", className)}
     />
   );
 }

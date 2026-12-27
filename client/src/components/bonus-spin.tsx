@@ -38,7 +38,7 @@ export function BonusSpinDialog({ open, onOpenChange, kid }: { open: boolean; on
           <DialogDescription>For something exceptional, or a deal you made. It adds one Good wheel spin right away, on top of good days.</DialogDescription>
         </DialogHeader>
         <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); give.mutate(); }}>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="bonus-reason">What for? <span className="font-normal text-muted-foreground">(optional, {kid.name} will see it)</span></Label>
             <Input id="bonus-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="e.g. Cleaned the garage" data-testid="input-bonus-reason" />
           </div>
@@ -48,7 +48,7 @@ export function BonusSpinDialog({ open, onOpenChange, kid }: { open: boolean; on
             ))}
           </div>
           <DialogFooter className="mt-2">
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={give.isPending} data-testid="button-give-bonus">
               <Sparkles /> Give bonus spin
             </Button>
@@ -88,7 +88,7 @@ export function AskBonusSpin({ className, variant = "outline", tone = "default" 
   return (
     <>
       <Button variant={variant} className={className} onClick={() => setOpen(true)} data-testid="button-ask-bonus">
-        <Sparkles /> Did something great? Ask for a bonus spin
+        <Sparkles /> Ask for a bonus spin
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md" data-testid="dialog-ask-bonus">
@@ -99,7 +99,7 @@ export function AskBonusSpin({ className, variant = "outline", tone = "default" 
           <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); if (reason.trim()) ask.mutate(); }}>
             <Textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} rows={3} placeholder="I helped clean up after dinner without being asked" aria-label="What did you do?" data-testid="input-ask-reason" />
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
               <Button type="submit" disabled={!reason.trim() || ask.isPending} data-testid="button-send-ask">Send to my parent</Button>
             </DialogFooter>
           </form>

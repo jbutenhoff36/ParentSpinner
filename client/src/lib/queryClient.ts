@@ -85,11 +85,15 @@ export const queryClient = new QueryClient({
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
       refetchOnWindowFocus: false,
+      // Without this, anything tried with no signal waits silently: a tap just fades the button.
+      networkMode: "always",
+      refetchOnReconnect: true,
       staleTime: Infinity,
       retry: shouldRetry,
       retryDelay: (attempt) => Math.min(1500 * 2 ** attempt, 6000),
     },
     mutations: {
+      networkMode: "always",
       retry: false,
     },
   },

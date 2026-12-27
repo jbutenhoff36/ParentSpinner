@@ -1,13 +1,12 @@
-import { useState } from "react";
-import { useLocation } from "wouter";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { useLocation, useSearch } from "wouter";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Brush, CalendarCheck, Check, Flame, Gift, Plus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { KidAvatar } from "@/components/kid-avatar";
 import { KidFormDialog } from "@/components/kid-dialogs";
 import { InviteCard } from "@/components/invite-card";
 import { FamilyCard } from "@/components/family-card";
-import { ShareInviteButton } from "@/components/share-invite";
 import { useWheelBalance } from "@/components/wheel-balance";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { GoalCard, WheelsEditor } from "@/pages/setup";
@@ -16,6 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { APP_NAME } from "@/lib/brand";
 import { errorMessage, firstName, useChildren, useConfig, TYPE_META, TYPE_HELP, type ConsequenceType, type Me } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { WheelArt } from "@/components/wheel-art";
 
 const WHEEL_ICON: Record<ConsequenceType, typeof Gift> = { good: Gift, bad: Brush, fighting: Flame };
 const WHEEL_TILE: Record<ConsequenceType, string> = {
@@ -44,9 +44,15 @@ export default function GetStartedPage({ me }: { me: Me }) {
         { id: "how", title: "How it works" },
         { id: "wheels", title: "Your wheels" },
       ];
-  const [i, setI] = useState(0);
+  // The step is in the address, so Back on the phone or browser goes to the step before.
+  const asked = Number(new URLSearchParams(useSearch()).get("step")) || 1;
+  const i = Math.min(steps.length, Math.max(1, Math.trunc(asked))) - 1;
   const [warn, setWarn] = useState(false);
   const balance = useWheelBalance();
+  const { goodDaysRequired, data: config } = useConfig();
+  const { data: kidList } = useChildren();
+  const noKids = kidList?.length === 0;
+  const goal = useRef<number | null>(null);
   const step = steps[i];
   const last = i === steps.length - 1;
 
@@ -59,10 +65,27 @@ export default function GetStartedPage({ me }: { me: Me }) {
     onError: (e) => toast({ title: "Couldn't save", description: errorMessage(e), variant: "destructive" }),
   });
 
+  const go = (n: number) => {
+    setLocation(n === 0 ? "/get-started" : `/get-started?step=${n + 1}`);
+    window.scrollTo({ top: 0 });
+  };
+  const saveGoal = useMutation({
+    mutationFn: (n: number) => apiRequest("POST", "/api/config", { goodDaysRequired: n }),
+    onSuccess: (_r, n) => {
+      qc.invalidateQueries({ queryKey: ["/api/config"] });
+      qc.invalidateQueries({ queryKey: ["/api/children"] });
+      toast({ title: "Saved", description: `Every ${n} good day${n === 1 ? "" : "s"} now earns a spin.` });
+      go(i + 1);
+    },
+    onError: (e) => toast({ title: "Couldn't save", description: errorMessage(e), variant: "destructive" }),
+  });
   const next = () => {
+    if (step.id === "goal" && config && goal.current != null && goal.current !== goodDaysRequired) {
+      saveGoal.mutate(goal.current);
+      return;
+    }
     if (!last) {
-      setI(i + 1);
-      window.scrollTo({ top: 0 });
+      go(i + 1);
       return;
     }
     // Recommend, don't require: a heads-up if Good and Bad don't match.
@@ -71,21 +94,21 @@ export default function GetStartedPage({ me }: { me: Me }) {
   };
 
   return (
-    <div className="mx-auto max-w-2xl" data-testid="page-get-started">
+    <div className="mx-auto flex max-w-2xl flex-col max-md:min-h-[calc(100dvh-var(--header)-1rem-1px)]" data-testid="page-get-started">
       <div className="mb-2 flex items-center justify-between gap-3">
         <p className="eyebrow">Setup guide · Step {i + 1} of {steps.length}</p>
         <Button variant="ghost" size="sm" onClick={() => finish.mutate()} disabled={finish.isPending} data-testid="button-skip-guide">
           Skip for now
         </Button>
       </div>
-      <ol className="mb-4 flex gap-1.5" aria-label="Steps">
+      <ol className="-mt-2 mb-2 flex gap-1.5 md:mb-4" aria-label="Steps">
         {steps.map((s, n) => (
           <li key={s.id} className="flex-1">
             <button
-              type="button" onClick={() => setI(n)} aria-current={n === i ? "step" : undefined} aria-label={s.title}
+              type="button" onClick={() => go(n)} aria-current={n === i ? "step" : undefined} aria-label={s.title}
               className="flex h-11 w-full items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className={cn("block h-2 w-full rounded-full transition-colors", n <= i ? "bg-primary" : "bg-muted")} />
+              <span className={cn("block h-2 w-full rounded-full transition-colors", n <= i ? "bg-primary" : "bg-foreground/20")} />
             </button>
           </li>
         ))}
@@ -93,17 +116,18 @@ export default function GetStartedPage({ me }: { me: Me }) {
 
       {step.id === "how" && <HowItWorks me={me} />}
       {step.id === "kids" && <KidsStep />}
-      {step.id === "goal" && <GoalStep />}
+      {step.id === "goal" && <GoalStep onPick={(n) => { goal.current = n; }} />}
       {step.id === "wheels" && <WheelsStep />}
       {step.id === "invite" && <InviteStep me={me} />}
 
-      <div className="mt-8 flex items-center gap-3">
+      <div className="mt-auto pt-6" />
+      <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-2 border-t bg-background/95 px-4 pb-[max(var(--bar-bottom),0.75rem)] pt-3 backdrop-blur">
         {i > 0 && (
-          <Button variant="outline" size="lg" onClick={() => setI(i - 1)} data-testid="button-guide-back">
+          <Button variant="outline" size="lg" className="px-5 md:px-8" onClick={() => go(i - 1)} data-testid="button-guide-back">
             <ArrowLeft /> Back
           </Button>
         )}
-        <Button size="lg" className="ml-auto" onClick={next} disabled={finish.isPending} data-testid="button-guide-next">
+        <Button size="lg" variant={step.id === "kids" && noKids ? "outline" : "default"} className="ml-auto min-w-0 px-5 md:px-8" onClick={next} disabled={finish.isPending || saveGoal.isPending} data-testid="button-guide-next">
           {last ? <>Finish setup <Check /></> : <>Next: {steps[i + 1].title} <ArrowRight /></>}
         </Button>
       </div>
@@ -118,15 +142,15 @@ export default function GetStartedPage({ me }: { me: Me }) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel
+            <AlertDialogCancel className="rounded-full" onClick={() => finish.mutate()} data-testid="button-finish-anyway">
+              Finish anyway
+            </AlertDialogCancel>
+            <AlertDialogAction
               className="rounded-full"
-              onClick={() => setI(steps.findIndex((s) => s.id === "wheels"))}
+              onClick={() => go(steps.findIndex((s) => s.id === "wheels"))}
               data-testid="button-even-out"
             >
               Even them out
-            </AlertDialogCancel>
-            <AlertDialogAction className="rounded-full" onClick={() => finish.mutate()} data-testid="button-finish-anyway">
-              Finish anyway
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -137,8 +161,8 @@ export default function GetStartedPage({ me }: { me: Me }) {
 
 function StepHeader({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="mb-6">
-      <h1 className="text-[1.75rem] font-extrabold leading-tight md:text-3xl">{title}</h1>
+    <div className="mb-5">
+      <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">{title}</h1>
       {children && <div className="mt-2 text-muted-foreground">{children}</div>}
     </div>
   );
@@ -149,14 +173,16 @@ function HowItWorks({ me }: { me: Me }) {
   return (
     <div>
       <StepHeader title={`Welcome to ${APP_NAME}, ${firstName(me)}!`}>
-        {APP_NAME} turns your family's rules into wheels, for good behavior and for bad. Kids always know what to expect,
-        and the wheel makes the call so it feels fair, not personal.
+        One wheel for good behavior, two for bad. The wheel makes the call, so it feels fair.
       </StepHeader>
-      <div className="grid gap-3" data-testid="how-it-works">
+      <div className="relative mb-4 h-32 overflow-hidden rounded-3xl bg-gradient-to-br from-[#5B3DF0] via-[#8B5CF6] to-[#EC4899] short:hidden md:h-44" aria-hidden="true">
+        <WheelArt className="absolute left-1/2 top-3 w-64 -translate-x-1/2 md:w-80" />
+      </div>
+      <div className="surface divide-y" data-testid="how-it-works">
         {(["good", "bad", "fighting"] as ConsequenceType[]).map((t) => {
           const Icon = WHEEL_ICON[t];
           return (
-            <div key={t} className="surface flex items-start gap-4 p-4">
+            <div key={t} className="flex items-start gap-4 p-4">
               <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl", WHEEL_TILE[t])}>
                 <Icon className="h-6 w-6" aria-hidden="true" />
               </span>
@@ -168,12 +194,12 @@ function HowItWorks({ me }: { me: Me }) {
           );
         })}
       </div>
-      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Tip icon={CalendarCheck} title="Good days earn spins">
           Tap Good day when a kid earns it. Every {goodDaysRequired} good days gives them a spin on the Good wheel.
         </Tip>
         <Tip icon={Sparkles} title="You're always in charge">
-          Only parents can spin the Bad and Big Bad wheels, and nothing counts until you keep it.
+          Kids only get a Bad spin when you give them one. You OK every prize they win, and you can take a waiting spin back.
         </Tip>
       </div>
     </div>
@@ -232,13 +258,13 @@ function KidsStep() {
   );
 }
 
-function GoalStep() {
+function GoalStep({ onPick }: { onPick: (n: number) => void }) {
   return (
     <div>
       <StepHeader title="How many good days earn a spin?">
-        Start small so kids get an early win. Most families like 3 to 7. You can change it any time.
+        Most families pick 3 to 7. Fewer days suits younger kids. You can change it any time.
       </StepHeader>
-      <GoalCard />
+      <GoalCard onPick={onPick} />
     </div>
   );
 }
@@ -248,7 +274,6 @@ function WheelsStep() {
     <div>
       <StepHeader title="Make the wheels yours">
         We filled each wheel with ideas to start. Swap in rewards your kids love and consequences that fit your house.
-        <span className="mt-2 block font-semibold text-foreground">Tip: keep the same number on the Good and Bad wheels so it feels fair.</span>
       </StepHeader>
       <WheelsEditor />
     </div>
@@ -259,24 +284,12 @@ function InviteStep({ me }: { me: Me }) {
   return (
     <div>
       <StepHeader title="Bring in the family">
-        Send an invite by text, email, Messenger or anything else on your phone. This step is optional, and you can always
-        do it later from Home or Setup.
+        Share a code by text, email or any app you use. This step is optional, and the codes stay in Setup.
       </StepHeader>
-      <InviteShareButtons me={me} />
       <div className="space-y-4">
         <InviteCard me={me} />
         <FamilyCard />
       </div>
-    </div>
-  );
-}
-
-function InviteShareButtons({ me }: { me: Me }) {
-  const { data } = useQuery<{ guardianCode: string }>({ queryKey: ["/api/family"] });
-  return (
-    <div className="mb-6 grid gap-3 sm:grid-cols-2" data-testid="guide-share">
-      <ShareInviteButton kind="kid" code={me.joinCode || ""} label="Invite my kids" size="lg" className="h-14" />
-      <ShareInviteButton kind="parent" code={data?.guardianCode || ""} label="Invite a parent" size="lg" variant="outline" className="h-14" />
     </div>
   );
 }

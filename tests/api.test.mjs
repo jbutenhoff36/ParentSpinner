@@ -133,6 +133,26 @@ test("a new family's recap counts from the day they started, not the 1st", async
   assert.equal(recap.family.allBadFreeDays, 1);
 });
 
+test("good days marked from before a kid was added count in the recap", async () => {
+  const { parent, kids } = await makeFamily(BASE);
+  const now = new Date();
+  const back = new Date(now.getTime() - 2 * 864e5);
+  if (back.getMonth() !== now.getMonth()) return; // the days would be in last month
+  await parent.ok("POST", `/api/children/${kids[0].id}/goodday`, { day: dayKey(2) });
+  assert.equal((await parent.get("/api/recap")).body.daysCounted, 3);
+});
+
+test("a Bad spin a parent gives counts as a bad day in the recap, until it is taken back", async () => {
+  const { parent, kids: [kid] } = await makeFamily(BASE);
+  const free = async () => (await parent.get("/api/recap")).body.family.allBadFreeDays;
+  assert.equal(await free(), 1);
+  const given = await parent.ok("POST", `/api/children/${kid.id}/assign-spin`, { type: "bad" });
+  assert.equal(await free(), 0);
+  const [mine] = (await parent.get("/api/assigned-spins")).body;
+  await parent.ok("DELETE", `/api/assigned-spins/${given.id ?? mine.id}`);
+  assert.equal(await free(), 1);
+});
+
 test("scripts written into a page are only the ones its security policy allows", async () => {
   const phone = new Client(BASE);
   await phone.get(`/api/auth/google?app=1&challenge=${"a".repeat(43)}`);
@@ -229,4 +249,43 @@ test("guessing codes and links, and flooding an inbox, are stopped", async () =>
   const token = tokenIn(box.to(email).at(-1));
   await f.parent.ok("POST", "/api/auth/password", { currentPassword: PARENT_PASSWORD, newPassword: "Another-pass-1" });
   assert.equal((await new Client(BASE).post("/api/auth/reset/check", { token })).status, 410);
+});
+
+test("clearing one kid's list leaves the other kid's, and what was already done", async () => {
+  const f = await makeFamily(BASE);
+  const [robin, sam] = f.kids;
+  const add = (kid, text) => f.parent.ok("POST", "/api/pending", { childId: kid.id, type: "bad", text });
+  const done = await add(robin, "Done chore");
+  await f.parent.ok("POST", `/api/pending/${done.id}/complete`);
+  await add(robin, "Open chore");
+  await add(sam, "Sam's chore");
+  await f.parent.ok("DELETE", `/api/pending?child=${robin.id}`);
+  const left = async (kid) => (await f.parent.ok("GET", `/api/children/${kid.id}/pending`)).filter((x) => !x.completed).map((x) => x.text);
+  assert.deepEqual([await left(robin), await left(sam)], [[], ["Sam's chore"]]);
+  const month = dayKey(0).slice(0, 7);
+  const recap = await f.parent.ok("GET", `/api/recap?month=${month}`);
+  assert.equal(recap.kids.find((k) => k.id === robin.id).totals.choresDone, 1);
+  const other = await makeFamily(BASE);
+  assert.ok((await other.parent.del(`/api/pending?child=${sam.id}`)).status >= 400);
+  assert.deepEqual(await left(sam), ["Sam's chore"]);
+});
+
+test("landing on Mercy uses up the spin and puts nothing on the list", async () => {
+  const f = await makeFamily(BASE, { kids: ["Robin"] });
+  const [robin] = f.kids;
+  for (const c of await f.parent.ok("GET", "/api/consequences")) if (c.type === "bad" && !/^mercy/i.test(c.text)) await f.parent.ok("DELETE", `/api/consequences/${c.id}`);
+  await f.parent.ok("POST", `/api/children/${robin.id}/assign-spin`, { type: "bad" });
+  const spun = await robin.client.ok("POST", "/api/spins", { type: "bad" });
+  assert.match(spun.consequence.text, /mercy/i);
+  assert.equal((await f.parent.ok("GET", "/api/assigned-spins")).length, 0);
+  const mine = await f.parent.ok("POST", "/api/spins", { type: "bad", childId: robin.id });
+  await f.parent.ok("POST", `/api/spins/${mine.spinId}/accept`, {});
+  assert.equal((await f.parent.ok("GET", `/api/children/${robin.id}/pending`)).length, 0);
+});
+
+test("kids with the same name can make their logins at the same moment", async () => {
+  const name = `Kit${Math.random().toString(36).slice(2, 7)}`;
+  const families = await Promise.all(Array.from({ length: 5 }, () => makeFamily(BASE, { kids: [name] })));
+  const names = await Promise.all(families.map((f) => f.kids[0].client.ok("GET", "/api/auth/me").then((me) => me.username)));
+  assert.equal(new Set(names).size, 5);
 });

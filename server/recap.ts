@@ -1,6 +1,7 @@
-import { and, eq, gte, inArray, isNotNull, like, lt } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, like, lt, min, ne } from "drizzle-orm";
 import { db } from "./db";
 import {
+  assignedSpins,
   bonusRequests, goodDayLog, pendingConsequences, spinRequests, spins, tradeRequests,
   type ChildProfile,
 } from "@shared/schema";
@@ -29,6 +30,11 @@ export type KidRecap = {
   name: string;
   avatar: string | null;
   totals: RecapTotals;
+  /** Days of the month this kid has been in the app, and their first one when that was partway through it. */
+  daysCounted: number;
+  since: string | null;
+  /** Bad spins given this month that are still waiting to be spun. */
+  badWaiting: number;
   /** Good prizes won this month, most often first. */
   prizes: { text: string; count: number }[];
 };
@@ -37,7 +43,7 @@ export type Recap = {
   month: string; // YYYY-MM
   label: string; // "November 2026"
   isCurrent: boolean;
-  /** Days of the month counted so far, starting from the day the first of these kids was added. */
+  /** Days of the month counted so far, starting from the first of these kids' first day. */
   daysCounted: number;
   family: RecapTotals & { allBadFreeDays: number };
   kids: KidRecap[];
@@ -103,14 +109,23 @@ export async function buildRecap(kids: ChildProfile[], month: string, doneTracke
   const label = new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 
   const ids = kids.map((k) => k.id);
+  // A parent can mark good days from before the kid was added, so a kid's first day is whichever came first.
+  const firstLogged = ids.length
+    ? await db.select({ childId: goodDayLog.childId, day: min(goodDayLog.day) }).from(goodDayLog).where(inArray(goodDayLog.childId, ids)).groupBy(goodDayLog.childId)
+    : [];
+  const firstDay = (k: ChildProfile) => {
+    const added = dayKeyOf(k.createdAt);
+    const logged = firstLogged.find((l) => l.childId === k.id)?.day;
+    return logged && logged < added ? logged : added;
+  };
   const firstMonth = kids.length
-    ? kids.map((k) => monthKeyOf(k.createdAt)).sort()[0]
+    ? kids.map((k) => firstDay(k).slice(0, 7)).sort()[0]
     : current;
-  const per = new Map<number, { totals: RecapTotals; prizes: Map<string, number>; badDays: Set<string> }>();
-  for (const k of kids) per.set(k.id, { totals: emptyTotals(), prizes: new Map(), badDays: new Set() });
+  const per = new Map<number, { totals: RecapTotals; prizes: Map<string, number>; badDays: Set<string>; badWaiting: number }>();
+  for (const k of kids) per.set(k.id, { totals: emptyTotals(), prizes: new Map(), badDays: new Set(), badWaiting: 0 });
 
   if (ids.length) {
-    const [kept, approved, days, done, trades, bonuses] = await Promise.all([
+    const [kept, approved, days, done, trades, bonuses, given] = await Promise.all([
       // Spins a parent kept, and Bad/Big Bad spins a kid spun (they go straight on the list)
       db.select({ childId: spins.childId, type: spins.type, text: spins.text, at: spins.createdAt }).from(spins)
         .where(and(inArray(spins.childId, ids), eq(spins.status, "accepted"), gte(spins.createdAt, from), lt(spins.createdAt, to))),
@@ -126,7 +141,16 @@ export async function buildRecap(kids: ChildProfile[], month: string, doneTracke
         .where(and(inArray(tradeRequests.childId, ids), eq(tradeRequests.status, "approved"), gte(tradeRequests.decidedAt, from), lt(tradeRequests.decidedAt, to))),
       db.select({ childId: bonusRequests.childId }).from(bonusRequests)
         .where(and(inArray(bonusRequests.childId, ids), eq(bonusRequests.status, "approved"), gte(bonusRequests.decidedAt, from), lt(bonusRequests.decidedAt, to))),
+      // Bad spins a parent gave: the family goal starts over that day, so it isn't a day with no Bad spins here either.
+      db.select({ childId: assignedSpins.childId, at: assignedSpins.createdAt, status: assignedSpins.status }).from(assignedSpins)
+        .where(and(inArray(assignedSpins.childId, ids), ne(assignedSpins.status, "cancelled"), gte(assignedSpins.createdAt, from), lt(assignedSpins.createdAt, to))),
     ]);
+    for (const g of given) {
+      const k = per.get(g.childId);
+      if (!k) continue;
+      k.badDays.add(dayKeyOf(g.at));
+      if (g.status === "waiting") k.badWaiting++;
+    }
 
     for (const s of [...kept, ...approved]) {
       const k = per.get(s.childId);
@@ -163,18 +187,19 @@ export async function buildRecap(kids: ChildProfile[], month: string, doneTracke
   const family = { ...emptyTotals(), allBadFreeDays: 0 };
   const kidRecaps: KidRecap[] = kids.map((kid) => {
     const k = per.get(kid.id)!;
-    const joined = dayKeyOf(kid.createdAt);
-    k.totals.badFreeDays = monthDays.filter((d) => d >= joined && !k.badDays.has(d)).length;
+    const joined = firstDay(kid);
+    const here = monthDays.filter((d) => d >= joined);
+    k.totals.badFreeDays = here.filter((d) => !k.badDays.has(d)).length;
     k.badDays.forEach((d) => allBad.add(d));
     for (const key of Object.keys(family) as (keyof RecapTotals)[]) {
       if (key in k.totals) family[key] += k.totals[key];
     }
     return {
-      id: kid.id, name: kid.name, avatar: kid.avatar, totals: k.totals,
+      id: kid.id, name: kid.name, avatar: kid.avatar, totals: k.totals, daysCounted: here.length, since: here.length && here.length < monthDays.length ? joined : null, badWaiting: k.badWaiting,
       prizes: Array.from(k.prizes, ([text, count]) => ({ text, count })).sort((a, b) => b.count - a.count || a.text.localeCompare(b.text)),
     };
   });
-  const familyStart = kids.length ? kids.map((k) => dayKeyOf(k.createdAt)).sort()[0] : "9999";
+  const familyStart = kids.length ? kids.map(firstDay).sort()[0] : "9999";
   const inApp = monthDays.filter((d) => d >= familyStart);
   const daysCounted = inApp.length;
   family.allBadFreeDays = inApp.filter((d) => !allBad.has(d)).length;
