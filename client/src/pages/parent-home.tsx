@@ -171,7 +171,7 @@ export default function ParentHome({ me }: { me: Me }) {
         </div>
 
         {kids.length > 1 && (
-          <div className="mb-3 flex flex-wrap items-center gap-2 short:hidden md:hidden" role="group" aria-label="Log a good day for today" data-testid="quick-good-days">
+          <div className="mb-3 flex flex-wrap items-center gap-2 md:hidden" role="group" aria-label="Log a good day for today" data-testid="quick-good-days">
             <span className="text-sm font-semibold text-muted-foreground" aria-hidden="true">Good day:</span>
             {kids.map((kid) => (
               <QuickGoodDay key={kid.id} kid={kid} busy={logDay.isPending || undoDay.isPending} onLog={() => logDay.mutate({ kid, day: dayKey() })} />

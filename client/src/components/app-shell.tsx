@@ -255,7 +255,7 @@ export function PageHeader({ eyebrow, title, small, action, children }: { eyebro
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 md:mb-6">
       <div className="min-w-0 flex-1">
-        {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
+        {eyebrow && <p className={cn("eyebrow mb-1", small && "short:hidden")}>{eyebrow}</p>}
         <h1 className={cn("font-extrabold leading-tight md:text-3xl", small ? "text-xl" : "text-2xl")}>{title}</h1>
         {children && <div className="mt-1 text-balance text-sm text-muted-foreground md:text-base">{children}</div>}
       </div>
