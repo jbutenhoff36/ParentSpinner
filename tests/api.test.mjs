@@ -2,7 +2,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { Client, makeFamily, dayKey, unique, dayKey, PARENT_PASSWORD } from "./support/client.mjs";
+import { Client, makeFamily, unique, dayKey, PARENT_PASSWORD } from "./support/client.mjs";
 import { openMailbox, confirmEmail, codeIn, linksIn, tokenIn } from "./support/mailbox.mjs";
 
 const BASE = process.env.BASE_URL || "http://127.0.0.1:5055";
