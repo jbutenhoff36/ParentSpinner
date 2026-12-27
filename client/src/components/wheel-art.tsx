@@ -1,5 +1,6 @@
-const LABELS = ["Pick dinner", "$5", "Movie night", "Extra snack", "Park trip", "$2", "Sleepover", "Stay up late", "Pick lunch", "$1", "Small treat", "Fun activity"];
+const LABELS = ["$5", "Pick dinner", "Movie night", "Extra snack", "Park trip", "$2", "Sleepover", "Stay up late", "Pick lunch", "$1", "Small treat", "Fun activity"];
 const COLORS = ["#F59E0B", "#34D399", "#60A5FA", "#F472B6", "#A78BFA", "#FB923C"];
+const WORDS = { dominantBaseline: "central", fontSize: 17, fontWeight: 700, fill: "#1C1433" } as const;
 const point = (r: number, deg: number) => {
   const a = ((deg - 90) * Math.PI) / 180;
   return `${(200 + r * Math.cos(a)).toFixed(1)} ${(200 + r * Math.sin(a)).toFixed(1)}`;
@@ -15,7 +16,10 @@ export function WheelArt({ className }: { className?: string }) {
       {LABELS.map((label, i) => (
         <g key={label}>
           <path d={`M200 200 L${point(174, (i - 0.5) * step)} A174 174 0 0 1 ${point(174, (i + 0.5) * step)} Z`} fill={COLORS[i % COLORS.length]} stroke="#2E1F6B" strokeWidth="1.5" />
-          <text transform={`rotate(${i * step - 90} 200 200)`} x="366" y="200" textAnchor="end" dominantBaseline="central" fontSize="17" fontWeight="700" fill="#1C1433">{label}</text>
+          {/* Words on the left half are turned round so none of them hang upside down. */}
+          {i * step > 180
+            ? <text transform={`rotate(${i * step + 90} 200 200)`} x="34" y="200" textAnchor="start" {...WORDS}>{label}</text>
+            : <text transform={`rotate(${i * step - 90} 200 200)`} x="366" y="200" textAnchor="end" {...WORDS}>{label}</text>}
         </g>
       ))}
       {Array.from({ length: 18 }, (_, i) => {
