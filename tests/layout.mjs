@@ -117,7 +117,6 @@ async function walk(phone) {
         await page.setViewportSize({ width: phone.width, height: phone.height - phone.keyboard });
         await bars(0);
         await page.waitForTimeout(400);
-        await page.evaluate(() => document.activeElement?.scrollIntoView({ block: "nearest" }));
         await shoot("keyboard", 0, false, false);
         const hidden = await page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e !== document.activeElement && !document.activeElement.contains(e); });
         if (hidden) { problems++; line += "\n    PROBLEM: the box being typed in is covered"; }

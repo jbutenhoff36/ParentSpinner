@@ -365,10 +365,12 @@ export default function SpinPage({ me }: { me: Me }) {
               ariaLabel={`${meta.long} with ${options.length} choices: ${options.map((o) => o.text).join(", ")}`}
             />
           </div>
-          {/* Stays just above the tab bar, so it can always be reached however tall the phone is. */}
-          <div className={cn("z-10 mt-3 w-full max-w-sm md:hidden", (canSpin || spinning) && "sticky bottom-[calc(var(--tabs)+0.75rem)]")}>
-            <SpinButton canSpin={canSpin} spinning={spinning} label={spinLabel} onClick={() => wheelRef.current?.spin()} testId="button-spin-mobile" />
-          </div>
+          {/* Stays just above the tab bar, so it can always be reached however tall the phone is. A locked-in spin has its own buttons above the wheel. */}
+          {!lockedHere && (
+            <div className="sticky bottom-[calc(var(--tabs)+0.75rem)] z-10 mt-3 w-full max-w-sm md:hidden">
+              <SpinButton canSpin={canSpin} spinning={spinning} label={spinLabel} onClick={() => wheelRef.current?.spin()} testId="button-spin-mobile" />
+            </div>
+          )}
           {canSpin && <p className="mt-2 text-center text-sm text-muted-foreground">Or grab the arrow and swipe it around</p>}
         </div>
       </div>
