@@ -72,9 +72,18 @@ for (const nav of ["threebutton", "gestural"]) {
         // The first screen after the app opens can still be loading, and then the box is picked again.
         if (!(await page.evaluate(() => document.activeElement.matches("input,textarea")))) { console.log(`  the box lost its focus on ${name}`); await act(page); }
         const at = () => page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]; });
-        let b = await at();
-        for (let i = 0, still = 0; i < 20 && still < 3; i++) { await wait(200); const n = await at(); still = Math.abs(n[1] - b[1]) < 1 ? still + 1 : 0; b = n; }
-        sh(`input tap ${Math.round(b[0])} ${Math.round(b[1])}`);
+        // Picking the box can bring the keyboard up or down late on a slow simulated phone, which moves the page just as it is tapped.
+        // So a tap that lands beside the box is written down and tried once more, the way a person would.
+        for (let go = 0; go < 2; go++) {
+          let b = await at();
+          for (let i = 0, still = 0; i < 25 && still < 4; i++) { await wait(200); const n = await at(); still = Math.abs(n[1] - b[1]) < 1 ? still + 1 : 0; b = n; }
+          const before = await page.evaluate(() => [Math.round(scrollY), innerHeight]);
+          sh(`input tap ${Math.round(b[0])} ${Math.round(b[1])}`);
+          await wait(1200);
+          if (await page.evaluate(() => document.activeElement.matches("input,textarea"))) break;
+          console.log(`  the tap on ${name} landed beside the box: page was ${before}, is ${await page.evaluate(() => [Math.round(scrollY), innerHeight])}, tapped at ${b.map((n) => Math.round(n / 2.625))}`);
+          if (go === 0) { await act(page); await wait(800); }
+        }
         await wait(1500);
       }
       await wait(900);
