@@ -46,7 +46,7 @@ const JOBS = {
     await p.t("tab-signup").click();
     await p.getByLabel("Username", { exact: true }).fill(taken.username);
     await p.getByLabel("Password", { exact: true }).fill("short");
-    await p.sees(/a password \(8 or more characters\)/);
+    await p.sees(/A password \(8 or more characters\)/);
     assert.ok(await p.t("button-register").isDisabled());
     await p.getByLabel("Password", { exact: true }).fill(PARENT_PASSWORD);
     assert.ok(await p.t("button-register").isDisabled(), "needs the parent's agreement");

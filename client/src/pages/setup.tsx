@@ -146,8 +146,8 @@ export function WheelsEditor() {
             {editing?.id === c.id ? (
               <form className="flex flex-1 items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (editing.text.trim()) save.mutate(editing); }}>
                 <Input value={editing.text} onChange={(e) => setEditing({ id: c.id, text: e.target.value })} className="h-10" maxLength={200} autoFocus aria-label="Prize text" />
-                <Button type="submit" size="icon-sm" aria-label="Save"><Check /></Button>
-                <Button type="button" variant="ghost" size="icon-sm" aria-label="Cancel" onClick={() => setEditing(null)}><X /></Button>
+                <Button type="submit" size="icon-sm" className="shrink-0" aria-label="Save"><Check /></Button>
+                <Button type="button" variant="ghost" size="icon-sm" className="shrink-0" aria-label="Cancel" onClick={() => setEditing(null)}><X /></Button>
               </form>
             ) : (
               <>

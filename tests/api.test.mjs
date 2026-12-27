@@ -138,7 +138,7 @@ test("good days marked from before a kid was added count in the recap", async ()
   const now = new Date();
   const back = new Date(now.getTime() - 2 * 864e5);
   if (back.getMonth() !== now.getMonth()) return; // the days would be in last month
-  await parent.ok("POST", `/api/children/${kids[0].id}/goodday`, { day: dayKey(back) });
+  await parent.ok("POST", `/api/children/${kids[0].id}/goodday`, { day: dayKey(2) });
   assert.equal((await parent.get("/api/recap")).body.daysCounted, 3);
 });
 

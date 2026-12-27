@@ -121,7 +121,7 @@ export function WaitingBadSpins({ kid }: { kid: ChildProfile }) {
             <Icon className={cn("h-4 w-4 shrink-0", TYPE_META[t].text)} aria-hidden="true" />
             <span className="min-w-0 flex-1">
               <span className="font-semibold">{TYPE_META[t].label} spin waiting</span>
-              {a.reason && <span className="text-muted-foreground"> · {a.reason}</span>}
+              {a.reason && <span className="block text-muted-foreground">{a.reason}</span>}
             </span>
             <button
               type="button" disabled={takeBack.isPending} onClick={() => takeBack.mutate(a.id)}

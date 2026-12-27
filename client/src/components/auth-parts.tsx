@@ -33,7 +33,7 @@ export function RolePicker({ role, onChange }: { role: Role; onChange: (r: Role)
         >
           <o.icon className={cn("h-6 w-6", role === o.value ? "text-primary" : "text-muted-foreground")} aria-hidden="true" />
           <span className="min-w-0 flex-1 whitespace-nowrap font-bold">{o.title}</span>
-          {role === o.value && <Check className="h-4 w-4 shrink-0 text-primary max-[359px]:hidden" aria-hidden="true" />}
+          {role === o.value && <Check className="h-4 w-4 shrink-0 text-primary max-[389px]:hidden" aria-hidden="true" />}
         </button>
       ))}
     </div>
@@ -348,7 +348,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
           <BrandMark className="h-12 w-12 shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="text-xl font-extrabold leading-tight">{APP_NAME}</p>
-            <p className="text-sm leading-snug text-muted-foreground">{APP_TAGLINE}</p>
+            <p className="text-balance text-sm leading-snug text-muted-foreground short:hidden">{APP_TAGLINE}</p>
           </div>
           <ThemeMenu className="-mr-2 self-start" />
         </div>

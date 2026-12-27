@@ -102,6 +102,7 @@ export default function RecapPage({ me }: { me: Me }) {
   const { family, kids } = recap;
   const canBack = recap.month > recap.firstMonth;
   const days = recap.daysCounted;
+  const hasSummary = days > 0 || (isParent && kids.length > 1);
   const oldMonth = recap.month < recap.doneTrackedSince.slice(0, 7);
   const kid = !isParent ? kids[0] : null;
   const badFree = isParent ? family.allBadFreeDays : kid?.totals.badFreeDays ?? 0;
@@ -129,8 +130,8 @@ export default function RecapPage({ me }: { me: Me }) {
           {isParent ? <>Add a kid on <Link href="/" className="font-semibold text-primary">Home</Link> and their month shows up here.</> : "Your profile isn't linked yet."}
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-          <div className="min-w-0 space-y-6">
+        <div className={cn("grid grid-cols-1 items-start gap-6", hasSummary && "lg:grid-cols-2")}>
+          {hasSummary && <div className="min-w-0 space-y-6">
           {days > 0 && <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-700 via-teal-700 to-sky-700 p-5 text-white shadow-xl shadow-emerald-500/20" data-testid="recap-hero">
             <Sun className="absolute -right-6 -top-6 h-36 w-36 text-white/10" aria-hidden="true" />
             <p className="relative text-sm font-semibold ">{isParent && kids.length > 1 ? "Days nobody got a Bad spin" : "Days with no Bad spins"}</p>
@@ -151,7 +152,7 @@ export default function RecapPage({ me }: { me: Me }) {
               )}
             </section>
           )}
-          </div>
+          </div>}
 
           <section aria-label={isParent ? undefined : "My month"} aria-labelledby={isParent ? "kids-recap-heading" : undefined} className="space-y-4">
             {isParent && <h2 id="kids-recap-heading" className="text-lg font-bold">{kids.length > 1 ? "Each kid" : kids[0].name}</h2>}
@@ -189,7 +190,7 @@ export default function RecapPage({ me }: { me: Me }) {
           </section>
 
           {oldMonth && (
-            <p className="text-center text-xs text-muted-foreground lg:col-span-2">
+            <p className="text-balance text-center text-xs text-muted-foreground lg:col-span-full">
               Prizes used and chores done are counted from {new Date(`${recap.doneTrackedSince}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} on.
             </p>
           )}
