@@ -13,7 +13,7 @@ const PARENT_TIPS: Record<TipPage, Tip[]> = {
   home: [
     { icon: CalendarCheck, title: "Log good days", text: "Tap Good day on a kid's card. Missed one? Tap that day in their last week. Enough good days earn a spin on the Good wheel." },
     { icon: Inbox, title: "Answer requests", text: "Kids can send you a prize, ask for a respin, a bonus spin or a trade. These wait under Needs your OK." },
-    { icon: UserRound, title: "Each kid's More menu", text: "Tap More on a kid's card for everything else: their to-dos, Bad or Big Bad spins, counts, password and more. Tap their picture to change their name or photo." },
+    { icon: UserRound, title: "More for each kid", text: "The buttons on a kid's card give spins and fix counts. Tap More for their to-dos, starting their count over, their PIN and removing them." },
   ],
   spin: [
     { icon: Disc3, title: "Spin the wheels", text: "Pick a kid and a wheel: Good for a reward, Bad or Big Bad when something goes wrong. Grab the arrow and flick it. What it lands on goes on that kid's to-do list." },

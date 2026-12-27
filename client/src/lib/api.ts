@@ -41,11 +41,14 @@ export const TYPE_HELP: Record<ConsequenceType, string> = {
   fighting: "Bigger consequences for serious stuff: fighting, lying, being mean, breaking big rules.",
 };
 
+/** Shown when a request never got through. */
+export const NO_SIGNAL = "No connection. Check your internet and try again.";
+
 /** apiRequest errors look like `403: {"message":"..."}`; pull out the message. */
 export function errorMessage(error: unknown, fallback = "Something went wrong. Please try again."): string {
   if (!(error instanceof Error)) return fallback;
   // What fetch throws when the request never got through.
-  if (error instanceof TypeError) return "No connection. Check your internet and try again.";
+  if (error instanceof TypeError) return NO_SIGNAL;
   const match = error.message.match(/^\d+: (.*)$/s);
   if (match) {
     try {
