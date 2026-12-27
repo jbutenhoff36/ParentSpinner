@@ -18,6 +18,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const set = await families(base);
 sh("settings put secure show_ime_with_hard_keyboard 1");
 for (const k of ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"]) sh(`settings put global ${k} 0`);
+if (process.env.NIGHT) sh("cmd uimode night yes");
 adb("reverse", "tcp:5055", "tcp:5055");
 console.log("WebView:", sh("dumpsys package com.google.android.webview | grep versionName | head -1") || sh("dumpsys webviewupdate | grep -m1 'Current WebView'"));
 

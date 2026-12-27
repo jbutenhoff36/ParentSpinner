@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/queryClient";
-import { errorMessage, type Me } from "@/lib/api";
+import { errorMessage, NO_SIGNAL, type Me } from "@/lib/api";
 import { Loader2, Users, Smile, Check } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -50,7 +50,7 @@ export function KidJoinFields({ onChange, onSignIn, initialCode = "" }: { onChan
   const [code, setCode] = useState(initialCode);
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [parentName, setParentName] = useState("");
-  const [status, setStatus] = useState<"idle" | "checking" | "bad">("idle");
+  const [status, setStatus] = useState<"idle" | "checking" | "bad" | "offline">("idle");
   const [picked, setPicked] = useState<number | null>(null);
 
   useEffect(() => {
@@ -81,7 +81,7 @@ export function KidJoinFields({ onChange, onSignIn, initialCode = "" }: { onChan
         setProfiles(d.unlinkedChildProfiles || []);
         if (d.unlinkedChildProfiles?.length === 1) setPicked(d.unlinkedChildProfiles[0].id);
       })
-      .catch(() => !cancelled && setStatus("bad"));
+      .catch(() => !cancelled && setStatus("offline"));
     return () => {
       cancelled = true;
     };
@@ -96,8 +96,9 @@ export function KidJoinFields({ onChange, onSignIn, initialCode = "" }: { onChan
           placeholder="ABC123" autoCapitalize="characters" autoComplete="off" spellCheck={false}
           className="font-mono text-lg tracking-[0.3em] uppercase" data-testid="input-parent-code"
         />
-        <p role="status" className={cn("text-xs", status === "bad" ? "text-destructive" : "text-muted-foreground")}>
+        <p role="status" className={cn("text-xs", status === "bad" || status === "offline" ? "text-destructive" : "text-muted-foreground")}>
           {status === "checking" ? <><Loader2 className="mr-1 inline h-3 w-3 animate-spin" />Checking…</>
+            : status === "offline" ? NO_SIGNAL
             : status === "bad" ? "That code doesn't match a family. Check with your parent."
             : profiles ? `Found ${parentName}'s family` : "Your parent can find it on their Home screen."}
         </p>
@@ -151,7 +152,7 @@ export function KidSignIn({ onSignedIn, onError }: { onSignedIn: (u: Me) => void
   const [code, setCode] = useState(savedFamilyCode);
   const [kids, setKids] = useState<Profile[] | null>(null);
   const [familyOf, setFamilyOf] = useState("");
-  const [status, setStatus] = useState<"idle" | "checking" | "bad">("idle");
+  const [status, setStatus] = useState<"idle" | "checking" | "bad" | "offline">("idle");
   const [picked, setPicked] = useState<number | null>(null);
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
@@ -180,7 +181,7 @@ export function KidSignIn({ onSignedIn, onError }: { onSignedIn: (u: Me) => void
         setKids(d.kids || []);
         if (d.kids?.length === 1) setPicked(d.kids[0].id);
       })
-      .catch(() => !cancelled && setStatus("bad"));
+      .catch(() => !cancelled && setStatus("offline"));
     return () => {
       cancelled = true;
     };
@@ -212,8 +213,9 @@ export function KidSignIn({ onSignedIn, onError }: { onSignedIn: (u: Me) => void
           placeholder="ABC123" autoCapitalize="characters" autoComplete="off" spellCheck={false}
           className="font-mono text-lg tracking-[0.3em] uppercase" data-testid="input-kid-family-code"
         />
-        <p role="status" className={cn("text-xs", status === "bad" ? "text-destructive" : "text-muted-foreground")}>
+        <p role="status" className={cn("text-xs", status === "bad" || status === "offline" ? "text-destructive" : "text-muted-foreground")}>
           {status === "checking" ? <><Loader2 className="mr-1 inline h-3 w-3 animate-spin" />Checking…</>
+            : status === "offline" ? NO_SIGNAL
             : status === "bad" ? "That code doesn't match a family. Check with your parent."
             : kids ? `${familyOf}'s family` : "The same code you used to join. Your parent has it."}
         </p>
@@ -260,7 +262,7 @@ export type ParentJoin = { mode: "new" | "join"; code: string; valid: boolean };
 export function ParentJoinFields({ onChange, initialCode = "" }: { onChange: (v: ParentJoin) => void; initialCode?: string }) {
   const [mode, setMode] = useState<"new" | "join">(initialCode ? "join" : "new");
   const [code, setCode] = useState(initialCode);
-  const [status, setStatus] = useState<"idle" | "checking" | "bad" | "ok">("idle");
+  const [status, setStatus] = useState<"idle" | "checking" | "bad" | "offline" | "ok">("idle");
   const [familyOf, setFamilyOf] = useState("");
   const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
@@ -284,7 +286,7 @@ export function ParentJoinFields({ onChange, initialCode = "" }: { onChange: (v:
           setStatus("ok");
         } else setStatus("bad");
       })
-      .catch(() => !cancelled && setStatus("bad"));
+      .catch(() => !cancelled && setStatus("offline"));
     return () => {
       cancelled = true;
     };
@@ -313,8 +315,9 @@ export function ParentJoinFields({ onChange, initialCode = "" }: { onChange: (v:
             placeholder="ABCD-1234" autoCapitalize="characters" autoComplete="off" spellCheck={false}
             className="font-mono text-lg tracking-[0.2em] uppercase" data-testid="input-guardian-code"
           />
-          <p role="status" className={cn("text-xs", status === "bad" ? "text-destructive" : status === "ok" ? "font-semibold text-primary" : "text-muted-foreground")} data-testid="text-guardian-status">
+          <p role="status" className={cn("text-xs", status === "bad" || status === "offline" ? "text-destructive" : status === "ok" ? "font-semibold text-primary" : "text-muted-foreground")} data-testid="text-guardian-status">
             {status === "checking" ? <><Loader2 className="mr-1 inline h-3 w-3 animate-spin" />Checking…</>
+              : status === "offline" ? NO_SIGNAL
               : status === "bad" ? "That code doesn't match a family. Ask for a fresh one."
               : status === "ok" ? `Joining ${familyOf}'s family as a parent`
               : "Another parent can find it under Setup, Family."}
@@ -329,7 +332,7 @@ export function ParentJoinFields({ onChange, initialCode = "" }: { onChange: (v:
 export function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid min-h-[100dvh] lg:grid-cols-[1.1fr_1fr]">
-      <aside className="relative hidden overflow-hidden bg-gradient-to-br from-[#5B3DF0] via-[#8B5CF6] to-[#EC4899] p-12 text-white lg:flex lg:flex-col">
+      <aside className="sticky top-0 hidden h-[100dvh] overflow-hidden bg-gradient-to-br from-[#5B3DF0] via-[#8B5CF6] to-[#EC4899] p-12 text-white lg:flex lg:flex-col">
         <div className="flex items-center gap-3 text-xl font-extrabold"><BrandMark className="h-10 w-10" /> {APP_NAME}</div>
         <div className="my-auto max-w-md">
           <p className="text-5xl font-extrabold leading-[1.05] tracking-tight">Good choices get rewards. Bad choices get consequences.</p>
@@ -340,7 +343,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
             ))}
           </ul>
         </div>
-        <BrandMark className="absolute -bottom-24 -right-24 h-96 w-96 opacity-20" />
+        <BrandMark className="absolute -bottom-24 -right-24 hidden h-96 w-96 opacity-20 [@media(min-height:960px)]:block" />
       </aside>
       <main className="screen relative flex flex-col items-center px-5 lg:justify-center">
         <ThemeToggle compact className="absolute right-4 top-4 hidden w-auto lg:flex" />

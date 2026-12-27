@@ -130,6 +130,22 @@ export default function ParentHome({ me }: { me: Me }) {
     onError: (e) => toast({ title: "That didn't work", description: errorMessage(e), variant: "destructive" }),
   });
 
+  // One kid leaves half of a wide screen free, so the smaller cards sit beside them there instead of below.
+  const beside = kids.length === 1;
+  const extras = (
+    <div className={cn("grid grid-cols-1 content-start gap-3", beside ? "md:gap-4" : "mt-3 md:mt-4 md:gap-4")}>
+      {kids.length > 0 && (
+        <>
+          <RecapCard />
+          <InstallBanner />
+          <NotificationsPrompt role="parent" />
+          <RecoveryPrompt me={me} />
+        </>
+      )}
+      <InviteCard me={me} />
+    </div>
+  );
+
   return (
     <div>
       <PageHeader
@@ -180,22 +196,12 @@ export default function ParentHome({ me }: { me: Me }) {
                 onMenu={(kind) => setDialog({ kind, kid } as Dialogs)}
               />
             ))}
+            {beside && extras}
           </div>
         )}
       </section>
 
-      {kids.length > 0 && (
-        <div className="mt-4 grid grid-cols-1 gap-3 md:gap-4">
-          <RecapCard />
-          <InstallBanner />
-          <NotificationsPrompt role="parent" />
-          <RecoveryPrompt me={me} />
-        </div>
-      )}
-
-      <div className="mt-3 md:mt-4">
-        <InviteCard me={me} />
-      </div>
+      {!beside && extras}
 
       <ConfettiCelebration active={celebrate} duration={4000} onComplete={() => setCelebrate(false)} />
 
@@ -371,7 +377,7 @@ function KidCard({
   );
 }
 
-/** Every choice for one kid, in a clearly labeled menu at the top of their card. */
+/** What the buttons on the card don't cover, in a clearly labeled menu at the top of it. */
 function KidMenu({ kid, onMenu }: { kid: ChildProfile; onMenu: (kind: MenuKind) => void }) {
   const [, setLocation] = useLocation();
   return (
@@ -390,10 +396,6 @@ function KidMenu({ kid, onMenu }: { kid: ChildProfile; onMenu: (kind: MenuKind) 
         </DropdownMenuLabel>
         <DropdownMenuGroup>
           <DropdownMenuItem onClick={() => setLocation(`/todos?child=${kid.id}`)} data-testid={`menu-todos-${kid.id}`}><ListChecks /> See to-dos</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onMenu("bonus")}><Sparkles /> Give a bonus Good spin</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onMenu("assignBad")}><Brush /> Give a Bad spin</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onMenu("assignBigBad")}><Flame /> Give a Big Bad spin</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onMenu("stats")}><SlidersHorizontal /> Edit spins and good days</DropdownMenuItem>
           <DropdownMenuItem onClick={() => onMenu("badday")}><CloudRain /> Bad day: start count over</DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />

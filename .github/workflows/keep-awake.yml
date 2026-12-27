@@ -1,0 +1,17 @@
+name: Keep awake
+# Pings the live app so Render's free plan doesn't put it to sleep (it sleeps after 15
+# minutes with no visits). /healthz doesn't touch the database, so Neon can still pause.
+# Free: public repos don't pay for GitHub Actions minutes. GitHub sometimes runs scheduled
+# jobs late; the app also pings itself while it is up, so this mostly wakes it after restarts.
+on:
+  schedule:
+    - cron: "3,13,23,33,43,53 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping kidspin.onrender.com
+        run: curl --silent --show-error --fail --retry 3 --retry-delay 20 --max-time 90 https://kidspin.onrender.com/healthz
