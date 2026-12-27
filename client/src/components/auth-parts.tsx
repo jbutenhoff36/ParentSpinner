@@ -184,6 +184,11 @@ export function KidSignIn({ onSignedIn, onError }: { onSignedIn: (u: Me) => void
     };
   }, [clean]);
 
+  // Ready to type the PIN, without the page jumping down past its own heading.
+  useEffect(() => {
+    if (picked) document.getElementById("kid-pin")?.focus({ preventScroll: true });
+  }, [picked]);
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const need = clean.length < 6 || !kids ? "Type your kid code first." : !picked ? "Tap your name first." : !pin ? "Type your PIN first." : "";
@@ -242,9 +247,10 @@ export function KidSignIn({ onSignedIn, onError }: { onSignedIn: (u: Me) => void
         <div className="grid gap-2">
           <Label htmlFor="kid-pin">Your PIN</Label>
           <PasswordInput
-            what="PIN" id="kid-pin" inputMode="numeric" autoComplete="current-password" autoFocus value={pin}
+            what="PIN" id="kid-pin" inputMode="numeric" autoComplete="current-password" value={pin}
             onChange={(e) => setPin(e.target.value)} className="font-mono text-lg tracking-[0.3em]" data-testid="input-kid-signin-pin"
           />
+          <p className="text-xs text-muted-foreground">Forgot it? Ask a parent. On their Home, they tap More on your card.</p>
         </div>
       )}
       <Button type="submit" size="lg" className="h-12" disabled={busy} data-testid="button-kid-login">
@@ -332,8 +338,8 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
     <div className="grid min-h-[100dvh] lg:grid-cols-[1.1fr_1fr]">
       <aside className="sticky top-0 hidden h-[100dvh] overflow-hidden bg-gradient-to-br from-[#5B3DF0] via-[#8B5CF6] to-[#EC4899] p-12 text-white lg:flex lg:flex-col">
         <div className="flex items-center gap-3 text-xl font-extrabold"><BrandMark className="h-10 w-10" /> {APP_NAME}</div>
-        <div className="my-auto max-w-md">
-          <p className="text-4xl font-extrabold leading-[1.1] tracking-tight xl:text-[2.5rem]"><span className="block">Good choices get rewards.</span> <span className="block">Bad choices get consequences.</span></p>
+        <div className="my-auto max-w-lg">
+          <p className="text-3xl font-extrabold leading-tight tracking-tight xl:text-4xl"><span className="block">Good choices get rewards.</span> <span className="block">Bad choices get consequences.</span></p>
           <p className="mt-5 text-lg text-white/85">Turn your family's rules into wheels. Good days earn kids a spin for a reward, and misbehavior gets a fair spin for a consequence. Clear, consistent, and even a little fun.</p>
           <ul className="mt-8 space-y-3 text-white/90">
             {["Good days earn a spin on the Good wheel", "Misbehavior gets a spin on the Bad wheel", "The Big Bad wheel handles the serious stuff", "You decide who spins and approve every prize"].map((t) => (

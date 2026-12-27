@@ -146,7 +146,7 @@ export default function ParentHome({ me }: { me: Me }) {
           </div>
         </>
       )}
-      {kids.some((k) => !k.childUserId) || kids.length === 0 ? <InviteCard me={me} /> : null}
+      {!isLoading && !kidsFailed && (kids.some((k) => !k.childUserId) || kids.length === 0) ? <InviteCard me={me} /> : null}
     </div>
   );
 
@@ -169,6 +169,15 @@ export default function ParentHome({ me }: { me: Me }) {
             </Button>
           )}
         </div>
+
+        {kids.length > 1 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2 md:hidden" role="group" aria-label="Log a good day for today" data-testid="quick-good-days">
+            <span className="text-sm font-semibold text-muted-foreground" aria-hidden="true">Good day today?</span>
+            {kids.map((kid) => (
+              <QuickGoodDay key={kid.id} kid={kid} busy={logDay.isPending || undoDay.isPending} onLog={() => logDay.mutate({ kid, day: dayKey() })} />
+            ))}
+          </div>
+        )}
 
         {isLoading ? (
           <LoadingCards count={2} rows={3} className="grid gap-4 md:grid-cols-2" />
@@ -257,6 +266,26 @@ export default function ParentHome({ me }: { me: Me }) {
   );
 }
 
+/** One tap per kid at the top of a phone's Home, so logging today for everyone needs no scrolling. */
+function QuickGoodDay({ kid, busy, onLog }: { kid: ChildProfile; busy: boolean; onLog: () => void }) {
+  const { data: logs } = useQuery<GoodDayLog[]>({
+    queryKey: ["gooddays", kid.id],
+    queryFn: () => apiRequest("GET", `/api/children/${kid.id}/gooddays`),
+  });
+  const done = !!logs?.some((l) => l.day === dayKey());
+  return (
+    <button
+      type="button" disabled={busy || done || !logs} onClick={onLog} data-testid={`button-quick-good-day-${kid.id}`}
+      aria-label={done ? `${kid.name}'s good day is logged` : `Log a good day for ${kid.name}`}
+      className={cn("inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        done ? "border-success/40 bg-success-soft text-success" : "border-primary/50 bg-card text-primary hover:bg-muted")}
+    >
+      {done ? <Check className="h-4 w-4 shrink-0" strokeWidth={3} aria-hidden="true" /> : <Plus className="h-4 w-4 shrink-0" strokeWidth={3} aria-hidden="true" />}
+      <span className="truncate">{kid.name}</span>
+    </button>
+  );
+}
+
 function KidCard({
   kid, goal, busy, onLog, onUndo, onMenu,
 }: {
@@ -303,7 +332,7 @@ function KidCard({
             <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-foreground/15" role="progressbar" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={kid.goodDayCount} aria-label={`${kid.name}'s good days`}>
               <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.min(100, (kid.goodDayCount / goal) * 100)}%` }} />
             </div>
-            <p className="shrink-0 text-sm font-semibold tabular-nums"><span data-testid={`text-good-days-${kid.id}`}>{kid.goodDayCount}</span> of {goal} good days</p>
+            <p className="shrink-0 text-sm font-semibold tabular-nums"><span data-testid={`text-good-days-${kid.id}`}>{kid.goodDayCount}</span> of {goal} {kid.earnedSpins > 0 ? "to the next" : "good days"}</p>
           </div>
         </div>
       </div>
@@ -431,13 +460,13 @@ function KidTodos({ kid }: { kid: ChildProfile }) {
         To-dos
         <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary tabular-nums">{open.length}</span>
         <span className="ml-auto flex items-center text-xs font-semibold text-primary">
-          {open.length > shown.length ? `See all ${open.length}` : "Open list"} <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          {open.length > 2 ? `See all ${open.length}` : "Open list"} <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </span>
       </span>
       {shown.length > 0 ? (
         <ul className="mt-2 grid gap-1">
-          {shown.map((t) => (
-            <li key={t.id} className="flex items-center gap-2 text-sm">
+          {shown.map((t, i) => (
+            <li key={t.id} className={cn("flex items-center gap-2 text-sm", i > 1 && "max-md:hidden")}>
               <span className={cn("h-2 w-2 shrink-0 rounded-full", TODO_DOT[t.type] || "bg-muted-foreground")} aria-hidden="true" />
               <span className="truncate">{t.text}</span>
             </li>

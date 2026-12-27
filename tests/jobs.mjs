@@ -416,6 +416,8 @@ const JOBS = {
     await p.b("Cancel").click();
     assert.equal((await f.parent.get("/api/auth/me")).status, 200);
     await p.t("button-delete-account").click();
+    assert.ok(await p.t("button-confirm").isDisabled(), "waits for the word");
+    await p.t("input-confirm-word").fill("delete");
     await p.t("button-confirm").click();
     await p.waitForURL("**/login");
     assert.notEqual((await f.parent.get("/api/children")).status, 200);

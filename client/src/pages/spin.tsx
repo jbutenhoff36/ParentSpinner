@@ -19,6 +19,7 @@ import { choiceKeys, choiceTab } from "@/lib/choice-keys";
 import { cn } from "@/lib/utils";
 import { isMercy, whatItMeans } from "@shared/wheel-items";
 import { AskBonusSpin, BonusSpinDialog } from "@/components/bonus-spin";
+import { GoalRestartNote } from "@/components/family-goal";
 import { useAssignedSpins, spinWord } from "@/components/assigned-spins";
 
 type SpinResult = { id: number | null; text: string; type: string; section: number };
@@ -295,7 +296,7 @@ export default function SpinPage({ me }: { me: Me }) {
               {needsSpin ? (
                 <div className="flex items-center gap-3">
                   <ProgressRing value={kid.goodDayCount} max={goal} size={48} stroke={5} label={`${kid.goodDayCount} of ${goal} good days`}>
-                    <span className="text-lg font-extrabold tabular-nums">{kid.goodDayCount}</span>
+                    <span className="text-sm font-extrabold tabular-nums">{kid.goodDayCount}/{goal}</span>
                   </ProgressRing>
                   <div className="min-w-0 flex-1">
                     <p className="font-bold leading-snug" data-testid={spinsLeft > 0 ? "text-spins-available" : "text-no-spins"}>
@@ -325,7 +326,7 @@ export default function SpinPage({ me }: { me: Me }) {
                   ) : (
                     <div className="mt-3 grid grid-cols-2 gap-2">
                       <Button variant="outline" onClick={() => respin.mutate(locked.spinId)} disabled={respin.isPending} data-testid="button-locked-respin">Ask to spin again</Button>
-                      <Button onClick={() => request.mutate(locked.spinId)} disabled={request.isPending} data-testid="button-locked-send">{request.isPending ? "Asking…" : "Ask for it"}</Button>
+                      <Button onClick={() => request.mutate(locked.spinId)} disabled={request.isPending} data-testid="button-locked-send">{request.isPending ? "Asking…" : "Keep it"}</Button>
                     </div>
                   )}
                   {spinsLeft > 0 && (
@@ -361,7 +362,7 @@ export default function SpinPage({ me }: { me: Me }) {
               )}
               {!needsSpin && !isChild && (
                 <div className="flex items-center gap-3">
-                  <p className="min-w-0 flex-1 text-sm">You spin it here, and nothing is added until you keep it.{kid.childUserId ? ` To let ${kid.name} spin it, tap Bad spin on Home.` : ""}</p>
+                  <p className="min-w-0 flex-1 text-sm">You spin it here, and nothing is added until you keep it.{kid.childUserId ? ` To let ${kid.name} spin it, tap ${type === "fighting" ? "Big Bad" : "Bad spin"} on Home.` : ""}</p>
                   {inlineSpin}
                 </div>
               )}
@@ -441,14 +442,18 @@ export default function SpinPage({ me }: { me: Me }) {
           ) : (
           <div className="grid gap-3 px-6 pb-6">
             {isChild ? (
+              <>
+              <p className="text-center text-sm text-muted-foreground">Want it? Tap Keep it. If you ask to spin again and your parent says yes, you give this one back.</p>
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="outline" size="lg" onClick={() => result && respin.mutate(result.spinId)} disabled={busy} data-testid="button-ask-respin">Ask to spin again</Button>
                 <Button size="lg" onClick={() => result && request.mutate(result.spinId)} disabled={busy} data-testid="button-accept-consequence">
-                  {request.isPending ? "Asking…" : "Ask for it"}
+                  {request.isPending ? "Asking…" : "Keep it"}
                 </Button>
               </div>
+              </>
             ) : (
               <>
+                {!isGood && !lucky && <GoalRestartNote />}
                 <div className="grid gap-2 text-left">
                   <Label htmlFor="keep-reason">What for? <span className="font-normal text-muted-foreground">(optional{kid?.childUserId ? `, ${kid.name} will see it` : ""})</span></Label>
                   <Input id="keep-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder={isGood ? "e.g. Great week at school" : "e.g. Didn't listen at bedtime"} data-testid="input-keep-reason" />

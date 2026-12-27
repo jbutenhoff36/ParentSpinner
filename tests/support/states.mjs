@@ -97,7 +97,7 @@ export function states({ fam, code, robin, alex, won, quiet }) {
     ["setup-rules", "parent", "/setup#setup-rules"],
     ["setup-family", "parent", "/setup#setup-family"],
     ["setup-account", "parent", "/setup#setup-account"],
-    ["setup-wheel-typing", "parent", "/setup", (p) => p.getByTestId("input-new-consequence").click(), { keyboard: true }],
+    ["setup-wheel-typing", "parent", "/setup", async (p) => { await p.waitForLoadState("networkidle"); await p.getByTestId("input-new-consequence").click(); }, { keyboard: true }],
     ["recap", "parent", "/recap"],
 
     ["kid-home", "robin", "/"],

@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Brush, Flame, X } from "lucide-react";
 import type { AssignedSpin, ChildProfile } from "@shared/schema";
+import { GoalRestartNote } from "@/components/family-goal";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -55,7 +56,7 @@ export function AssignSpinDialog({ open, onOpenChange, kid, initialType = "bad" 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md" data-testid="dialog-assign-spin">
         <DialogHeader>
-          <DialogTitle>Give {kid.name} a Bad spin</DialogTitle>
+          <DialogTitle>Give {kid.name} a {TYPE_META[type].label} spin</DialogTitle>
           <DialogDescription>
             {kid.name} spins it from their own sign-in, and what it lands on goes on their list. To spin it yourself, use the Spin screen.
           </DialogDescription>
@@ -84,6 +85,7 @@ export function AssignSpinDialog({ open, onOpenChange, kid, initialType = "bad" 
               <button key={t} type="button" onClick={() => setReason(t)} className="rounded-full border bg-card min-h-10 px-3.5 text-sm font-semibold hover:bg-muted">{t}</button>
             ))}
           </div>
+          <GoalRestartNote />
           <DialogFooter className="mt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={give.isPending} className={type === "bad" ? "bg-sky-700 text-white hover:bg-sky-800" : "bg-rose-700 text-white hover:bg-rose-800"} data-testid="button-give-assigned">

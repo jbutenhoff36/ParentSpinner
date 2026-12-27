@@ -78,7 +78,7 @@ for (const nav of ["threebutton", "gestural"]) {
         // The keyboard can be slow on a simulated phone, so this gives it a while before calling it a fault.
         const seen = () => page.evaluate(() => {
           const r = document.activeElement.getBoundingClientRect(), v = window.visualViewport;
-          return { ok: r.top >= v.offsetTop && r.bottom <= v.offsetTop + v.height, box: [Math.round(r.top), Math.round(r.bottom)], view: [Math.round(v.offsetTop), Math.round(v.height)], page: innerHeight, scrolled: [Math.round(scrollY), document.documentElement.scrollHeight] };
+          return { ok: document.activeElement.matches("input,textarea") && r.top >= v.offsetTop && r.bottom <= v.offsetTop + v.height, box: [Math.round(r.top), Math.round(r.bottom)], view: [Math.round(v.offsetTop), Math.round(v.height)], page: innerHeight, scrolled: [Math.round(scrollY), document.documentElement.scrollHeight] };
         });
         const up = () => /mInputShown=true/.test(sh("dumpsys input_method | grep mInputShown || true"));
         let s = await seen(), tries = 0;

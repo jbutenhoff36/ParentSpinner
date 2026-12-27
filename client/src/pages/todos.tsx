@@ -74,11 +74,13 @@ export default function TodosPage({ me }: { me: Me }) {
     await qc.refetchQueries({ queryKey: ["/api/pending"] });
   });
   const open = items.filter((i) => !i.completed && !hidden.has(i.id) && (filter === "all" || i.childId === filter));
+  // A parent answers a trade as a whole, so its prizes show in the trade card and not again below.
+  const listed = isParent ? open.filter((i) => !inTrade.has(i.id)) : open;
   const kidName = (id: number) => kids.find((k) => k.id === id)?.name || "";
   const only = filter === "all" ? "" : kidName(filter);
   const waiting = mine.filter((r) => r.status === "pending");
   const groups = (["good", "bad", "fighting"] as ConsequenceType[])
-    .map((t) => ({ type: t, items: open.filter((i) => i.type === t) }))
+    .map((t) => ({ type: t, items: listed.filter((i) => i.type === t) }))
     .filter((g) => g.items.length);
 
   return (
@@ -143,7 +145,7 @@ export default function TodosPage({ me }: { me: Me }) {
         <LoadingCards count={2} rows={1} className="space-y-3" />
       ) : isError && items.length === 0 ? (
         <LoadError onRetry={() => void refetch()} retrying={isFetching} />
-      ) : open.length === 0 ? (
+      ) : listed.length === 0 && open.length > 0 ? null : open.length === 0 ? (
         <div className="surface flex flex-col items-center px-6 py-14 text-center">
           <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-success-soft text-success">
             <PartyPopper className="h-8 w-8" aria-hidden="true" />
@@ -176,7 +178,7 @@ export default function TodosPage({ me }: { me: Me }) {
                         </p>
                         {inTrade.has(item.id) && <p className="mt-1.5 w-fit rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground">In a trade</p>}
                       </div>
-                      {isParent && !inTrade.has(item.id) && (
+                      {isParent && (
                         <div className="flex shrink-0 items-center gap-1">
                           <Button variant="ghost" size="icon" className="text-muted-foreground" aria-label={`Remove ${item.text}`} title="Remove" onClick={() => removeWithUndo(item.id, item.text)}>
                             <Trash2 />
