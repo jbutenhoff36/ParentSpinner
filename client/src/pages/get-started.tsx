@@ -15,6 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { APP_NAME } from "@/lib/brand";
 import { errorMessage, firstName, useChildren, useConfig, TYPE_META, TYPE_HELP, type ConsequenceType, type Me } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { WheelArt } from "@/components/wheel-art";
 
 const WHEEL_ICON: Record<ConsequenceType, typeof Gift> = { good: Gift, bad: Brush, fighting: Flame };
 const WHEEL_TILE: Record<ConsequenceType, string> = {
@@ -174,11 +175,14 @@ function HowItWorks({ me }: { me: Me }) {
       <StepHeader title={`Welcome to ${APP_NAME}, ${firstName(me)}!`}>
         One wheel for good behavior, two for bad. The wheel makes the call, so it feels fair.
       </StepHeader>
-      <div className="grid gap-3" data-testid="how-it-works">
+      <div className="relative mb-4 h-32 overflow-hidden rounded-3xl bg-gradient-to-br from-[#5B3DF0] via-[#8B5CF6] to-[#EC4899] short:hidden md:h-44" aria-hidden="true">
+        <WheelArt className="absolute left-1/2 top-3 w-64 -translate-x-1/2 md:w-80" />
+      </div>
+      <div className="surface divide-y" data-testid="how-it-works">
         {(["good", "bad", "fighting"] as ConsequenceType[]).map((t) => {
           const Icon = WHEEL_ICON[t];
           return (
-            <div key={t} className="surface flex items-start gap-4 p-4">
+            <div key={t} className="flex items-start gap-4 p-4">
               <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl", WHEEL_TILE[t])}>
                 <Icon className="h-6 w-6" aria-hidden="true" />
               </span>
@@ -190,7 +194,7 @@ function HowItWorks({ me }: { me: Me }) {
           );
         })}
       </div>
-      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Tip icon={CalendarCheck} title="Good days earn spins">
           Tap Good day when a kid earns it. Every {goodDaysRequired} good days gives them a spin on the Good wheel.
         </Tip>

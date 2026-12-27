@@ -398,7 +398,7 @@ function KidCard({
           <Flame /> Big Bad
         </Button>
         <Button variant="ghost" size="sm" className="h-auto min-h-14 flex-col gap-1 whitespace-normal bg-muted px-1 py-2 leading-tight text-xs hover:bg-muted/70" onClick={() => onMenu("stats")} data-testid={`button-edit-spins-${kid.id}`}>
-          <SlidersHorizontal /> Edit spins
+          <SlidersHorizontal /> Fix counts
         </Button>
       </div>
     </article>

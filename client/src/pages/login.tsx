@@ -98,7 +98,7 @@ export default function LoginPage() {
   return (
     <AuthLayout>
       <h1 className="text-2xl font-extrabold md:text-3xl">{mode === "signin" ? "Welcome back" : "Create your account"}</h1>
-      <p className="mt-1 text-muted-foreground">{mode === "signin" ? "Who's signing in?" : "Who is it for?"}</p>
+      <p className="mt-1 text-muted-foreground">{mode === "signin" ? "Who's signing in?" : "It's free. Who is it for?"}</p>
 
       <div className="mt-3"><RolePicker role={role} onChange={(r) => { setRole(r); setError(""); }} /></div>
 
