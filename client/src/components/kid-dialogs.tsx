@@ -4,7 +4,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Camera, X } from "lucide-react";
+import { Camera, Minus, Plus, X } from "lucide-react";
 import { KidAvatar } from "@/components/kid-avatar";
 import { shrinkPhoto } from "@/lib/avatar";
 import type { ChildProfile } from "@shared/schema";
@@ -78,7 +78,7 @@ export function KidFormDialog({
             <Input id="kid-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Max" maxLength={50} autoFocus data-testid="input-child-name" />
           </div>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={!name.trim() || saving} data-testid="button-save-child">
               {saving ? "Saving…" : kid ? "Save" : "Add kid"}
             </Button>
@@ -121,7 +121,7 @@ export function StatsDialog({
           )}
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button onClick={() => onSave({ goodDayCount: days, earnedSpins: spins })} disabled={saving} data-testid="button-save-stats">
             {saving ? "Saving…" : "Save"}
           </Button>
@@ -136,13 +136,13 @@ function Stepper({ label, value, onChange, testId }: { label: string; value: num
     <div className="flex items-center justify-between gap-3 rounded-2xl border p-3">
       <span className="text-sm font-medium">{label}</span>
       <div className="flex items-center gap-2">
-        <Button type="button" variant="outline" size="icon-sm" onClick={() => onChange(Math.max(0, value - 1))} aria-label={`Less ${label}`}>−</Button>
+        <Button type="button" variant="outline" size="icon-sm" onClick={() => onChange(Math.max(0, value - 1))} aria-label={`Less ${label}`}><Minus /></Button>
         <input
           type="number" min={0} max={1000} value={value} data-testid={testId} aria-label={label}
           onChange={(e) => onChange(Math.max(0, Math.min(1000, parseInt(e.target.value) || 0)))}
           className="w-12 bg-transparent text-center text-lg font-bold tabular-nums outline-none"
         />
-        <Button type="button" variant="outline" size="icon-sm" onClick={() => onChange(value + 1)} aria-label={`More ${label}`}>+</Button>
+        <Button type="button" variant="outline" size="icon-sm" onClick={() => onChange(value + 1)} aria-label={`More ${label}`}><Plus /></Button>
       </div>
     </div>
   );
@@ -166,7 +166,7 @@ export function PasswordDialog({
           <Label htmlFor="kid-new-pin" className="-mb-2">New PIN or password</Label>
           <Input id="kid-new-pin" type="text" autoComplete="off" autoCapitalize="none" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="4+ numbers or characters" autoFocus data-testid="input-child-password" />
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={pw.length < 4 || saving} data-testid="button-save-child-password">{saving ? "Saving…" : "Save"}</Button>
           </DialogFooter>
         </form>

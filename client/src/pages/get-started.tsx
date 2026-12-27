@@ -257,7 +257,7 @@ function GoalStep({ onPick }: { onPick: (n: number) => void }) {
   return (
     <div>
       <StepHeader title="How many good days earn a spin?">
-        Start small so kids get an early win. Most families like 3 to 7. You can change it any time.
+        Most families pick 3 to 7. Fewer days suits younger kids. You can change it any time.
       </StepHeader>
       <GoalCard onPick={onPick} />
     </div>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, useSearch } from "wouter";
+import { useSearch } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Gift, Brush, Flame, PartyPopper, Hourglass, Trash2 } from "lucide-react";
+import { Check, Gift, Brush, Flame, PartyPopper, Hourglass, Repeat, Trash2 } from "lucide-react";
 import type { PendingConsequence, SpinRequest } from "@shared/schema";
 import { LoadingCards } from "@/components/loading-cards";
 import { PageHeader } from "@/components/app-shell";
@@ -15,6 +15,7 @@ import { ago, errorMessage, useChildren, type ConsequenceType, type Me } from "@
 import { choiceKeys, choiceTab } from "@/lib/choice-keys";
 import { useUndoRemove } from "@/hooks/use-undo-remove";
 import { LoadError } from "@/components/load-error";
+import { openAppLink } from "@/lib/open-link";
 import { cn } from "@/lib/utils";
 
 const ICON: Record<string, typeof Gift> = { good: Gift, bad: Brush, fighting: Flame };
@@ -52,7 +53,7 @@ export default function TodosPage({ me }: { me: Me }) {
       kind === "complete" ? apiRequest("POST", `/api/pending/${id}/complete`) : apiRequest("DELETE", `/api/pending/${id}`),
     onSuccess: (_r, v) => {
       refresh();
-      if (v.kind === "complete") toast({ title: "Done ✓" });
+      if (v.kind === "complete") toast({ title: "Checked off ✓" });
     },
     onError: (e) => {
       refresh();
@@ -60,7 +61,7 @@ export default function TodosPage({ me }: { me: Me }) {
     },
   });
   const clearAll = useMutation({
-    mutationFn: () => apiRequest("DELETE", "/api/pending"),
+    mutationFn: () => apiRequest("DELETE", filter === "all" ? "/api/pending" : `/api/pending?child=${filter}`),
     onSuccess: () => {
       refresh();
       toast({ title: "List cleared" });
@@ -74,6 +75,7 @@ export default function TodosPage({ me }: { me: Me }) {
   });
   const open = items.filter((i) => !i.completed && !hidden.has(i.id) && (filter === "all" || i.childId === filter));
   const kidName = (id: number) => kids.find((k) => k.id === id)?.name || "";
+  const only = filter === "all" ? "" : kidName(filter);
   const waiting = mine.filter((r) => r.status === "pending");
   const groups = (["good", "bad", "fighting"] as ConsequenceType[])
     .map((t) => ({ type: t, items: open.filter((i) => i.type === t) }))
@@ -84,7 +86,7 @@ export default function TodosPage({ me }: { me: Me }) {
       <PageHeader
         eyebrow={isParent ? "Earned from spins" : "Your list"}
         title={isParent ? "To-dos" : "My prizes and chores"}
-        action={isParent && open.length > 0 ? <Button variant="ghost" size="sm" onClick={() => setConfirmClear(true)}>Clear all</Button> : undefined}
+        action={isParent && open.length > 0 ? <Button variant="ghost" size="sm" onClick={() => setConfirmClear(true)} data-testid="button-clear-list"><span className="max-w-[9rem] truncate">{only ? `Clear ${only}'s list` : "Clear all"}</span></Button> : undefined}
       >
         {!isParent && open.length > 0 && "Did it, or used a prize? Tell your parent and they'll check it off."}
       </PageHeader>
@@ -109,6 +111,17 @@ export default function TodosPage({ me }: { me: Me }) {
           ))}
         </div>
       )}
+
+      {isParent && trades.filter((t) => filter === "all" || t.childId === filter).map((t) => (
+        <div key={t.id} className="surface mb-4 flex items-center gap-3 p-3.5" data-testid={`trade-note-${t.id}`}>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-reward-soft text-amber-700 dark:text-amber-300"><Repeat className="h-5 w-5" aria-hidden="true" /></span>
+          <div className="min-w-0 flex-1">
+            <p className="font-bold leading-snug">{t.childName || "Your kid"} wants to trade {t.itemIds.length} prize{t.itemIds.length === 1 ? "" : "s"} for a new spin</p>
+            <p className="mt-0.5 text-sm text-muted-foreground [overflow-wrap:anywhere]">{t.itemTexts.join(", ")}</p>
+          </div>
+          <Button variant="outline" onClick={() => openAppLink("/#needs-ok")} aria-label={`Answer ${t.childName || "your kid"}'s trade`}>Answer</Button>
+        </div>
+      ))}
 
       {!isParent && waiting.length > 0 && (
         <div className="mb-6 space-y-2">
@@ -161,18 +174,15 @@ export default function TodosPage({ me }: { me: Me }) {
                           {isParent && kid && <><KidAvatar name={kid.name} avatar={kid.avatar} className="h-5 w-5 text-[0.625rem] ring-0" />{kidName(item.childId)} ·</>}
                           <span>{ago(item.createdAt)}</span>
                         </p>
-                        {inTrade.has(item.id) && <p className="mt-1.5 w-fit rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground">{isParent ? `${kid?.name ?? "Your kid"} wants to trade this` : "In a trade"}</p>}
+                        {inTrade.has(item.id) && <p className="mt-1.5 w-fit rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground">In a trade</p>}
                       </div>
-                      {isParent && inTrade.has(item.id) && (
-                        <Button asChild variant="outline"><Link href="/" aria-label={`Answer the trade for ${item.text}`}>Answer</Link></Button>
-                      )}
                       {isParent && !inTrade.has(item.id) && (
                         <div className="flex shrink-0 items-center gap-1">
                           <Button variant="ghost" size="icon" className="text-muted-foreground" aria-label={`Remove ${item.text}`} title="Remove" onClick={() => removeWithUndo(item.id, item.text)}>
                             <Trash2 />
                           </Button>
-                          <Button aria-label={`${item.type === "good" ? "Given" : "Done"}: ${item.text}`} className="bg-success px-4 text-success-foreground shadow-success/30 hover:bg-success/90" onClick={() => act.mutate({ id: item.id, kind: "complete" })} disabled={act.isPending} data-testid={`button-complete-${item.id}`}>
-                            <Check strokeWidth={3} /> {item.type === "good" ? "Given" : "Done"}
+                          <Button variant="outline" aria-label={`${item.type === "good" ? "Mark given" : "Mark done"}: ${item.text}`} className="border-success px-3.5 text-success hover:bg-success-soft hover:text-success" onClick={() => act.mutate({ id: item.id, kind: "complete" })} disabled={act.isPending} data-testid={`button-complete-${item.id}`}>
+                            <Check strokeWidth={3} aria-hidden="true" /> {item.type === "good" ? "Mark given" : "Mark done"}
                           </Button>
                         </div>
                       )}
@@ -188,8 +198,9 @@ export default function TodosPage({ me }: { me: Me }) {
 
       <ConfirmDialog
         open={confirmClear} onOpenChange={setConfirmClear} destructive
-        title="Clear the whole list?" description={kids.length > 1 ? "This removes every open to-do for all your kids, not only the ones showing. It can't be undone." : "This removes every open to-do. It can't be undone."}
-        confirmLabel="Clear all" onConfirm={() => clearAll.mutate()}
+        title={only ? `Clear ${only}'s list?` : "Clear the whole list?"}
+        description={only ? `This removes every open to-do for ${only}. It can't be undone.` : kids.length > 1 ? "This removes every open to-do for all your kids. It can't be undone." : "This removes every open to-do. It can't be undone."}
+        confirmLabel={only ? "Clear list" : "Clear all"} onConfirm={() => clearAll.mutate()}
       />
     </div>
   );

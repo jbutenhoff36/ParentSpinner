@@ -20,7 +20,7 @@ const PARENT_TIPS: Record<TipPage, Tip[]> = {
     { icon: WheelIcon, title: "Spin the wheels", text: "Pick a kid and a wheel: Good for a reward, Bad or Big Bad when something goes wrong. Grab the arrow and flick it. What it lands on goes on that kid's to-do list." },
   ],
   todos: [
-    { icon: ListChecks, title: "To-dos", text: "Prizes and chores from spins wait here. Tap Done when one is finished, or pick a kid to see just their list." },
+    { icon: ListChecks, title: "To-dos", text: "Prizes and chores from spins wait here. Tap Mark done when one is finished, or pick a kid to see just their list." },
   ],
   setup: [
     { icon: Settings2, title: "Make it yours", text: "Invite another parent, and change what's on each wheel, how many good days earn a spin, and how trades work." },
@@ -50,6 +50,15 @@ const KID_TIPS: Partial<Record<TipPage, Tip[]>> = {
 
 const NONE: TipsState = { seen: [], off: false };
 
+/** Whether a tip is showing on this screen, so other cards can step aside for it. */
+export function useTipOpen(me: Me) {
+  const [location] = useLocation();
+  const page = tipPageFor(location);
+  const list = page ? (me.role === "child" ? KID_TIPS[page] : PARENT_TIPS[page]) : undefined;
+  // Parents see tips once the setup guide is done or skipped.
+  return (me.role === "child" || !!me.onboardedAt) && !!list && showTips(me.tips ?? NONE, page);
+}
+
 /** Saves a tips change and updates the signed-in person right away. */
 export function useTipsChange() {
   const qc = useQueryClient();
@@ -77,9 +86,7 @@ export function PageTips({ me }: { me: Me }) {
   const change = useTipsChange();
   const page = tipPageFor(location);
   const list = page ? (me.role === "child" ? KID_TIPS[page] : PARENT_TIPS[page]) : undefined;
-  // Parents see tips once the setup guide is done or skipped.
-  const ready = me.role === "child" || !!me.onboardedAt;
-  const open = ready && !!list && showTips(me.tips ?? NONE, page);
+  const open = useTipOpen(me);
   const [i, setI] = useState(0);
   useEffect(() => setI(0), [page]);
 

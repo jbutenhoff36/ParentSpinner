@@ -15,7 +15,6 @@ import { InviteCard } from "@/components/invite-card";
 import { RecapCard } from "@/components/recap-card";
 import { KidAvatar } from "@/components/kid-avatar";
 import { LoadError } from "@/components/load-error";
-import { ProgressRing } from "@/components/progress-ring";
 import { KidFormDialog, StatsDialog, PasswordDialog, ConfirmDialog } from "@/components/kid-dialogs";
 import { InviteFamilyDialog } from "@/components/share-invite";
 import { BonusSpinDialog } from "@/components/bonus-spin";
@@ -139,12 +138,15 @@ export default function ParentHome({ me }: { me: Me }) {
       {kids.length > 0 && (
         <>
           <RecapCard />
-          <InstallBanner />
-          <NotificationsPrompt role="parent" />
-          <RecoveryPrompt me={me} />
+          {/* One reminder at a time: the next shows once this one is done or put away. */}
+          <div className="contents [&>:nth-child(n+2)]:hidden">
+            <RecoveryPrompt me={me} />
+            <NotificationsPrompt role="parent" />
+            <InstallBanner />
+          </div>
         </>
       )}
-      <InviteCard me={me} />
+      {kids.some((k) => !k.childUserId) || kids.length === 0 ? <InviteCard me={me} /> : null}
     </div>
   );
 
@@ -286,25 +288,23 @@ function KidCard({
           </span>
         </button>
         <div className="min-w-0 flex-1">
-          <h3 className="text-xl font-bold leading-tight line-clamp-2 [overflow-wrap:anywhere]" data-testid={`text-child-name-${kid.id}`}>{kid.name}</h3>
+          <div className="flex items-start gap-2">
+            <h3 className="min-w-0 flex-1 self-center text-xl font-bold leading-tight line-clamp-2 [overflow-wrap:anywhere]" data-testid={`text-child-name-${kid.id}`}>{kid.name}</h3>
+            <KidMenu kid={kid} onMenu={onMenu} />
+          </div>
           {kid.earnedSpins > 0 ? (
             <p className="mt-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-reward-soft px-2 py-0.5 text-sm font-bold text-amber-800 dark:text-amber-300" data-testid={`text-spins-${kid.id}`}>
               <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" /> {kid.earnedSpins} spin{kid.earnedSpins > 1 ? "s" : ""} ready
             </p>
           ) : (
-            <p className="text-sm font-semibold text-muted-foreground" data-testid={`text-spins-${kid.id}`}>No spins yet</p>
+            <p className="text-sm font-semibold text-muted-foreground" data-testid={`text-spins-${kid.id}`}>{left} more to the next spin</p>
           )}
-        </div>
-        <KidMenu kid={kid} onMenu={onMenu} />
-      </div>
-
-      <div className="flex items-center gap-3">
-        <ProgressRing value={kid.goodDayCount} max={goal} size={60} stroke={7} label={`${kid.goodDayCount} of ${goal} good days`}>
-          <span className="text-xl font-extrabold leading-none tabular-nums" data-testid={`text-good-days-${kid.id}`}>{kid.goodDayCount}</span>
-        </ProgressRing>
-        <div className="min-w-0">
-          <p className="font-bold leading-snug">{kid.goodDayCount} of {goal} good days</p>
-          <p className="text-sm text-muted-foreground">{left} more to the next spin</p>
+          <div className="mt-2 flex items-center gap-2">
+            <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-foreground/15" role="progressbar" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={kid.goodDayCount} aria-label={`${kid.name}'s good days`}>
+              <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.min(100, (kid.goodDayCount / goal) * 100)}%` }} />
+            </div>
+            <p className="shrink-0 text-sm font-semibold tabular-nums"><span data-testid={`text-good-days-${kid.id}`}>{kid.goodDayCount}</span> of {goal} good days</p>
+          </div>
         </div>
       </div>
 
@@ -316,7 +316,7 @@ function KidCard({
           onClick={() => onLog(today)}
           data-testid={`button-good-day-${kid.id}`}
         >
-          <Check strokeWidth={3} /> {loggedToday ? "Good day logged" : "Good day"}
+          {loggedToday ? <Check strokeWidth={3} /> : <Plus strokeWidth={3} />} {loggedToday ? "Good day logged" : "Good day"}
         </Button>
         <Button
           size="lg" variant="outline" className="h-12 px-5"

@@ -127,7 +127,7 @@ export function RecoveryPrompt({ me }: { me: Me }) {
       <div className="min-w-0 flex-1 pr-6">
         <h2 className="font-bold">{me.email ? "Confirm your email" : "Add an email"}</h2>
         <p className="mt-1 text-sm text-muted-foreground">Then you can get back in if you forget your password.</p>
-        <Button size="sm" className="mt-3" onClick={() => { setLocation("/setup"); scrollToSection("recovery-email"); }} data-testid="button-recovery-prompt">{me.email ? "Confirm it in Setup" : "Add it in Setup"}</Button>
+        <Button size="sm" className="mt-3" onClick={() => { setLocation("/setup"); scrollToSection("recovery-email"); }} variant="outline" data-testid="button-recovery-prompt">{me.email ? "Confirm it in Setup" : "Add it in Setup"}</Button>
       </div>
       <button className="absolute right-1.5 top-1.5 flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" onClick={dismiss} aria-label="Not now, hide this">
         <X className="h-4 w-4" />

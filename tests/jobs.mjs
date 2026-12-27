@@ -31,6 +31,8 @@ async function home(kids = ["Robin", "Sam"]) {
   const f = await makeFamily(base, { kids });
   await f.parent.ok("POST", "/api/auth/onboarding", { done: true });
   for (const c of [f.parent, ...f.kids.map((k) => k.client)]) await c.ok("POST", "/api/auth/tips-seen", { off: true });
+  // Mercy puts nothing on a list. The API tests cover it, so here every Bad spin adds something.
+  for (const c of await f.parent.ok("GET", "/api/consequences")) if (/^mercy/i.test(c.text)) await f.parent.ok("DELETE", `/api/consequences/${c.id}`);
   return f;
 }
 const kidOf = async (f, i = 0) => (await f.parent.ok("GET", "/api/children")).find((c) => c.id === f.kids[i].id);
@@ -211,7 +213,7 @@ const JOBS = {
     await k.t("button-close-locked").click();
     await until(async () => (await listOf(f)).some((x) => x.text === got), "on the list");
     await p.goto(base + "/todos");
-    await p.b(`Done: ${got}`).click();
+    await p.b(`Mark done: ${got}`).click();
     await until(async () => !(await listOf(f)).length, "done");
     await k.goto(base + "/todos");
     await k.lacks(got);
@@ -322,7 +324,7 @@ const JOBS = {
   },
   "family goal: turn on, change, cancel a change, and turn off": async () => {
     const f = await home();
-    const p = await open(f.parent, "/setup");
+    const p = await open(f.parent, "/setup#setup-rules");
     assert.ok(await p.t("button-save-family-goal").isDisabled());
     await p.t("input-goal-prize").fill("Bowling night");
     await p.t("button-goal-days-14").click().catch(() => p.t("input-goal-days").fill("14"));
@@ -362,7 +364,7 @@ const JOBS = {
   },
   "change a password: the wrong old one is explained, the new one works": async () => {
     const f = await home();
-    const p = await open(f.parent, "/setup");
+    const p = await open(f.parent, "/setup#setup-account");
     await p.getByLabel("Current password", { exact: true }).fill("not-it-at-all");
     await p.getByLabel("New password", { exact: true }).fill("Another-pass-1");
     await p.b("Save password").click();
@@ -387,7 +389,7 @@ const JOBS = {
     await p.t("page-get-started").waitFor();
     await p.t("button-skip-guide").click();
     await p.t(`card-child-${f.kids[0].id}`).waitFor();
-    const q = await open(f.parent, "/setup");
+    const q = await open(f.parent, "/setup#setup-family");
     await q.locator('[data-testid^="button-remove-parent-"]').click();
     await q.b("Cancel").click();
     await q.locator('[data-testid^="button-remove-parent-"]').click();
@@ -409,7 +411,7 @@ const JOBS = {
   },
   "a parent deletes the family, after a cancel": async () => {
     const f = await home();
-    const p = await open(f.parent, "/setup");
+    const p = await open(f.parent, "/setup#setup-account");
     await p.t("button-delete-account").click();
     await p.b("Cancel").click();
     assert.equal((await f.parent.get("/api/auth/me")).status, 200);
@@ -420,7 +422,7 @@ const JOBS = {
   },
   "copying a code really copies it": async () => {
     const f = await home();
-    const p = await open(f.parent, "/setup");
+    const p = await open(f.parent, "/setup#setup-family");
     await p.b("Copy invite code").click();
     await p.sees("Invite code copied");
     const { guardianCode } = await f.parent.ok("GET", "/api/family");

@@ -12,7 +12,7 @@ const browser = await chromium.launch({ channel: "chrome" });
 const SCREENS = [
   ["out", "/login"], ["out", "/forgot"], ["out", "/reset"], ["out", "/privacy"], ["out", "/terms"],
   ["fresh", "/get-started"], ["fresh", "/get-started?step=2"], ["fresh", "/get-started?step=3"], ["fresh", "/get-started?step=4"], ["fresh", "/get-started?step=5"], ["fresh", "/"],
-  ["parent", "/"], ["parent", "/spin"], ["parent", "/todos"], ["parent", "/recap"], ["parent", "/setup"], ["parent", "/nothing-here"],
+  ["parent", "/"], ["parent", "/spin"], ["parent", "/todos"], ["parent", "/recap"], ["parent", "/setup"], ["parent", "/setup#setup-rules"], ["parent", "/setup#setup-family"], ["parent", "/setup#setup-account"], ["parent", "/nothing-here"],
   ["robin", "/"], ["robin", "/spin"], ["robin", "/todos"], ["robin", "/recap"], ["alex", "/"], ["alex", "/spin?type=bad"],
 ].filter(([w]) => !process.env.WHO || process.env.WHO.split(",").includes(w));
 // Pressed in the walkthroughs instead, because they end the family or the sign-in for everything after.
@@ -35,7 +35,7 @@ const LIST = () => {
     if (card && card !== document.querySelector("[data-testid^=card-child-]")) continue;
     const row = el.closest("li");
     let kind = name;
-    if (row) kind = name.replace(/^(Edit|Remove|Done:|Mute|Approve)\b.*/, "$1 *").replace(/^\w+day \w+ \d+: (.*)/, "day: $1");
+    if (row) kind = name.replace(/^(Edit|Remove|Mark done:|Mark given:|Mute|Approve)\b.*/, "$1 *").replace(/^\w+day \w+ \d+: (.*)/, "day: $1");
     kind = `${el.tagName}:${el.getAttribute("role") ?? ""}:${kind}`;
     seen[kind] = (seen[kind] ?? 0) + 1;
     if (row && seen[kind] > 1) continue;
@@ -56,7 +56,7 @@ const MARK = `([kind, nth]) => {
     const card = el.closest("[data-testid^=card-child-]");
     if (card && card !== document.querySelector("[data-testid^=card-child-]")) continue;
     let k = name;
-    if (el.closest("li")) k = name.replace(/^(Edit|Remove|Done:|Mute|Approve)\\b.*/, "$1 *").replace(/^\\w+day \\w+ \\d+: (.*)/, "day: $1");
+    if (el.closest("li")) k = name.replace(/^(Edit|Remove|Mark done:|Mark given:|Mute|Approve)\\b.*/, "$1 *").replace(/^\\w+day \\w+ \\d+: (.*)/, "day: $1");
     k = el.tagName + ":" + (el.getAttribute("role") ?? "") + ":" + k;
     if (k === kind && n++ === nth) { el.setAttribute("data-press", "1"); return true; }
   }

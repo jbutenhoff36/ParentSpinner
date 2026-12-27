@@ -72,7 +72,7 @@ export function InstallBanner() {
           {mode === "ios" ? "Add it to your Home Screen for full screen and notifications." : "Add it to your home screen. No app store needed."}
         </p>
       </div>
-      <Button size="sm" onClick={start} data-testid="button-install">
+      <Button variant="outline" size="sm" onClick={start} data-testid="button-install">
         <Download /> {mode === "prompt" ? "Install" : "Add"}
       </Button>
       <button

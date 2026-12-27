@@ -186,7 +186,8 @@ export function KidSignIn({ onSignedIn, onError }: { onSignedIn: (u: Me) => void
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!picked || !pin) return;
+    const need = clean.length < 6 || !kids ? "Type your kid code first." : !picked ? "Tap your name first." : !pin ? "Type your PIN first." : "";
+    if (need) return onError(need);
     setBusy(true);
     onError("");
     try {
@@ -246,7 +247,7 @@ export function KidSignIn({ onSignedIn, onError }: { onSignedIn: (u: Me) => void
           />
         </div>
       )}
-      <Button type="submit" size="lg" className="h-12" disabled={busy || !picked || !pin} data-testid="button-kid-login">
+      <Button type="submit" size="lg" className="h-12" disabled={busy} data-testid="button-kid-login">
         {busy ? <Loader2 className="animate-spin" /> : "Let's go"}
       </Button>
     </form>
@@ -332,8 +333,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
       <aside className="sticky top-0 hidden h-[100dvh] overflow-hidden bg-gradient-to-br from-[#5B3DF0] via-[#8B5CF6] to-[#EC4899] p-12 text-white lg:flex lg:flex-col">
         <div className="flex items-center gap-3 text-xl font-extrabold"><BrandMark className="h-10 w-10" /> {APP_NAME}</div>
         <div className="my-auto max-w-md">
-          <BrandMark className="mb-8 hidden h-32 w-32 shadow-2xl shadow-black/30 [@media(min-height:860px)]:block" />
-          <p className="text-5xl font-extrabold leading-[1.05] tracking-tight">Good choices get rewards. Bad choices get consequences.</p>
+          <p className="text-5xl font-extrabold leading-[1.05] tracking-tight"><span className="block">Good choices get rewards.</span> <span className="block">Bad choices get consequences.</span></p>
           <p className="mt-5 text-lg text-white/85">Turn your family's rules into wheels. Good days earn kids a spin for a reward, and misbehavior gets a fair spin for a consequence. Clear, consistent, and even a little fun.</p>
           <ul className="mt-8 space-y-3 text-white/90">
             {["Good days earn a spin on the Good wheel", "Misbehavior gets a spin on the Bad wheel", "The Big Bad wheel handles the serious stuff", "You decide who spins and approve every prize"].map((t) => (

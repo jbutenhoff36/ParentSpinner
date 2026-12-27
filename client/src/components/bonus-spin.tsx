@@ -48,7 +48,7 @@ export function BonusSpinDialog({ open, onOpenChange, kid }: { open: boolean; on
             ))}
           </div>
           <DialogFooter className="mt-2">
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={give.isPending} data-testid="button-give-bonus">
               <Sparkles /> Give bonus spin
             </Button>
@@ -99,7 +99,7 @@ export function AskBonusSpin({ className, variant = "outline", tone = "default" 
           <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); if (reason.trim()) ask.mutate(); }}>
             <Textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} rows={3} placeholder="I helped clean up after dinner without being asked" aria-label="What did you do?" data-testid="input-ask-reason" />
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
               <Button type="submit" disabled={!reason.trim() || ask.isPending} data-testid="button-send-ask">Send to my parent</Button>
             </DialogFooter>
           </form>

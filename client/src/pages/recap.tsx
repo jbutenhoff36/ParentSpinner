@@ -16,7 +16,7 @@ type Totals = {
 type Recap = {
   month: string; label: string; isCurrent: boolean; daysCounted: number;
   family: Totals & { allBadFreeDays: number };
-  kids: { id: number; name: string; avatar: string | null; totals: Totals; prizes: { text: string; count: number }[] }[];
+  kids: { id: number; name: string; avatar: string | null; totals: Totals; daysCounted: number; since: string | null; badWaiting: number; prizes: { text: string; count: number }[] }[];
   firstMonth: string; doneTrackedSince: string;
 };
 
@@ -36,11 +36,14 @@ const STATS: { key: keyof Totals; label: string; icon: typeof Gift; tone: string
   { key: "bonusSpins", label: "Bonus spins", icon: Sparkles, tone: "bg-secondary text-secondary-foreground" },
 ];
 
-function StatGrid({ totals, compact }: { totals: Totals; compact?: boolean }) {
+const dayName = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+function StatGrid({ totals, compact, badWaiting = 0 }: { totals: Totals; compact?: boolean; badWaiting?: number }) {
+  const nothing = badWaiting > 0 ? `${badWaiting === 1 ? "A Bad spin is" : `${badWaiting} Bad spins are`} waiting to be spun.` : "Nothing yet this month.";
   // One kid among several: only what happened, in one line of small labels, instead of a wall of zeros.
   if (compact) {
     const some = STATS.filter((s) => totals[s.key] > 0);
-    if (some.length === 0) return <p className="text-sm text-muted-foreground">Nothing yet this month.</p>;
+    if (some.length === 0) return <p className="text-sm text-muted-foreground">{nothing}</p>;
     return (
       <dl className="flex flex-wrap gap-1.5">
         {some.map((s) => (
@@ -56,7 +59,7 @@ function StatGrid({ totals, compact }: { totals: Totals; compact?: boolean }) {
     );
   }
   const shown = STATS.filter((s) => totals[s.key] > 0);
-  if (shown.length === 0) return <p className="text-sm text-muted-foreground">Nothing yet this month.</p>;
+  if (shown.length === 0) return <p className="text-sm text-muted-foreground">{nothing}</p>;
   return (
     <dl className="grid grid-cols-2 gap-2 md:grid-cols-4 lg:grid-cols-2">
       {shown.map((s) => (
@@ -139,7 +142,7 @@ export default function RecapPage({ me }: { me: Me }) {
               {badFree}<span className="text-2xl font-bold"> of {days} {days === 1 ? "day" : "days"}</span>
             </p>
             <p className="relative mt-2">
-              {badFree === days ? "A perfect month so far. Amazing! 🎉" : badFree >= days * 0.75 ? "Great month. Keep it going!" : recap.isCurrent ? "Every good day counts. Keep going!" : "Every good day counts. A new month is a fresh start."}
+              {badFree === days ? (recap.isCurrent ? "A perfect month so far. Amazing! 🎉" : "A perfect month. Amazing! 🎉") : badFree >= days * 0.75 ? "Great month. Keep it going!" : recap.isCurrent ? "Every good day counts. Keep going!" : "Every good day counts. A new month is a fresh start."}
             </p>
           </section>}
 
@@ -163,11 +166,11 @@ export default function RecapPage({ me }: { me: Me }) {
                     <KidAvatar name={k.name} avatar={k.avatar} className="h-11 w-11" />
                     <div className="min-w-0 flex-1">
                       <h3 className="font-bold">{k.name}</h3>
-                      <p className="text-sm text-muted-foreground">{k.totals.badFreeDays} day{k.totals.badFreeDays === 1 ? "" : "s"} with no Bad spins</p>
+                      <p className="text-sm text-muted-foreground">{k.totals.badFreeDays} of {k.daysCounted} day{k.daysCounted === 1 ? "" : "s"} with no Bad spins{k.since && k.daysCounted < days ? `, since ${dayName(k.since)}` : ""}</p>
                     </div>
                   </div>
                 )}
-                <StatGrid totals={k.totals} compact={isParent && kids.length > 1} />
+                <StatGrid totals={k.totals} compact={isParent && kids.length > 1} badWaiting={k.badWaiting} />
                 {k.totals.trades > 0 && (isParent ? kids.length === 1 : true) && (
                   <p className="mt-2 text-sm text-muted-foreground">{k.totals.prizesTraded} prizes traded in for {k.totals.trades} new spin{k.totals.trades === 1 ? "" : "s"}.</p>
                 )}

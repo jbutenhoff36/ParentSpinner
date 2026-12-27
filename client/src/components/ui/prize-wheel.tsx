@@ -22,6 +22,8 @@ interface PrizeWheelProps {
   onTick?: () => void;
   /** Accessible description of the wheel */
   ariaLabel: string;
+  /** Rests the arrow on this slice, for a prize that already landed. */
+  pointAt?: number | null;
 }
 
 const TWO_PI = Math.PI * 2;
@@ -91,7 +93,7 @@ function vibrate(pattern: number | number[]) {
  * friction is nudged a few percent so the arrow coasts to a stop inside that slice.
  */
 export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function PrizeWheel(
-  { slices, canSpin, onBlocked, onSpinStart, onSpinEnd, onWeakSwipe, onTick, ariaLabel },
+  { slices, canSpin, onBlocked, onSpinStart, onSpinEnd, onWeakSwipe, onTick, ariaLabel, pointAt = null },
   ref,
 ) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -215,8 +217,8 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
     const grow = Math.max(1, size / 380);
     const fontSize = (n > 14 ? 11 : n > 10 ? 12.5 : 14.5) * grow;
     ctx.font = labelFont(fontSize);
-    // How much room a slice has across, about halfway along its label
-    const arcRoom = 2 * r * 0.55 * Math.tan(Math.min(arc, 1.2) / 2);
+    const start = r - 12 * grow; // where labels begin, near the rim
+    const half = Math.tan(Math.min(arc, 1.2) / 2); // half a slice's width, for each px from the middle
     ctx.textBaseline = 'middle';
     const maxText = r * 0.6;
     for (let i = 0; i < n; i++) {
@@ -227,7 +229,7 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
       ctx.fillStyle = s.textColor;
       ctx.shadowColor = isLight(s.textColor) ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.55)';
       ctx.shadowBlur = 3;
-      const { lines, scale } = fitLabel(ctx, s.label, maxText, arcRoom / fontSize);
+      const { lines, scale } = fitLabel(ctx, s.label, maxText, start, half, fontSize);
       if (scale !== 1) ctx.font = labelFont(fontSize * scale);
       const lineHeight = fontSize * scale * 1.08;
       const put = (x: number) => lines.forEach((line, k) => ctx.fillText(line, x, (k - (lines.length - 1) / 2) * lineHeight));
@@ -235,10 +237,10 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
       if (screenAngle > Math.PI / 2 && screenAngle < (3 * Math.PI) / 2) {
         ctx.rotate(Math.PI);
         ctx.textAlign = 'left';
-        put(-(r - 12 * grow));
+        put(-start);
       } else {
         ctx.textAlign = 'right';
-        put(r - 12 * grow);
+        put(start);
       }
       ctx.restore();
     }
@@ -301,7 +303,7 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const { c, r } = geometry();
-    const L = r * 0.62; // tip distance from center (short enough to leave most labels readable)
+    const L = r * 0.5; // tip distance from center (short enough to leave the labels readable)
     const tail = r * 0.24;
     const head = Math.max(26, r * 0.22);
     const headW = Math.max(14, r * 0.11);
@@ -373,6 +375,14 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     return () => mo.disconnect();
   }, [paintWheel, draw]);
+
+  // A prize that already landed: rest the arrow on it, so the wheel agrees with the words beside it
+  useEffect(() => {
+    const n = latest.current.slices.length;
+    if (pointAt === null || pointAt < 0 || pointAt >= n || frameRef.current !== null) return;
+    angleRef.current = ((pointAt + 0.5) * TWO_PI) / n;
+    draw();
+  }, [pointAt, sliceKey, draw]);
 
   // Repaint once the web font has loaded so labels use it
   useEffect(() => {
@@ -608,10 +618,15 @@ export default PrizeWheel;
 
 const labelFont = (px: number) => `800 ${px}px "Plus Jakarta Sans Variable", system-ui, sans-serif`;
 
-/** Fits a label on its slice: on as few lines as keep it biggest, up to three. Only a very long one is cut. */
-function fitLabel(ctx: CanvasRenderingContext2D, label: string, max: number, room: number) {
+/**
+ * Fits a label on its slice: on as few lines as keep it biggest, up to three. Only a very long one is cut.
+ * Slices narrow toward the middle, so what counts is the room at the end of the label nearest the middle:
+ * `start` is how far out the label begins and `half` is half the slice's width for each px from the middle.
+ */
+function fitLabel(ctx: CanvasRenderingContext2D, label: string, max: number, start: number, half: number, px: number) {
   const wide = (t: string) => ctx.measureText(t).width;
-  if (wide(label) <= max) return { lines: [label], scale: 1 };
+  const fits = (w: number, lines: number) => Math.min(1, max / w, (start * half) / (lines * 0.54 * px + w * half));
+  if (!label || fits(wide(label), 1) === 1) return { lines: [label], scale: 1 };
   const words = label.split(/\s+/);
   const part = (a: number, b?: number) => words.slice(a, b).join(' ');
   const ways: string[][] = [[label]];
@@ -620,13 +635,14 @@ function fitLabel(ctx: CanvasRenderingContext2D, label: string, max: number, roo
     for (let j = i + 1; j < words.length; j++) ways.push([part(0, i), part(i, j), part(j)]);
   }
   // How big each way of breaking the label could be drawn; a tie goes to fewer lines.
-  const sizeOf = (w: string[]) => Math.min(1, max / Math.max(...w.map(wide)), w.length > 1 ? room / (w.length * 1.1) : 1) - w.length * 0.01;
+  const sizeOf = (w: string[]) => fits(Math.max(...w.map(wide)), w.length) - w.length * 0.01;
   const best = ways.reduce((a, b) => (sizeOf(b) > sizeOf(a) ? b : a));
   const scale = Math.max(0.72, sizeOf(best) + best.length * 0.01);
+  const widest = Math.min(max / scale, start / scale - (best.length * 0.54 * px) / half) + 0.5;
   const lines = best.map((line) => {
-    if (wide(line) * scale <= max) return line;
+    if (wide(line) <= widest) return line;
     let cut = line;
-    while (cut.length > 1 && wide(cut + '…') * scale > max) cut = cut.slice(0, -1);
+    while (cut.length > 1 && wide(cut + '…') > widest) cut = cut.slice(0, -1);
     return cut.trimEnd() + '…';
   });
   return { lines, scale };

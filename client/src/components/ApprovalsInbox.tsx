@@ -1,14 +1,13 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { spinRequestService } from "@/lib/spin-request-service";
-import { Check, Gift, Repeat, RotateCcw, Sparkles } from "lucide-react";
+import { Check, ChevronRight, Gift, Repeat, RotateCcw, Sparkles } from "lucide-react";
 import { useTradeRequests } from "@/components/trade-spin";
 import { apiRequest } from "@/lib/queryClient";
 import type { BonusRequest } from "@shared/schema";
 import { ago, errorMessage } from "@/lib/api";
-import { cn } from "@/lib/utils";
 
 export function usePendingApprovals(enabled: boolean) {
   return useQuery({
@@ -113,6 +112,14 @@ export default function ApprovalsInbox() {
 
   const [all, setAll] = useState(false);
   const total = requests.length + asks.length + respins.length + trades.length;
+  // A link to this part of Home (a notification, or a trade on To-dos) opens every request.
+  const [section, setSection] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!section) return;
+    const open = () => setAll(true);
+    section.addEventListener("open-section", open);
+    return () => section.removeEventListener("open-section", open);
+  }, [section]);
   if (total === 0) return null;
   const busy = approve.isPending || reject.isPending || decide.isPending || decideRespin.isPending || decideTrade.isPending;
 
@@ -160,26 +167,45 @@ export default function ApprovalsInbox() {
       </Ask>
     )),
   ];
-  // Until all are asked for: one on a phone, so the kids stay close to the top, and two side by side on wider screens.
-  const shown = all ? cards : cards.slice(0, 2);
+  const who = Array.from(new Set([...trades, ...respins, ...asks, ...requests].map((r: { childName?: string | null }) => r.childName || "Your child")));
+  const dot = (
+    <span className="relative flex h-2.5 w-2.5 shrink-0">
+      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-60 motion-reduce:hidden" />
+      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
+    </span>
+  );
+
+  // Several wait behind one line, so the kids and their Good day button stay near the top.
+  if (total > 1 && !all) {
+    return (
+      <section id="needs-ok" ref={setSection} aria-labelledby="approvals-heading" className="mb-4 animate-rise md:mb-6">
+        <button
+          type="button" aria-expanded={false} onClick={() => setAll(true)} data-testid="button-approvals-all"
+          className="surface flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          {dot}
+          <span className="min-w-0 flex-1 leading-snug">
+            <span id="approvals-heading" className="block font-bold">Needs your OK <span className="font-semibold text-muted-foreground" data-testid="badge-approvals-inline">({total})</span></span>
+            <span className="block truncate text-sm text-muted-foreground">From {who.length > 2 ? `${who.slice(0, 2).join(", ")} and ${who.length - 2} more` : who.join(" and ")}</span>
+          </span>
+          <span className="flex shrink-0 items-center text-sm font-semibold text-primary">Review <ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
+        </button>
+      </section>
+    );
+  }
 
   return (
-    <section id="needs-ok" aria-labelledby="approvals-heading" className="mb-6 animate-rise">
+    <section id="needs-ok" ref={setSection} aria-labelledby="approvals-heading" className="mb-6 animate-rise">
       <div className="mb-2 flex min-h-10 items-center gap-2">
-        <span className="relative flex h-2.5 w-2.5">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-60 motion-reduce:hidden" />
-          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
-        </span>
+        {dot}
         <h2 id="approvals-heading" className="text-lg font-bold">
           Needs your OK <span className="text-muted-foreground font-semibold" data-testid="badge-approvals-inline">({total})</span>
         </h2>
         {total > 1 && (
-          <Button variant="ghost" size="sm" className={cn("ml-auto text-primary", total === 2 && "md:hidden")} aria-expanded={all} onClick={() => setAll(!all)} data-testid="button-approvals-all">
-            {all ? "Show fewer" : `Show all ${total}`}
-          </Button>
+          <Button variant="ghost" size="sm" className="ml-auto text-primary" aria-expanded onClick={() => setAll(false)} data-testid="button-approvals-all">Hide</Button>
         )}
       </div>
-      <div className={cn("grid grid-cols-1 gap-3 md:grid-cols-2", !all && "max-md:[&>*:nth-child(n+2)]:hidden")}>{shown}</div>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{cards}</div>
     </section>
   );
 }
