@@ -270,6 +270,51 @@ test("clearing one kid's list leaves the other kid's, and what was already done"
   assert.deepEqual(await left(sam), ["Sam's chore"]);
 });
 
+test("a kid says a chore is done, and it comes off the list only when a parent agrees", async () => {
+  const f = await makeFamily(BASE, { kids: ["Robin", "Sam"] });
+  const other = await makeFamily(BASE, { kids: ["Ana"] });
+  const [robin, sam] = f.kids;
+  const add = (kid, type, text) => f.parent.ok("POST", "/api/pending", { childId: kid.id, type, text });
+  const chore = await add(robin, "bad", "Sweep the porch"), prize = await add(robin, "good", "Ice cream"), big = await add(robin, "fighting", "No screens tonight");
+  const now = async (id) => (await f.parent.ok("GET", "/api/pending")).find((x) => x.id === id);
+  const did = (c, id, what = "did-it") => c.post(`/api/pending/${id}/${what}`, {});
+
+  // Only that kid can say so, only for a chore, and never finish it alone.
+  assert.equal((await did(sam.client, chore.id)).status, 404);
+  assert.equal((await did(other.kids[0].client, chore.id)).status, 404);
+  assert.equal((await did(f.parent, chore.id)).status, 403);
+  assert.equal((await did(robin.client, prize.id)).status, 400);
+  assert.equal((await did(new Client(BASE), chore.id)).status, 401);
+  assert.equal((await did(robin.client, chore.id, "complete")).status, 403);
+  assert.equal((await did(robin.client, chore.id, "not-yet")).status, 403);
+  assert.equal((await did(f.parent, chore.id, "not-yet")).status, 409, "nothing to send back yet");
+
+  assert.deepEqual(statuses(await times(4, () => did(robin.client, chore.id))), [200, 409, 409, 409], "taps count once");
+  assert.ok((await now(chore.id)).kidDoneAt);
+  assert.equal((await now(chore.id)).completed, false, "still on the list");
+
+  assert.equal((await did(robin.client, chore.id, "did-it/undo")).status, 200);
+  assert.equal((await now(chore.id)).kidDoneAt, null);
+
+  await did(robin.client, chore.id);
+  assert.equal((await did(other.parent, chore.id, "not-yet")).status, 404);
+  assert.equal((await did(other.parent, chore.id, "complete")).status, 404);
+  await f.parent.ok("POST", `/api/pending/${chore.id}/not-yet`);
+  let c = await now(chore.id);
+  assert.ok(c.sentBackAt && !c.kidDoneAt && !c.completed);
+  await did(robin.client, chore.id);
+  c = await now(chore.id);
+  assert.ok(c.kidDoneAt && !c.sentBackAt);
+  await f.parent.ok("POST", `/api/pending/${chore.id}/complete`);
+  assert.equal((await now(chore.id)).completed, true);
+  for (const w of ["did-it", "did-it/undo"]) assert.equal((await did(robin.client, chore.id, w)).status, 409, `${w} after it's done`);
+
+  // Tapping on and off can't flood the parents with alerts.
+  let last;
+  for (let i = 0; i < 15 && last !== 429; i++) { last = (await did(robin.client, big.id)).status; if (last === 200) await did(robin.client, big.id, "did-it/undo"); }
+  assert.equal(last, 429);
+});
+
 test("landing on Mercy uses up the spin and puts nothing on the list", async () => {
   const f = await makeFamily(BASE, { kids: ["Robin"] });
   const [robin] = f.kids;
