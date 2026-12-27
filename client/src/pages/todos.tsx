@@ -81,7 +81,8 @@ export default function TodosPage({ me }: { me: Me }) {
   const kidName = (id: number) => kids.find((k) => k.id === id)?.name || "";
   const only = filter === "all" ? "" : kidName(filter);
   const waiting = mine.filter((r) => r.status === "pending");
-  const groups = (["good", "bad", "fighting"] as ConsequenceType[])
+  // A kid sees chores first: those are theirs to do, and "I did it" is there.
+  const groups = ((isParent ? ["good", "bad", "fighting"] : ["bad", "fighting", "good"]) as ConsequenceType[])
     .map((t) => ({ type: t, items: listed.filter((i) => i.type === t).sort((a, b) => (isParent ? Number(!!b.kidDoneAt) - Number(!!a.kidDoneAt) : 0)) }))
     .filter((g) => g.items.length);
 

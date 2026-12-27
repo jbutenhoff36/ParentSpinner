@@ -1658,7 +1658,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
     if (!updated) throw new HttpError(409, "Your parent already knows about this one");
     didItLimit(String(req.user!.id));
     const child = await loadChild(req.user!, p.childId);
-    void notifyParents(child.userId, `${child.name} says it's done`, `"${p.text}". Tap to answer Done or Not yet.`, "info", NEEDS_OK_URL, "requests");
+    void notifyParents(child.userId, `${child.name} says it's done`, `"${p.text}". Tap to answer Done or Not yet.`, "success", NEEDS_OK_URL, "requests");
     res.json(updated);
   }));
 

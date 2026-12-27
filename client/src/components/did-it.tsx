@@ -58,5 +58,5 @@ export function DidItNote({ item }: { item: PendingConsequence }) {
 /** One line on how things come off a kid's list. */
 export function listHint(open: PendingConsequence[]) {
   const chores = open.some((i) => i.type !== "good"), prizes = open.some((i) => i.type === "good");
-  return [chores && "Finished a chore? Tap I did it.", prizes && "Used a prize? Tell your parent."].filter(Boolean).join(" ");
+  return [chores && "Finished a chore? Tap \"I did it\".", prizes && "Used a prize? Tell your parent."].filter(Boolean).join(" ");
 }
