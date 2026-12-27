@@ -13,14 +13,14 @@ type Tip = { icon: LucideIcon; title: string; text: string };
 const PARENT_TIPS: Record<TipPage, Tip[]> = {
   home: [
     { icon: CalendarCheck, title: "Log good days", text: "Tap Good day on a kid's card. Missed one? Tap that day in their last week. Enough good days earn a spin on the Good wheel." },
-    { icon: Inbox, title: "Answer requests", text: "Kids can ask for a prize they won, another try, a bonus spin or a trade. These wait under Needs your OK." },
+    { icon: Inbox, title: "Answer requests", text: "Kids can ask for a prize, another try, a bonus spin or a trade, or say a chore is done. These wait under Needs your OK." },
     { icon: UserRound, title: "More for each kid", text: "The buttons on a kid's card give spins and fix counts. Tap More for their to-dos, starting their count over, their PIN and removing them." },
   ],
   spin: [
     { icon: WheelIcon, title: "Spin the wheels", text: "Pick a kid and a wheel: Good for a reward, Bad or Big Bad when something goes wrong. Grab the arrow and flick it. What it lands on goes on that kid's to-do list." },
   ],
   todos: [
-    { icon: ListChecks, title: "To-dos", text: "Prizes and chores from spins wait here. Tap Mark done when one is finished, or pick a kid to see just their list." },
+    { icon: ListChecks, title: "To-dos", text: "Prizes and chores from spins wait here. Tap Mark done when one is finished. When a kid taps I did it, you answer Done or Not yet." },
   ],
   setup: [
     { icon: Settings2, title: "Make it yours", text: "Invite another parent, and change what's on each wheel, how many good days earn a spin, and how trades work." },
@@ -41,7 +41,7 @@ const KID_TIPS: Partial<Record<TipPage, Tip[]>> = {
     { icon: WheelIcon, title: "Spin for a prize", text: "Grab the arrow and flick it. When it lands on a prize, ask your parent for it, or ask to spin again." },
   ],
   todos: [
-    { icon: ListChecks, title: "My list", text: "Your prizes and chores are here. Your parent marks them done. You can trade prizes you haven't used for a new spin." },
+    { icon: ListChecks, title: "My list", text: "Finished a chore? Tap I did it, and your parent checks it off. You can trade prizes you haven't used for a new spin." },
   ],
   recap: [
     { icon: BarChart3, title: "My month", text: "See how your month went: your spins and the prizes you won." },

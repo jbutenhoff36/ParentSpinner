@@ -85,6 +85,13 @@
       "when": 1797556330133,
       "tag": "0011_consent_log",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798404443508,
+      "tag": "0012_chore_did_it",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,7 @@ import { LoadingCards } from "@/components/loading-cards";
 import { PageHeader } from "@/components/app-shell";
 import { KidAvatar } from "@/components/kid-avatar";
 import { ConfirmDialog } from "@/components/kid-dialogs";
+import { DidIt, DidItNote, listHint, useAnswerClaim } from "@/components/did-it";
 import { TradeForSpin, useMyPendingTrade, useTradeRequests } from "@/components/trade-spin";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/queryClient";
@@ -69,6 +70,7 @@ export default function TodosPage({ me }: { me: Me }) {
     onError: (e) => toast({ title: "Couldn't clear it", description: errorMessage(e), variant: "destructive" }),
   });
 
+  const answer = useAnswerClaim();
   const { hidden, removeWithUndo } = useUndoRemove(async (id) => {
     await act.mutateAsync({ id, kind: "delete" });
     await qc.refetchQueries({ queryKey: ["/api/pending"] });
@@ -80,7 +82,7 @@ export default function TodosPage({ me }: { me: Me }) {
   const only = filter === "all" ? "" : kidName(filter);
   const waiting = mine.filter((r) => r.status === "pending");
   const groups = (["good", "bad", "fighting"] as ConsequenceType[])
-    .map((t) => ({ type: t, items: listed.filter((i) => i.type === t) }))
+    .map((t) => ({ type: t, items: listed.filter((i) => i.type === t).sort((a, b) => (isParent ? Number(!!b.kidDoneAt) - Number(!!a.kidDoneAt) : 0)) }))
     .filter((g) => g.items.length);
 
   return (
@@ -90,7 +92,7 @@ export default function TodosPage({ me }: { me: Me }) {
         title={isParent ? "To-dos" : "My prizes and chores"}
         action={isParent && open.length > 0 ? <Button variant="ghost" size="sm" onClick={() => setConfirmClear(true)} data-testid="button-clear-list"><span className="max-w-[9rem] truncate">{only ? `Clear ${only}'s list` : "Clear all"}</span></Button> : undefined}
       >
-        {!isParent && open.length > 0 && "Did it, or used a prize? Tell your parent and they'll check it off."}
+        {!isParent && open.length > 0 && listHint(open)}
       </PageHeader>
 
       {isParent && kids.length > 1 && (
@@ -169,16 +171,25 @@ export default function TodosPage({ me }: { me: Me }) {
                 {g.items.map((item) => {
                   const kid = kids.find((k) => k.id === item.childId);
                   return (
-                    <li key={item.id} className="flex items-center gap-3 min-h-16 py-2.5 pl-4 pr-2.5 md:py-3" data-testid={`pending-item-${item.id}`}>
+                    <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 min-h-16 py-2.5 pl-4 pr-2.5 md:py-3" data-testid={`pending-item-${item.id}`}>
                       <div className="min-w-0 flex-1">
                         <p className="font-bold leading-snug [overflow-wrap:anywhere]">{item.text}</p>
                         <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
                           {isParent && kid && <><KidAvatar name={kid.name} avatar={kid.avatar} className="h-5 w-5 text-[0.625rem] ring-0" />{kidName(item.childId)} ·</>}
                           <span>{ago(item.createdAt)}</span>
                         </p>
+                        {!isParent && <DidItNote item={item} />}
+                        {isParent && item.kidDoneAt && <p className="mt-1.5 w-fit rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success" data-testid={`text-says-done-${item.id}`}>Says it's done · {ago(item.kidDoneAt)}</p>}
                         {inTrade.has(item.id) && <p className="mt-1.5 w-fit rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground">In a trade</p>}
                       </div>
-                      {isParent && (
+                      {!isParent && <DidIt item={item} />}
+                      {isParent && item.kidDoneAt && (
+                        <div className="grid w-full grid-cols-2 gap-2 pb-1 pr-1.5 sm:w-auto sm:pb-0 sm:pr-0">
+                          <Button variant="outline" aria-label={`Not yet: ${item.text}`} onClick={() => answer.mutate({ id: item.id, yes: false })} disabled={answer.isPending} data-testid={`button-not-yet-${item.id}`}>Not yet</Button>
+                          <Button className="bg-success text-success-foreground shadow-success/30 hover:bg-success/90" aria-label={`Done: ${item.text}`} onClick={() => answer.mutate({ id: item.id, yes: true })} disabled={answer.isPending} data-testid={`button-agree-${item.id}`}><Check strokeWidth={3} aria-hidden="true" /> Done</Button>
+                        </div>
+                      )}
+                      {isParent && !item.kidDoneAt && (
                         <div className="flex shrink-0 items-center gap-1">
                           <Button variant="ghost" size="icon" className="text-muted-foreground" aria-label={`Remove ${item.text}`} title="Remove" onClick={() => removeWithUndo(item.id, item.text)}>
                             <Trash2 />
