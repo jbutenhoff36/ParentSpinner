@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, CalendarCheck, Disc3, Inbox, ListChecks, Settings2, Sparkles, UserRound, X, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarCheck, Inbox, ListChecks, Settings2, Sparkles, UserRound, X, type LucideIcon } from "lucide-react";
+import { WheelIcon } from "@/components/wheel-icon";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/queryClient";
 import type { Me } from "@/lib/api";
@@ -12,11 +13,11 @@ type Tip = { icon: LucideIcon; title: string; text: string };
 const PARENT_TIPS: Record<TipPage, Tip[]> = {
   home: [
     { icon: CalendarCheck, title: "Log good days", text: "Tap Good day on a kid's card. Missed one? Tap that day in their last week. Enough good days earn a spin on the Good wheel." },
-    { icon: Inbox, title: "Answer requests", text: "Kids can send you a prize, ask for a respin, a bonus spin or a trade. These wait under Needs your OK." },
+    { icon: Inbox, title: "Answer requests", text: "Kids can ask for a prize they won, another try, a bonus spin or a trade. These wait under Needs your OK." },
     { icon: UserRound, title: "More for each kid", text: "The buttons on a kid's card give spins and fix counts. Tap More for their to-dos, starting their count over, their PIN and removing them." },
   ],
   spin: [
-    { icon: Disc3, title: "Spin the wheels", text: "Pick a kid and a wheel: Good for a reward, Bad or Big Bad when something goes wrong. Grab the arrow and flick it. What it lands on goes on that kid's to-do list." },
+    { icon: WheelIcon, title: "Spin the wheels", text: "Pick a kid and a wheel: Good for a reward, Bad or Big Bad when something goes wrong. Grab the arrow and flick it. What it lands on goes on that kid's to-do list." },
   ],
   todos: [
     { icon: ListChecks, title: "To-dos", text: "Prizes and chores from spins wait here. Tap Done when one is finished, or pick a kid to see just their list." },
@@ -37,7 +38,7 @@ const KID_TIPS: Partial<Record<TipPage, Tip[]>> = {
     { icon: Sparkles, title: "Ask for more", text: "Did something great? Tap Ask for a bonus spin and tell your parent what you did." },
   ],
   spin: [
-    { icon: Disc3, title: "Spin for a prize", text: "Grab the arrow and flick it. Your prize is locked in. Send it to your parent, or ask for a respin." },
+    { icon: WheelIcon, title: "Spin for a prize", text: "Grab the arrow and flick it. When it lands on a prize, ask your parent for it, or ask to spin again." },
   ],
   todos: [
     { icon: ListChecks, title: "My list", text: "Your prizes and chores are here. Your parent marks them done. You can trade prizes you haven't used for a new spin." },
@@ -102,20 +103,20 @@ export function PageTips({ me }: { me: Me }) {
       aria-labelledby="page-tip-title"
       aria-live="polite"
       data-testid="card-page-tip"
-      className="fixed inset-x-3 bottom-[calc(var(--tabs)+0.75rem)] z-40 mx-auto max-w-md rounded-2xl border border-border bg-card p-4 shadow-xl md:bottom-6"
+      className="mb-4 rounded-2xl border border-primary/40 bg-secondary p-4 md:mb-6"
     >
       <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-card text-primary">
           <Icon className="h-5 w-5" />
         </div>
         <div className="min-w-0 flex-1">
           <p id="page-tip-title" className="font-bold">{tip.title}</p>
-          <p className="mt-0.5 text-sm text-muted-foreground">{tip.text}</p>
+          <p className="mt-0.5 max-w-prose text-sm">{tip.text}</p>
         </div>
         <button
           type="button"
           aria-label="Close tips"
-          className="-mr-2 -mt-2 flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+          className="-mr-2 -mt-2 flex h-10 w-10 items-center justify-center rounded-full hover:bg-card"
           onClick={() => change.mutate({ page })}
           data-testid="button-tip-close"
         >
@@ -123,10 +124,10 @@ export function PageTips({ me }: { me: Me }) {
         </button>
       </div>
       <div className="mt-3 flex items-center gap-2">
-        <button type="button" className="-ml-2 h-9 rounded-full px-2 text-sm font-semibold text-muted-foreground underline" onClick={() => change.mutate({ page, off: true })} data-testid="button-tips-off">
+        <button type="button" className="-ml-2 h-9 rounded-full px-2 text-sm font-semibold underline" onClick={() => change.mutate({ page, off: true })} data-testid="button-tips-off">
           Turn off tips
         </button>
-        {list.length > 1 && <span className="ml-auto text-xs text-muted-foreground">Tip {at + 1} of {list.length}</span>}
+        {list.length > 1 && <span className="ml-auto text-xs">Tip {at + 1} of {list.length}</span>}
         <Button size="sm" className={list.length > 1 ? "" : "ml-auto"} onClick={() => (last ? change.mutate({ page }) : setI(at + 1))} data-testid="button-tip-next">
           {last ? "Got it" : "Next"}
         </Button>

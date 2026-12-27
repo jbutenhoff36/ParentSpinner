@@ -15,6 +15,15 @@ export function useMobileKeyboard() {
       timer = setTimeout(() => typing()?.scrollIntoView({ block: "center", inline: "nearest" }), wait);
     };
     const focused = () => show(300);
+    // Tells the page the keyboard is up, so the tab bar steps aside (index.css). Turning the phone starts over.
+    let tallest = window.innerHeight;
+    let width = window.innerWidth;
+    const mark = () => {
+      const now = window.visualViewport?.height ?? window.innerHeight;
+      if (window.innerWidth !== width) [width, tallest] = [window.innerWidth, now];
+      tallest = Math.max(tallest, now);
+      document.documentElement.toggleAttribute("data-keyboard", !!typing() && now < tallest - 140);
+    };
     // The page gets shorter as the keyboard slides up, sometimes in many small steps, so this waits for the last one.
     // Getting taller again is the keyboard or the address bar going away, and needs nothing.
     let height = window.visualViewport?.height ?? window.innerHeight;
@@ -22,13 +31,18 @@ export function useMobileKeyboard() {
       const now = window.visualViewport?.height ?? window.innerHeight;
       if (now < height) show(100);
       height = now;
+      mark();
     };
+    const left = () => setTimeout(mark, 50);
     document.addEventListener("focusin", focused);
+    document.addEventListener("focusout", left);
     window.addEventListener("resize", resized);
     window.visualViewport?.addEventListener("resize", resized);
     return () => {
       clearTimeout(timer);
+      document.documentElement.removeAttribute("data-keyboard");
       document.removeEventListener("focusin", focused);
+      document.removeEventListener("focusout", left);
       window.removeEventListener("resize", resized);
       window.visualViewport?.removeEventListener("resize", resized);
     };

@@ -1699,7 +1699,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
       // Every spin is a fresh random pick, and a kid's result locks in when the wheel
       // stops: they send it to a parent, or ask a parent for a respin. No re-rolling.
       if (user.role === "child" && (await storage.getLockedGoodSpin(child.id, user.id, tx))) {
-        throw new HttpError(409, "Your last spin is locked in. Send it to your parent, or ask for a respin.");
+        throw new HttpError(409, "You already won a prize. Ask your parent for it, or ask to spin again.");
       }
       return storage.createSpin({
         id: nanoid(21),

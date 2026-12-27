@@ -36,7 +36,7 @@ async function home(kids = ["Robin", "Sam"]) {
 const kidOf = async (f, i = 0) => (await f.parent.ok("GET", "/api/children")).find((c) => c.id === f.kids[i].id);
 const listOf = async (f, i = 0) => (await f.parent.ok("GET", `/api/children/${f.kids[i].id}/pending`)).filter((x) => !x.completed);
 const until = async (fn, what) => { for (let i = 0; i < 50; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 200)); } throw new Error(`never happened: ${what}`); };
-const spinNow = async (p) => { await p.locator("[data-testid=button-spin]:visible,[data-testid=button-spin-mobile]:visible").first().click(); await p.t("text-spin-result").waitFor({ timeout: 20_000 }); return (await p.t("text-spin-result").textContent()).trim(); };
+const spinNow = async (p) => { await p.locator("[data-testid=button-spin]:visible,[data-testid=button-spin-mobile]:visible,[data-testid=button-spin-inline]:visible").first().click(); await p.t("text-spin-result").waitFor({ timeout: 20_000 }); return (await p.t("text-spin-result").textContent()).trim(); };
 const more = async (p, id, item) => { await p.t(`button-kid-menu-${id}`).click(); await p.getByRole("menuitem", { name: item }).click(); };
 
 const JOBS = {
@@ -76,9 +76,9 @@ const JOBS = {
     await p.getByRole("heading", { name: "Add your kids" }).waitFor();
     await p.t("button-guide-next").click();
     await p.b("Fewer days").click();
-    await p.t("button-save-goal").click();
-    await p.sees(/now earns a spin/);
     await p.t("button-guide-next").click();
+    await p.sees(/now earns a spin/);
+    await p.getByRole("heading", { name: "Make the wheels yours" }).waitFor();
     await p.t("button-guide-next").click();
     await p.t("button-guide-back").click();
     await p.getByRole("heading", { name: "Make the wheels yours" }).waitFor();
@@ -111,7 +111,7 @@ const JOBS = {
     await p.waitForTimeout(800);
     await p.lacks("Hi Riley!");
     await p.goto(base + "/login");
-    if (!(await p.t("input-kid-family-code").isVisible().catch(() => false))) await p.t("button-kid-signin").click();
+    if (!(await p.t("input-kid-family-code").isVisible().catch(() => false))) await p.t("role-child").click();
     await p.t("input-kid-family-code").fill(f.me.joinCode);
     await p.t(`kid-signin-${added.id}`).click();
     await p.t("input-kid-signin-pin").fill("9999");

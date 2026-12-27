@@ -582,7 +582,7 @@ export const PrizeWheel = forwardRef<PrizeWheelHandle, PrizeWheelProps>(function
   };
 
   return (
-    <div ref={wrapRef} className="relative w-full max-w-[clamp(200px,calc(100dvh-var(--header)-var(--tabs)-300px),400px)] mx-auto select-none md:max-w-[min(560px,calc(100dvh-240px))] xl:max-w-[min(720px,calc(100dvh-220px))]">
+    <div ref={wrapRef} className="relative w-full max-w-[clamp(200px,calc(100dvh-var(--header)-var(--tabs)-300px),400px)] mx-auto select-none short:max-w-[clamp(288px,calc(100dvh-var(--header)-var(--tabs)-200px),400px)] md:max-w-[clamp(360px,calc(100dvh-var(--header)-400px),600px)] lg:max-w-[min(560px,calc(100dvh-240px))] xl:max-w-[min(720px,calc(100dvh-220px))]">
       <canvas
         ref={canvasRef}
         role="img"
@@ -608,19 +608,21 @@ export default PrizeWheel;
 
 const labelFont = (px: number) => `800 ${px}px "Plus Jakarta Sans Variable", system-ui, sans-serif`;
 
-/** Fits a label on its slice: one line, then two, then a little smaller. Only a very long one is cut. */
+/** Fits a label on its slice: on as few lines as keep it biggest, up to three. Only a very long one is cut. */
 function fitLabel(ctx: CanvasRenderingContext2D, label: string, max: number, room: number) {
   const wide = (t: string) => ctx.measureText(t).width;
   if (wide(label) <= max) return { lines: [label], scale: 1 };
   const words = label.split(/\s+/);
-  let best: string[] = [label];
-  if (room >= 1.9) {
-    for (let k = 1; k < words.length; k++) {
-      const pair = [words.slice(0, k).join(' '), words.slice(k).join(' ')];
-      if (Math.max(...pair.map(wide)) < Math.max(...best.map(wide))) best = pair;
-    }
+  const part = (a: number, b?: number) => words.slice(a, b).join(' ');
+  const ways: string[][] = [[label]];
+  for (let i = 1; i < words.length; i++) {
+    ways.push([part(0, i), part(i)]);
+    for (let j = i + 1; j < words.length; j++) ways.push([part(0, i), part(i, j), part(j)]);
   }
-  const scale = Math.max(0.82, Math.min(1, max / Math.max(...best.map(wide)), best.length > 1 ? room / 2.2 : 1));
+  // How big each way of breaking the label could be drawn; a tie goes to fewer lines.
+  const sizeOf = (w: string[]) => Math.min(1, max / Math.max(...w.map(wide)), w.length > 1 ? room / (w.length * 1.1) : 1) - w.length * 0.01;
+  const best = ways.reduce((a, b) => (sizeOf(b) > sizeOf(a) ? b : a));
+  const scale = Math.max(0.72, sizeOf(best) + best.length * 0.01);
   const lines = best.map((line) => {
     if (wide(line) * scale <= max) return line;
     let cut = line;

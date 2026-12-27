@@ -16,9 +16,9 @@ import { cn } from "@/lib/utils";
 export type Role = "parent" | "child";
 
 export function RolePicker({ role, onChange }: { role: Role; onChange: (r: Role) => void }) {
-  const opts: { value: Role; title: string; sub: string; icon: typeof Users }[] = [
-    { value: "parent", title: "I'm a parent", sub: "Or grandparent, guardian", icon: Users },
-    { value: "child", title: "I'm a kid", sub: "Join with a code", icon: Smile },
+  const opts: { value: Role; title: string; icon: typeof Users }[] = [
+    { value: "parent", title: "I'm a parent", icon: Users },
+    { value: "child", title: "I'm a kid", icon: Smile },
   ];
   return (
     <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Account type" onKeyDown={choiceKeys}>
@@ -27,16 +27,13 @@ export function RolePicker({ role, onChange }: { role: Role; onChange: (r: Role)
           key={o.value} type="button" role="radio" aria-checked={role === o.value} tabIndex={role === o.value ? 0 : -1} onClick={() => onChange(o.value)}
           data-testid={`role-${o.value}`}
           className={cn(
-            "relative flex flex-col items-start gap-2 rounded-2xl border-2 p-4 text-left transition-colors",
+            "flex min-h-14 items-center gap-2 rounded-2xl border-2 px-3 text-left transition-colors",
             role === o.value ? "border-primary bg-secondary" : "border-border bg-card hover:bg-muted",
           )}
         >
           <o.icon className={cn("h-6 w-6", role === o.value ? "text-primary" : "text-muted-foreground")} aria-hidden="true" />
-          <span>
-            <span className="block font-bold">{o.title}</span>
-            <span className="block text-xs text-muted-foreground">{o.sub}</span>
-          </span>
-          {role === o.value && <Check className="absolute right-3 top-3 h-4 w-4 text-primary" aria-hidden="true" />}
+          <span className="min-w-0 flex-1 whitespace-nowrap font-bold">{o.title}</span>
+          {role === o.value && <Check className="h-4 w-4 shrink-0 text-primary max-[359px]:hidden" aria-hidden="true" />}
         </button>
       ))}
     </div>
@@ -89,7 +86,7 @@ export function KidJoinFields({ onChange, onSignIn, initialCode = "" }: { onChan
 
   return (
     <div className="grid gap-4">
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="parent-code">Kid code</Label>
         <Input
           id="parent-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8}
@@ -139,7 +136,7 @@ export function rememberFamilyCode(code: string) {
     /* storage blocked */
   }
 }
-function savedFamilyCode() {
+export function savedFamilyCode() {
   try {
     return localStorage.getItem(FAMILY_CODE_KEY) || "";
   } catch {
@@ -206,7 +203,7 @@ export function KidSignIn({ onSignedIn, onError }: { onSignedIn: (u: Me) => void
 
   return (
     <form className="grid gap-4" onSubmit={submit}>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="kid-family-code">Kid code</Label>
         <Input
           id="kid-family-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8}
@@ -241,7 +238,7 @@ export function KidSignIn({ onSignedIn, onError }: { onSignedIn: (u: Me) => void
         </div>
       )}
       {picked && (
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="kid-pin">Your PIN</Label>
           <PasswordInput
             what="PIN" id="kid-pin" inputMode="numeric" autoComplete="current-password" autoFocus value={pin}
@@ -295,7 +292,7 @@ export function ParentJoinFields({ onChange, initialCode = "" }: { onChange: (v:
   const tab = (m: "new" | "join", label: string) => (
     <button
       type="button" role="radio" aria-checked={mode === m} tabIndex={mode === m ? 0 : -1} onClick={() => setMode(m)} data-testid={`parent-mode-${m}`}
-      className={cn("flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors", mode === m ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground")}
+      className={cn("flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors", mode === m ? "seg-on" : "text-muted-foreground hover:text-foreground")}
     >
       {label}
     </button>
@@ -308,7 +305,7 @@ export function ParentJoinFields({ onChange, initialCode = "" }: { onChange: (v:
         {tab("join", "Join a family")}
       </div>
       {mode === "join" && (
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="guardian-code">Parent invite code</Label>
           <Input
             id="guardian-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={9}
@@ -335,6 +332,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
       <aside className="sticky top-0 hidden h-[100dvh] overflow-hidden bg-gradient-to-br from-[#5B3DF0] via-[#8B5CF6] to-[#EC4899] p-12 text-white lg:flex lg:flex-col">
         <div className="flex items-center gap-3 text-xl font-extrabold"><BrandMark className="h-10 w-10" /> {APP_NAME}</div>
         <div className="my-auto max-w-md">
+          <BrandMark className="mb-8 hidden h-32 w-32 shadow-2xl shadow-black/30 [@media(min-height:860px)]:block" />
           <p className="text-5xl font-extrabold leading-[1.05] tracking-tight">Good choices get rewards. Bad choices get consequences.</p>
           <p className="mt-5 text-lg text-white/85">Turn your family's rules into wheels. Good days earn kids a spin for a reward, and misbehavior gets a fair spin for a consequence. Clear, consistent, and even a little fun.</p>
           <ul className="mt-8 space-y-3 text-white/90">
@@ -343,7 +341,6 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
             ))}
           </ul>
         </div>
-        <BrandMark className="absolute -bottom-24 -right-24 hidden h-96 w-96 opacity-20 [@media(min-height:960px)]:block" />
       </aside>
       <main className="screen relative flex flex-col items-center px-5 lg:justify-center">
         <ThemeToggle compact className="absolute right-4 top-4 hidden w-auto lg:flex" />

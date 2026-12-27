@@ -38,7 +38,7 @@ export function BonusSpinDialog({ open, onOpenChange, kid }: { open: boolean; on
           <DialogDescription>For something exceptional, or a deal you made. It adds one Good wheel spin right away, on top of good days.</DialogDescription>
         </DialogHeader>
         <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); give.mutate(); }}>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="bonus-reason">What for? <span className="font-normal text-muted-foreground">(optional, {kid.name} will see it)</span></Label>
             <Input id="bonus-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="e.g. Cleaned the garage" data-testid="input-bonus-reason" />
           </div>

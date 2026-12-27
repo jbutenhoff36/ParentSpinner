@@ -54,7 +54,7 @@ export function ForgotPage() {
       <p className="mt-1 text-muted-foreground">We'll email you a link to choose a new one.</p>
       {ask.isError && <Problem>{errorMessage(ask.error)}</Problem>}
       <form className="mt-6 grid gap-4" onSubmit={(e) => { e.preventDefault(); ask.mutate(); }}>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="forgot-email">Your email</Label>
           <Input id="forgot-email" type="email" required autoComplete="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
@@ -126,7 +126,7 @@ export function ResetPage() {
       <form className="mt-6 grid gap-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         {/* Lets the phone's password manager update the right login. */}
         <input type="text" name="username" autoComplete="username" value={link.data.username} readOnly hidden />
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="reset-password">New password</Label>
           <PasswordInput id="reset-password" what="new password" autoComplete="new-password" aria-describedby="reset-help" value={password} onChange={(e) => setPassword(e.target.value)} />
           <p id="reset-help" className="text-xs text-muted-foreground">At least 8 characters.</p>

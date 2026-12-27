@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { useSearch } from "wouter";
+import { Link, useSearch } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Gift, Brush, Flame, PartyPopper, Hourglass, Trash2 } from "lucide-react";
 import type { PendingConsequence, SpinRequest } from "@shared/schema";
+import { LoadingCards } from "@/components/loading-cards";
 import { PageHeader } from "@/components/app-shell";
 import { KidAvatar } from "@/components/kid-avatar";
 import { ConfirmDialog } from "@/components/kid-dialogs";
@@ -22,8 +23,7 @@ const TONE: Record<string, string> = {
   bad: "bg-chore-soft text-sky-700 dark:text-sky-300",
   fighting: "bg-fight-soft text-rose-700 dark:text-rose-300",
 };
-const HEADING: Record<string, string> = { good: "Good: prizes to give", bad: "Bad: to do", fighting: "Big Bad: to do" };
-const KID_HEADING: Record<string, string> = { good: "My prizes", bad: "Bad: to do", fighting: "Big Bad: to do" };
+const HEADING: Record<string, string> = { good: "Prizes", bad: "From the Bad wheel", fighting: "From the Big Bad wheel" };
 
 export default function TodosPage({ me }: { me: Me }) {
   const isParent = me.role === "parent";
@@ -80,12 +80,14 @@ export default function TodosPage({ me }: { me: Me }) {
     .filter((g) => g.items.length);
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div>
       <PageHeader
         eyebrow={isParent ? "Earned from spins" : "Your list"}
         title={isParent ? "To-dos" : "My prizes and chores"}
         action={isParent && open.length > 0 ? <Button variant="ghost" size="sm" onClick={() => setConfirmClear(true)}>Clear all</Button> : undefined}
-      />
+      >
+        {!isParent && open.length > 0 && "Did it, or used a prize? Tell your parent and they'll check it off."}
+      </PageHeader>
 
       {isParent && kids.length > 1 && (
         <div className="mb-4 flex flex-wrap gap-2" role="radiogroup" aria-label="Show to-dos for" onKeyDown={choiceKeys}>
@@ -125,7 +127,7 @@ export default function TodosPage({ me }: { me: Me }) {
       {!isParent && <TradeForSpin className="mb-6 h-auto min-h-12 w-full whitespace-normal py-3" />}
 
       {isLoading ? (
-        <div className="space-y-3">{[0, 1, 2].map((i) => <div key={i} className="surface h-20 animate-pulse" />)}</div>
+        <LoadingCards count={2} rows={1} className="space-y-3" />
       ) : isError && items.length === 0 ? (
         <LoadError onRetry={() => void refetch()} retrying={isFetching} />
       ) : open.length === 0 ? (
@@ -139,34 +141,38 @@ export default function TodosPage({ me }: { me: Me }) {
           </p>
         </div>
       ) : (
-        <div className="space-y-5 md:space-y-6" data-testid="pending-list">
-          {groups.map((g) => (
-            <section key={g.type}>
-              <h2 className="eyebrow mb-2">{(isParent ? HEADING : KID_HEADING)[g.type]} · {g.items.length}</h2>
+        <div className={cn("grid items-start gap-5 md:gap-6", groups.length > 1 && "lg:grid-cols-2")} data-testid="pending-list">
+          {groups.map((g) => {
+            const GroupIcon = ICON[g.type];
+            return (
+            <section key={g.type} className="min-w-0">
+              <h2 className="mb-2 flex items-center gap-2 font-bold">
+                <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg", TONE[g.type])}><GroupIcon className="h-4 w-4" aria-hidden="true" /></span>
+                {HEADING[g.type]} <span className="font-semibold text-muted-foreground"><span className="sr-only">, </span>{g.items.length}</span>
+              </h2>
               <ul className="surface divide-y">
                 {g.items.map((item) => {
-                  const Icon = ICON[item.type] || Gift;
                   const kid = kids.find((k) => k.id === item.childId);
                   return (
-                    <li key={item.id} className="flex items-center gap-3 py-2.5 pl-3.5 pr-2.5 md:py-3 md:pl-4" data-testid={`pending-item-${item.id}`}>
-                      <span className={cn("h-10 w-10 shrink-0 items-center justify-center rounded-xl", TONE[item.type], isParent ? "hidden sm:flex" : "flex")}>
-                        <Icon className="h-5 w-5" aria-hidden="true" />
-                      </span>
+                    <li key={item.id} className="flex items-center gap-3 min-h-16 py-2.5 pl-4 pr-2.5 md:py-3" data-testid={`pending-item-${item.id}`}>
                       <div className="min-w-0 flex-1">
                         <p className="font-bold leading-snug [overflow-wrap:anywhere]">{item.text}</p>
                         <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
                           {isParent && kid && <><KidAvatar name={kid.name} avatar={kid.avatar} className="h-5 w-5 text-[0.625rem] ring-0" />{kidName(item.childId)} ·</>}
                           <span>{ago(item.createdAt)}</span>
-                          {inTrade.has(item.id) && <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-secondary-foreground">In a trade</span>}
                         </p>
+                        {inTrade.has(item.id) && <p className="mt-1.5 w-fit rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground">{isParent ? `${kid?.name ?? "Your kid"} wants to trade this` : "In a trade"}</p>}
                       </div>
-                      {isParent && (
+                      {isParent && inTrade.has(item.id) && (
+                        <Button asChild variant="outline"><Link href="/" aria-label={`Answer the trade for ${item.text}`}>Answer</Link></Button>
+                      )}
+                      {isParent && !inTrade.has(item.id) && (
                         <div className="flex shrink-0 items-center gap-1">
                           <Button variant="ghost" size="icon" className="text-muted-foreground" aria-label={`Remove ${item.text}`} title="Remove" onClick={() => removeWithUndo(item.id, item.text)}>
                             <Trash2 />
                           </Button>
-                          <Button aria-label={`Done: ${item.text}`} className="bg-success px-4 text-success-foreground shadow-success/30 hover:bg-success/90" onClick={() => act.mutate({ id: item.id, kind: "complete" })} disabled={act.isPending} data-testid={`button-complete-${item.id}`}>
-                            <Check strokeWidth={3} /> Done
+                          <Button aria-label={`${item.type === "good" ? "Given" : "Done"}: ${item.text}`} className="bg-success px-4 text-success-foreground shadow-success/30 hover:bg-success/90" onClick={() => act.mutate({ id: item.id, kind: "complete" })} disabled={act.isPending} data-testid={`button-complete-${item.id}`}>
+                            <Check strokeWidth={3} /> {item.type === "good" ? "Given" : "Done"}
                           </Button>
                         </div>
                       )}
@@ -175,7 +181,8 @@ export default function TodosPage({ me }: { me: Me }) {
                 })}
               </ul>
             </section>
-          ))}
+            );
+          })}
         </div>
       )}
 

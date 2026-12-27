@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Gift, Brush, Flame, CalendarCheck, Check, Repeat2, Sparkles, Sun } from "lucide-react";
 import { PageHeader } from "@/components/app-shell";
 import { KidAvatar } from "@/components/kid-avatar";
+import { LoadingCards } from "@/components/loading-cards";
 import { LoadError } from "@/components/load-error";
 import { Button } from "@/components/ui/button";
 import type { Me } from "@/lib/api";
@@ -54,17 +55,19 @@ function StatGrid({ totals, compact }: { totals: Totals; compact?: boolean }) {
       </dl>
     );
   }
+  const shown = STATS.filter((s) => totals[s.key] > 0);
+  if (shown.length === 0) return <p className="text-sm text-muted-foreground">Nothing yet this month.</p>;
   return (
-    <dl className="grid grid-cols-2 gap-2 md:grid-cols-4">
-      {STATS.map((s) => (
+    <dl className="grid grid-cols-2 gap-2 md:grid-cols-4 lg:grid-cols-2">
+      {shown.map((s) => (
         <div key={s.key} className="relative flex min-h-16 min-w-0 flex-col-reverse justify-end rounded-2xl border bg-card py-3 pl-14 pr-2" data-testid={`stat-${s.key}`}>
           <dt className="mt-1 text-xs text-muted-foreground">
             <span className={cn("absolute left-2.5 top-3 flex h-10 w-10 items-center justify-center rounded-xl", s.tone)}>
               <s.icon className="h-5 w-5" aria-hidden="true" />
             </span>
-            {s.label}
+            {totals[s.key] === 1 ? s.label.replace(/s$/, "") : s.label}
           </dt>
-          <dd className={cn("text-2xl font-extrabold tabular-nums leading-none", !totals[s.key] && "text-muted-foreground")}>{totals[s.key]}</dd>
+          <dd className={cn("text-2xl font-extrabold tabular-nums leading-none")}>{totals[s.key]}</dd>
         </div>
       ))}
     </dl>
@@ -84,7 +87,7 @@ export default function RecapPage({ me }: { me: Me }) {
 
   if (isError && !recap) {
     return (
-      <div className="mx-auto max-w-3xl">
+      <div>
         <LoadError onRetry={() => void refetch()} retrying={isFetching} />
       </div>
     );
@@ -92,10 +95,7 @@ export default function RecapPage({ me }: { me: Me }) {
 
   if (isLoading || !recap) {
     return (
-      <div className="mx-auto max-w-3xl space-y-4">
-        <div className="surface h-24 animate-pulse" />
-        <div className="surface h-64 animate-pulse" />
-      </div>
+      <LoadingCards count={2} rows={2} className="space-y-4" />
     );
   }
 
@@ -107,7 +107,7 @@ export default function RecapPage({ me }: { me: Me }) {
   const badFree = isParent ? family.allBadFreeDays : kid?.totals.badFreeDays ?? 0;
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div>
       <PageHeader
         eyebrow={recap.isCurrent ? "Monthly recap · so far" : "Monthly recap"}
         title={recap.label}
@@ -129,17 +129,18 @@ export default function RecapPage({ me }: { me: Me }) {
           {isParent ? <>Add a kid on <Link href="/" className="font-semibold text-primary">Home</Link> and their month shows up here.</> : "Your profile isn't linked yet."}
         </div>
       ) : (
-        <div className="space-y-6">
-          <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-700 via-teal-700 to-sky-700 p-5 text-white shadow-xl shadow-emerald-500/20" data-testid="recap-hero">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+          <div className="min-w-0 space-y-6">
+          {days > 0 && <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-700 via-teal-700 to-sky-700 p-5 text-white shadow-xl shadow-emerald-500/20" data-testid="recap-hero">
             <Sun className="absolute -right-6 -top-6 h-36 w-36 text-white/10" aria-hidden="true" />
             <p className="relative text-sm font-semibold ">{isParent && kids.length > 1 ? "Days nobody got a Bad spin" : "Days with no Bad spins"}</p>
             <p className="relative mt-1 text-5xl font-extrabold tabular-nums" data-testid="text-bad-free-days">
               {badFree}<span className="text-2xl font-bold"> of {days} {days === 1 ? "day" : "days"}</span>
             </p>
             <p className="relative mt-2">
-              {days === 0 ? "No days were counted this month." : badFree === days ? "A perfect month so far. Amazing! 🎉" : badFree >= days * 0.75 ? "Great month. Keep it going!" : recap.isCurrent ? "Every good day counts. Keep going!" : "Every good day counts. A new month is a fresh start."}
+              {badFree === days ? "A perfect month so far. Amazing! 🎉" : badFree >= days * 0.75 ? "Great month. Keep it going!" : recap.isCurrent ? "Every good day counts. Keep going!" : "Every good day counts. A new month is a fresh start."}
             </p>
-          </section>
+          </section>}
 
           {isParent && kids.length > 1 && (
             <section aria-labelledby="family-heading">
@@ -150,6 +151,7 @@ export default function RecapPage({ me }: { me: Me }) {
               )}
             </section>
           )}
+          </div>
 
           <section aria-label={isParent ? undefined : "My month"} aria-labelledby={isParent ? "kids-recap-heading" : undefined} className="space-y-4">
             {isParent && <h2 id="kids-recap-heading" className="text-lg font-bold">{kids.length > 1 ? "Each kid" : kids[0].name}</h2>}
@@ -187,7 +189,7 @@ export default function RecapPage({ me }: { me: Me }) {
           </section>
 
           {oldMonth && (
-            <p className="text-center text-xs text-muted-foreground">
+            <p className="text-center text-xs text-muted-foreground lg:col-span-2">
               Prizes used and chores done are counted from {new Date(`${recap.doneTrackedSince}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} on.
             </p>
           )}
