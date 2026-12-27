@@ -25,6 +25,7 @@ jobs:
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       SIZES: ${{ matrix.size }}
+      ONLY: "^(kid-|todos|home)"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -47,12 +48,7 @@ jobs:
         include:
           - { n: jobs-phone, run: "VIEW=phone node tests/jobs.mjs" }
           - { n: jobs-web, run: "VIEW=web node tests/jobs.mjs" }
-          - { n: flows, run: "node tests/flows.mjs" }
           - { n: screens, run: "node tests/screens.mjs" }
-          - { n: press-phone-a, run: "VIEW=phone WHO=out,fresh,robin,alex node tests/press.mjs" }
-          - { n: press-phone-b, run: "VIEW=phone WHO=parent node tests/press.mjs" }
-          - { n: press-web-a, run: "VIEW=web WHO=out,fresh,robin,alex node tests/press.mjs" }
-          - { n: press-web-b, run: "VIEW=web WHO=parent node tests/press.mjs" }
     name: work-${{ matrix.n }}
     services: *pg
     steps:

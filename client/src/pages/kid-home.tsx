@@ -56,7 +56,8 @@ export default function KidHome(_props: { me: Me }) {
   const waiting = mine.filter((r) => r.status === "pending" && r.type === "good").length;
   const spins = Math.max(0, kid.earnedSpins - waiting);
   const left = goal - kid.goodDayCount;
-  const open = items.filter((i) => !i.completed);
+  // Chores first, the same as on My list.
+  const open = items.filter((i) => !i.completed).sort((a, b) => Number(a.type === "good") - Number(b.type === "good"));
 
   return (
     <div className="grid grid-cols-1 items-start gap-4 md:gap-6 lg:grid-cols-2">
