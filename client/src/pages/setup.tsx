@@ -72,17 +72,17 @@ export default function SetupPage({ me }: { me: Me }) {
           ))}
         </nav>
         <div ref={parts}>
-          <div id="setup-wheels" data-part hidden={part !== "setup-wheels"} tabIndex={-1} className="outline-none"><WheelsEditor /></div>
-          <div id="setup-rules" data-part hidden={part !== "setup-rules"} tabIndex={-1} className="space-y-4 outline-none md:space-y-6">
+          <div id="setup-wheels" data-part hidden={part !== "setup-wheels"} tabIndex={-1} className="scroll-mt-[60vh] outline-none"><WheelsEditor /></div>
+          <div id="setup-rules" data-part hidden={part !== "setup-rules"} tabIndex={-1} className="scroll-mt-[60vh] space-y-4 outline-none md:space-y-6">
             <GoalCard />
             <TradeCard />
             <FamilyGoalCard />
           </div>
-          <div id="setup-family" data-part hidden={part !== "setup-family"} tabIndex={-1} className="space-y-4 outline-none md:space-y-6">
+          <div id="setup-family" data-part hidden={part !== "setup-family"} tabIndex={-1} className="scroll-mt-[60vh] space-y-4 outline-none md:space-y-6">
             <InviteCard me={me} />
             <FamilyCard />
           </div>
-          <div id="setup-account" data-part hidden={part !== "setup-account"} tabIndex={-1} className="outline-none"><AccountCard me={me} /></div>
+          <div id="setup-account" data-part hidden={part !== "setup-account"} tabIndex={-1} className="scroll-mt-[60vh] outline-none"><AccountCard me={me} /></div>
         </div>
       </div>
     </div>

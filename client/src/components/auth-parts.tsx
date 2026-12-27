@@ -333,7 +333,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
       <aside className="sticky top-0 hidden h-[100dvh] overflow-hidden bg-gradient-to-br from-[#5B3DF0] via-[#8B5CF6] to-[#EC4899] p-12 text-white lg:flex lg:flex-col">
         <div className="flex items-center gap-3 text-xl font-extrabold"><BrandMark className="h-10 w-10" /> {APP_NAME}</div>
         <div className="my-auto max-w-md">
-          <p className="text-5xl font-extrabold leading-[1.05] tracking-tight"><span className="block">Good choices get rewards.</span> <span className="block">Bad choices get consequences.</span></p>
+          <p className="text-4xl font-extrabold leading-[1.1] tracking-tight xl:text-[2.5rem]"><span className="block">Good choices get rewards.</span> <span className="block">Bad choices get consequences.</span></p>
           <p className="mt-5 text-lg text-white/85">Turn your family's rules into wheels. Good days earn kids a spin for a reward, and misbehavior gets a fair spin for a consequence. Clear, consistent, and even a little fun.</p>
           <ul className="mt-8 space-y-3 text-white/90">
             {["Good days earn a spin on the Good wheel", "Misbehavior gets a spin on the Bad wheel", "The Big Bad wheel handles the serious stuff", "You decide who spins and approve every prize"].map((t) => (

@@ -5,16 +5,16 @@ import { makeFamily, PARENT_PASSWORD } from "./client.mjs";
 
 export async function families(base) {
   const fam = await demoFamily(base);
-  const fresh = await makeFamily(base, { kids: [] });
-  const quiet = await makeFamily(base, { kids: ["Jamie"] });
+  const fresh = await makeFamily(base, { username: "pat" + Math.random().toString(36).slice(2, 7), kids: [] });
+  const quiet = await makeFamily(base, { username: "pat" + Math.random().toString(36).slice(2, 7), kids: ["Jamie"] });
   await quiet.parent.ok("POST", "/api/auth/onboarding", { done: true });
   // Long names and long prizes, to catch anything that gets cut off or pushed out.
-  const long = await makeFamily(base, { kids: ["Maximiliana Josephine", "Christopher-James", "Bo", "Ana"] });
+  const long = await makeFamily(base, { username: "pat" + Math.random().toString(36).slice(2, 7), kids: ["Maximiliana Josephine", "Christopher-James", "Bo", "Ana"] });
   await long.parent.ok("POST", "/api/auth/onboarding", { done: true });
   for (const text of ["Stay up one whole hour later on a Friday night", "Choose what everybody has for dinner"]) await long.parent.ok("POST", "/api/consequences", { text, type: "good" });
   await long.parent.ok("POST", "/api/family-goal", { days: 30, prize: "A long weekend at the water park with the cousins from out of town" });
   // A family that reached its goal, and whose kid has a spin to use.
-  const won = await makeFamily(base, { kids: ["Riley", "Casey"] });
+  const won = await makeFamily(base, { username: "pat" + Math.random().toString(36).slice(2, 7), kids: ["Riley", "Casey"] });
   await won.parent.ok("POST", "/api/auth/onboarding", { done: true });
   await won.parent.ok("POST", "/api/family-goal", { days: 3, prize: "Pizza and a movie night", streakStart: new Date(Date.now() - 5 * 864e5).toISOString() });
   const [robin, sam, alex] = fam.kids;

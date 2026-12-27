@@ -106,6 +106,13 @@ for (const view of VIEWS) {
         const r = el.getBoundingClientRect();
         return r.width > 1 && r.right > window.innerWidth + 1 && !el.closest("[aria-hidden=true]") && ![...el.children].some((c) => c.getBoundingClientRect().right >= r.right);
       }).map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} "${(el.textContent || "").trim().slice(0, 30)}"`);
+      const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n; (n = words.nextNode());) {
+        if (!n.textContent.trim() || n.parentElement.closest("[aria-hidden=true],.sr-only")) continue;
+        const range = document.createRange(); range.selectNodeContents(n);
+        const r = range.getBoundingClientRect();
+        if (r.width > 1 && r.right > window.innerWidth + 1) over.push(`words "${n.textContent.trim().slice(0, 40)}" end at ${Math.round(r.right)}`);
+      }
       return { title: document.title, over: over.slice(0, 6), wide: document.documentElement.scrollWidth - window.innerWidth, small: [...new Set(small)].slice(0, 25) };
     });
     const wcag = res.filter((v) => v.tags.some((t) => t.startsWith("wcag")));

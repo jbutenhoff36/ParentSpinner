@@ -119,6 +119,7 @@
 
   body {
     @apply font-sans antialiased bg-background text-foreground;
+    overflow-wrap: break-word;
     font-feature-settings: "ss01", "cv11";
   }
 
