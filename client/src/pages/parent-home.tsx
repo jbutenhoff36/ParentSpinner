@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Plus, Sparkles, Pencil, SlidersHorizontal, KeyRound, CloudRain, Trash2, Link2, Share2, Brush, Flame, ListChecks, ChevronRight, MoreHorizontal } from "lucide-react";
+import { Check, Gift, Plus, Sparkles, Pencil, SlidersHorizontal, KeyRound, CloudRain, Trash2, Link2, Share2, Brush, Flame, ListChecks, ChevronRight, MoreHorizontal } from "lucide-react";
 import { format, subDays } from "date-fns";
 import type { ChildProfile, GoodDayLog, PendingConsequence } from "@shared/schema";
 import { WheelIcon } from "@/components/wheel-icon";
@@ -441,7 +441,22 @@ function KidMenu({ kid, onMenu }: { kid: ChildProfile; onMenu: (kind: MenuKind) 
   );
 }
 
-const TODO_DOT: Record<string, string> = { good: "bg-reward", bad: "bg-chore", fighting: "bg-fight" };
+const TODO_MARK: Record<string, { icon: typeof Gift; tone: string; name: string }> = {
+  good: { icon: Gift, tone: "text-amber-700 dark:text-amber-300", name: "Prize" },
+  bad: { icon: Brush, tone: "text-sky-700 dark:text-sky-300", name: "Chore" },
+  fighting: { icon: Flame, tone: "text-rose-700 dark:text-rose-300", name: "Big Bad" },
+};
+
+/** A shape as well as a color, so a prize and a chore can be told apart without seeing color. */
+function TodoMark({ type }: { type: string }) {
+  const { icon: Icon, tone, name } = TODO_MARK[type] ?? TODO_MARK.bad;
+  return (
+    <>
+      <Icon className={cn("h-4 w-4 shrink-0", tone)} aria-hidden="true" />
+      <span className="sr-only">{name}:</span>
+    </>
+  );
+}
 
 /** A short look at one kid's open to-dos, with a link to their full list. */
 function KidTodos({ kid }: { kid: ChildProfile }) {
@@ -466,7 +481,7 @@ function KidTodos({ kid }: { kid: ChildProfile }) {
         <ul className="mt-2 grid gap-1">
           {shown.map((t, i) => (
             <li key={t.id} className={cn("flex items-center gap-2 text-sm", i > 1 && "max-md:hidden")}>
-              <span className={cn("h-2 w-2 shrink-0 rounded-full", TODO_DOT[t.type] || "bg-muted-foreground")} aria-hidden="true" />
+              <TodoMark type={t.type} />
               <span className="truncate">{t.text}</span>
             </li>
           ))}

@@ -460,7 +460,7 @@ export default function SpinPage({ me }: { me: Me }) {
               </>
             ) : (
               <>
-                {!isGood && !lucky && <GoalRestartNote />}
+                {!isGood && <GoalRestartNote />}
                 <div className="grid gap-2 text-left">
                   <Label htmlFor="keep-reason">What for? <span className="font-normal text-muted-foreground">(optional{kid?.childUserId ? `, ${kid.name} will see it` : ""})</span></Label>
                   <Input id="keep-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder={isGood ? "e.g. Great week at school" : "e.g. Didn't listen at bedtime"} data-testid="input-keep-reason" />
