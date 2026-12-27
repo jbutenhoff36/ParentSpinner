@@ -20,6 +20,7 @@ import {
   childProfiles, goodDayLog, spinRequests, spins, pendingConsequences, users, pushSubscriptions, bonusRequests, assignedSpins, tradeRequests, appSettings, familyGoals, consentLog, consentNotices,
   type ChildProfile, type User, type FamilyGoal,
 } from "@shared/schema";
+import { isMercy } from "@shared/wheel-items";
 
 declare module "express-session" {
   interface SessionData {
@@ -1636,7 +1637,9 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
   }));
 
   app.delete("/api/pending", requireParent, wrap(async (req, res) => {
-    await storage.deletePendingForChildren(await myChildIds(req.user!));
+    // ?child=ID clears one kid's list, otherwise every kid's.
+    const kid = req.query.child === undefined ? null : await loadChild(req.user!, parseId(String(req.query.child)));
+    await storage.deletePendingForChildren(kid ? [kid.id] : await myChildIds(req.user!));
     res.json({ message: "Cleared" });
   }));
 
@@ -1750,6 +1753,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
         if (owed) await tx.update(assignedSpins).set({ status: "spun", spinId: spin.id, doneAt: new Date() }).where(eq(assignedSpins.id, owed.id));
       }
 
+      if (isMercy(spin.text)) return null; // nothing to do, so nothing on the list
       const [p] = await tx.insert(pendingConsequences).values({
         consequenceId: spin.consequenceId, text: spin.text, type: spin.type, section: spin.section,
         childId: child.id, userId: user.id,
@@ -1758,8 +1762,8 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
     });
 
     if (spin.type !== "good" && !usedOwed) await resetFamilyStreak(familyIdOf(user), child);
-    notifyUser(child.childUserId, spin.type === "good" ? "You won a prize!" : "Added to your list", reason ? `${pending.text} (for: ${reason})` : pending.text, spin.type === "good" ? "success" : "warning", "/todos", "list");
-    res.status(201).json(pending);
+    notifyUser(child.childUserId, spin.type === "good" ? "You won a prize!" : pending ? "Added to your list" : "Lucky spin!", reason ? `${spin.text} (for: ${reason})` : spin.text, spin.type === "good" ? "success" : "warning", "/todos", "list");
+    res.status(201).json(pending ?? { added: false });
   }));
 
   /**
@@ -1785,6 +1789,7 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
         type: pick.type, section: pick.section, consequenceId: pick.id, text: pick.text, status: "accepted",
       });
       await tx.update(childProfiles).set({ lastBadSpinDate: new Date() }).where(eq(childProfiles.id, child.id));
+      if (isMercy(pick.text)) return { pending: null, assigned: claimed };
       const [p] = await tx.insert(pendingConsequences).values({
         consequenceId: pick.id, text: pick.text, type: pick.type, section: pick.section,
         childId: child.id, userId: claimed.assignedBy,
@@ -1793,9 +1798,9 @@ a{display:inline-block;background:#fff;color:#0B0B12;padding:14px 28px;border-ra
     });
 
     const wheel = type === "bad" ? "Bad" : "Big Bad";
-    void notifyParents(child.userId, `${child.name} spun the ${wheel} wheel`, `Landed on "${pick.text}"${assigned.reason ? ` (for: ${assigned.reason})` : ""}. It's on their list.`, "info", `/todos?child=${child.id}`, "kidSpins");
+    void notifyParents(child.userId, `${child.name} spun the ${wheel} wheel`, `Landed on "${pick.text}"${assigned.reason ? ` (for: ${assigned.reason})` : ""}. ${pending ? "It's on their list." : "Nothing goes on their list."}`, "info", `/todos?child=${child.id}`, "kidSpins");
     return {
-      spinId, type: pick.type, section: pick.section, locked: true, pendingId: pending.id,
+      spinId, type: pick.type, section: pick.section, locked: true, pendingId: pending?.id ?? null,
       consequence: { id: pick.id, text: pick.text, type: pick.type, section: pick.section },
     };
   }

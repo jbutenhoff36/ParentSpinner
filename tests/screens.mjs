@@ -31,8 +31,8 @@ const SCREENS = [
   ["forgot-sent", "out", "/forgot", async (p) => { await p.getByLabel("Your email").fill("nobody@example.com"); await p.getByTestId("button-send-reset").click(); await p.getByTestId("text-reset-sent").waitFor(); }],
   ["reset", "out", `/reset#${resetToken}`],
   ["reset-expired", "out", "/reset"],
-  ["setup-email", "fresh", "/setup", async (p) => { await p.getByRole("button", { name: "Turn off tips" }).click({ timeout: 2000 }).catch(() => {}); await p.getByTestId("button-recovery-email").click(); await p.getByTestId("setting-recovery-email").scrollIntoViewIfNeeded(); }],
-  ["setup-code", "parent", "/setup", async (p) => {
+  ["setup-email", "fresh", "/setup#setup-account", async (p) => { await p.getByRole("button", { name: "Turn off tips" }).click({ timeout: 2000 }).catch(() => {}); await p.getByTestId("button-recovery-email").click(); await p.getByTestId("setting-recovery-email").scrollIntoViewIfNeeded(); }],
+  ["setup-code", "parent", "/setup#setup-account", async (p) => {
     await p.getByRole("button", { name: "Turn off tips" }).click({ timeout: 2000 }).catch(() => {});
     await p.getByTestId("button-recovery-email").click();
     await p.getByLabel("Email", { exact: true }).fill("a.long.sample.address@example.com");
@@ -46,6 +46,9 @@ const SCREENS = [
   ["parent-spin", "parent", "/spin"],
   ["parent-todos", "parent", "/todos"],
   ["parent-setup", "parent", "/setup"],
+  ["parent-rules", "parent", "/setup#setup-rules"],
+  ["parent-family", "parent", "/setup#setup-family"],
+  ["parent-account", "parent", "/setup#setup-account"],
   ["parent-recap", "parent", "/recap"],
   ["kid-home", "robin", "/"],
   ["kid-spin", "robin", "/spin"],

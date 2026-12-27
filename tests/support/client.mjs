@@ -29,7 +29,7 @@ export class Client {
 }
 
 let n = 0;
-export const unique = (p) => `${p}${Date.now().toString(36)}${(n++).toString(36)}`;
+export const unique = (p) => `${p}${Date.now().toString(36)}${(n++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 export const PARENT_PASSWORD = "Sample-pass-2026";
 
 /** A made-up family: one parent, and one kid with a login for each name given. */

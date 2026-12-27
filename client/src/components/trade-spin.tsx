@@ -108,7 +108,7 @@ export function TradeForSpin({ className, variant = "outline", tone = "default" 
           </ul>
           <p className="text-sm font-semibold text-muted-foreground" data-testid="text-trade-count">{picked.length} of {need} picked</p>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="button" disabled={picked.length !== need || ask.isPending} onClick={() => ask.mutate()} data-testid="button-send-trade">
               Send to my parent
             </Button>

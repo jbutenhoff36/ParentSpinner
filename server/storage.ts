@@ -233,9 +233,10 @@ export const storage = {
   async deletePending(id: number): Promise<void> {
     await db.delete(pendingConsequences).where(eq(pendingConsequences.id, id));
   },
+  /** Clears what is still open. What was already checked off stays, because the recap counts it. */
   async deletePendingForChildren(childIds: number[]): Promise<void> {
     if (childIds.length === 0) return;
-    await db.delete(pendingConsequences).where(inArray(pendingConsequences.childId, childIds));
+    await db.delete(pendingConsequences).where(and(inArray(pendingConsequences.childId, childIds), eq(pendingConsequences.completed, false)));
   },
 
   // ---- good days ----

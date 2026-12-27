@@ -44,7 +44,7 @@ function daysWord(n: number) {
 }
 
 /** The family goal banner across the top of every screen, for kids and parents, once a parent sets a goal. */
-export function FamilyGoalBanner({ me, compact, className }: { me: Me; compact?: boolean; className?: string }) {
+export function FamilyGoalBanner({ me, className }: { me: Me; className?: string }) {
   const { data: goal } = useFamilyGoal();
   const [, setLocation] = useLocation();
   if (!goal) return null;
@@ -83,31 +83,29 @@ export function FamilyGoalBanner({ me, compact, className }: { me: Me; compact?:
       data-testid="banner-family-goal" data-status="active"
     >
       <div className="flex items-center gap-3">
-        <span className={cn("flex shrink-0 items-center justify-center rounded-xl bg-amber-400 text-amber-950 shadow-sm", compact ? "h-8 w-8" : "h-10 w-10")}>
-          <Trophy className={compact ? "h-4 w-4" : "h-5 w-5"} aria-hidden="true" />
+        <span className={cn("flex shrink-0 items-center justify-center rounded-xl bg-amber-400 text-amber-950 shadow-sm", "h-8 w-8")}>
+          <Trophy className="h-4 w-4" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-3">
-            <p className={cn("min-w-0 flex-1 font-bold leading-snug", compact ? "truncate text-sm" : "[overflow-wrap:anywhere]")}>
-              <span className={cn("text-amber-800 dark:text-amber-300", compact && "sr-only sm:not-sr-only")}>Family goal: </span>
+            <p className={cn("min-w-0 flex-1 font-bold leading-snug", "line-clamp-2 text-sm [overflow-wrap:anywhere]")}>
+              <span className={cn("text-amber-800 dark:text-amber-300", "sr-only sm:not-sr-only")}>Family goal: </span>
               <span data-testid="text-goal-prize">{goal.prize}</span>
             </p>
             <p className="shrink-0 text-sm font-bold tabular-nums" data-testid="text-goal-progress">
               {goal.streakDays} <span className="font-semibold text-muted-foreground">of {daysWord(goal.days)}</span>
             </p>
           </div>
-          <div className={cn("overflow-hidden rounded-full bg-foreground/15", compact ? "mt-1 h-1.5" : "mt-1.5 h-2")} role="progressbar" aria-valuemin={0} aria-valuemax={goal.days} aria-valuenow={goal.streakDays} aria-label="Days with no Bad spins">
+          <div className={cn("overflow-hidden rounded-full bg-foreground/15", "mt-1 h-1.5")} role="progressbar" aria-valuemin={0} aria-valuemax={goal.days} aria-valuenow={goal.streakDays} aria-label="Days with no Bad spins">
             <div className="h-full rounded-full bg-orange-600 transition-all dark:bg-amber-400" style={{ width: `${Math.max(pct, goal.streakDays > 0 ? 3 : 0)}%` }} />
           </div>
         </div>
       </div>
-      {!compact && <p className="mt-2 text-sm text-muted-foreground" data-testid="text-goal-hint">
+      {/* A second line only when there's news: it just started over, or it's nearly won. */}
+      {(justReset || left === 1) && <p className="mt-2 text-sm text-muted-foreground" data-testid="text-goal-hint">
         {justReset
-          ? `Started over after a Bad spin${isParent && goal.lastResetBy ? ` (${goal.lastResetBy})` : ""}. You can do it!`
-          : left === 1
-            ? "Just 1 more day with no Bad spins!"
-            : `${daysWord(left)} to go with no Bad spins for anyone.`}
-        {goal.bestDays > goal.streakDays && ` Best so far: ${daysWord(goal.bestDays)}.`}
+          ? `Started over after a Bad spin${isParent && goal.lastResetBy ? ` (${goal.lastResetBy})` : ""}. You can do it!${goal.bestDays > goal.streakDays ? ` Best so far: ${daysWord(goal.bestDays)}.` : ""}`
+          : "Just 1 more day with no Bad spins!"}
       </p>}
     </Wrapper>
   );

@@ -57,7 +57,7 @@ export function AssignSpinDialog({ open, onOpenChange, kid, initialType = "bad" 
         <DialogHeader>
           <DialogTitle>Give {kid.name} a Bad spin</DialogTitle>
           <DialogDescription>
-            {kid.name} gets a notification and spins it on their own phone. Whatever it lands on goes straight onto their list, no re-spins.
+            {kid.name} spins it from their own sign-in, and what it lands on goes on their list. To spin it yourself, use the Spin screen.
           </DialogDescription>
         </DialogHeader>
         <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); give.mutate(); }}>
@@ -85,8 +85,8 @@ export function AssignSpinDialog({ open, onOpenChange, kid, initialType = "bad" 
             ))}
           </div>
           <DialogFooter className="mt-2">
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={give.isPending} data-testid="button-give-assigned">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="submit" disabled={give.isPending} className={type === "bad" ? "bg-sky-700 text-white hover:bg-sky-800" : "bg-rose-700 text-white hover:bg-rose-800"} data-testid="button-give-assigned">
               {type === "bad" ? <Brush /> : <Flame />} Give {TYPE_META[type].label} spin
             </Button>
           </DialogFooter>

@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { Home, ListChecks, Settings2, LogOut, Copy, ChevronDown, Download, Share2, Bell, BarChart3, Lightbulb } from "lucide-react";
 import { NotificationsDialog } from "@/components/notifications-card";
-import { PageTips, useTipsChange } from "@/components/quick-tips";
+import { PageTips, useTipOpen, useTipsChange } from "@/components/quick-tips";
 import { useAssignedSpins } from "@/components/assigned-spins";
 import { WheelIcon } from "@/components/wheel-icon";
 import { BrandMark } from "@/components/brand-mark";
@@ -20,6 +20,7 @@ import type { PendingConsequence, SpinRequest } from "@shared/schema";
 import { authService } from "@/lib/auth-service";
 import { useToast } from "@/hooks/use-toast";
 import { copyText } from "@/lib/copy-text";
+import { useHiddenItems } from "@/hooks/use-undo-remove";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -37,7 +38,8 @@ function useNav(me: Me): NavItem[] {
   const { data: pending = [] } = useQuery<PendingConsequence[]>({ queryKey: ["/api/pending"] });
   const { data: mine = [] } = useQuery<SpinRequest[]>({ queryKey: ["/api/spinrequests/mine"], enabled: !isParent, refetchInterval: 15000 });
   const { data: owed = [] } = useAssignedSpins(!isParent);
-  const todos = pending.filter((p) => !p.completed).length;
+  const hidden = useHiddenItems();
+  const todos = pending.filter((p) => !p.completed && !hidden.has(p.id)).length;
   if (isParent) {
     return [
       { href: "/", label: "Home", icon: Home, badge: approvals.length + bonusAsks.length + respinAsks.length + tradeAsks.length, badgeTone: "bg-rose-600", testId: "nav-home" },
@@ -102,11 +104,12 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
   const tipsChange = useTipsChange();
   const tipsAgain = () =>
     tipsChange.mutate({ reset: true }, { onSuccess: () => toast({ title: "Tips are back on", description: "They'll show again on each screen." }) });
-  const isActive = (href: string) => (href === "/" ? location === "/" : location.startsWith(href));
+  const isActive = (href: string) => (href === "/" ? location === "/" || location.startsWith("/recap") : location.startsWith(href));
   // Kids' logins are often lowercase (robin7): show the name on their profile instead.
   const { data: myKids = [] } = useChildren();
   const name = me.displayName || (me.role === "child" && myKids[0]?.name) || me.username;
   const guide = location.startsWith("/get-started");
+  const tipOpen = useTipOpen(me);
 
   return (
     <div className="min-h-[100dvh] bg-background">
@@ -212,10 +215,8 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
       {me.role === "parent" && <InviteFamilyDialog open={inviting} onOpenChange={setInviting} kidCode={me.joinCode} />}
       <main id="main" tabIndex={-1} className={cn("mx-auto max-w-5xl px-4 pt-4 outline-none md:pt-8 xl:max-w-6xl", guide ? "pb-0 md:pb-12" : "pb-[calc(var(--tabs)+1.5rem)] md:pb-12")}>
         <PageTips me={me} />
-        {/* The wheel needs the whole screen, so the goal banner sits out the Spin screen. */}
-        {!location.startsWith("/spin") && !guide && (
-          <FamilyGoalBanner me={me} compact={location !== "/"} />
-        )}
+        {/* The wheel needs the whole screen, so the goal banner sits out the Spin screen. A tip takes its place until it's read. */}
+        {!location.startsWith("/spin") && !guide && !tipOpen && <FamilyGoalBanner me={me} />}
         {children}
       </main>
 

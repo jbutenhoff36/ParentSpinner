@@ -26,7 +26,9 @@ export function scrollToSection(id: string, flash = true) {
   const attempt = () => {
     const el = document.getElementById(id);
     if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
+      // Anything folded away around it opens first, so there is something to scroll to.
+      el.dispatchEvent(new CustomEvent("open-section", { bubbles: true }));
+      requestAnimationFrame(() => requestAnimationFrame(() => el.scrollIntoView({ behavior: "smooth", block: "start" })));
       if (!flash) {
         el.focus({ preventScroll: true });
         return;

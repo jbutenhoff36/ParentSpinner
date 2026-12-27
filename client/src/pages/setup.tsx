@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Gift, Brush, Flame, Plus, Trash2, Check, Pencil, X, Compass, SlidersHorizontal, Users, UserRound } from "lucide-react";
+import { Gift, Brush, Flame, Minus, Plus, Trash2, Check, Pencil, X, Compass, SlidersHorizontal, Users, UserRound } from "lucide-react";
 import type { Consequence } from "@shared/schema";
 import { PageHeader } from "@/components/app-shell";
 import { InviteCard } from "@/components/invite-card";
@@ -21,7 +21,6 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { errorMessage, useConfig, TYPE_META, TYPE_HELP, type ConsequenceType, type Me, type Providers } from "@/lib/api";
 import { choiceKeys, choiceTab } from "@/lib/choice-keys";
-import { scrollToSection } from "@/lib/open-link";
 import { useUndoRemove } from "@/hooks/use-undo-remove";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +28,30 @@ import { cn } from "@/lib/utils";
 const WHEEL_PREVIEW = 6;
 const ICONS: Record<ConsequenceType, typeof Gift> = { good: Gift, bad: Brush, fighting: Flame };
 
+/** Setup shows one part at a time, so each is short. The address remembers which, and links to anything inside one open it. */
 export default function SetupPage({ me }: { me: Me }) {
+  const [part, setPart] = useState(() => PARTS.find((p) => `#${p.id}` === window.location.hash)?.id ?? PARTS[0].id);
+  const parts = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = parts.current;
+    if (!box) return;
+    const open = (e: Event) => {
+      const id = (e.target as HTMLElement).closest<HTMLElement>("[data-part]")?.id;
+      if (id) setPart(id);
+    };
+    const hash = () => { const p = PARTS.find((x) => `#${x.id}` === window.location.hash); if (p) setPart(p.id); };
+    box.addEventListener("open-section", open);
+    window.addEventListener("hashchange", hash);
+    return () => {
+      box.removeEventListener("open-section", open);
+      window.removeEventListener("hashchange", hash);
+    };
+  }, []);
+  const show = (id: string) => {
+    setPart(id);
+    window.history.replaceState(window.history.state, "", `#${id}`);
+    window.scrollTo({ top: 0 });
+  };
   return (
     <div>
       <PageHeader
@@ -40,25 +62,27 @@ export default function SetupPage({ me }: { me: Me }) {
         <nav aria-label="Parts of Setup" className="mb-4 grid grid-cols-4 gap-1.5 lg:sticky lg:top-[calc(var(--header)+1.5rem)] lg:grid-cols-1" data-testid="setup-jump">
           {PARTS.map((p) => (
             <a
-              key={p.id} href={`#${p.id}`} onClick={(e) => { e.preventDefault(); scrollToSection(p.id, false); }}
-              className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl border bg-card px-1 py-1.5 text-xs font-semibold hover:bg-muted lg:flex-row lg:justify-start lg:gap-2.5 lg:px-3 lg:text-sm"
+              key={p.id} href={`#${p.id}`} onClick={(e) => { e.preventDefault(); show(p.id); }}
+              aria-current={part === p.id ? "true" : undefined}
+              className={cn("flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-1.5 text-xs font-semibold lg:flex-row lg:justify-start lg:gap-2.5 lg:px-3 lg:text-sm",
+                part === p.id ? "border-primary bg-secondary text-secondary-foreground" : "bg-card hover:bg-muted")}
             >
               <p.icon className="h-4 w-4 text-primary" aria-hidden="true" /> {p.label}
             </a>
           ))}
         </nav>
-        <div className="space-y-4 md:space-y-6">
-          <div id="setup-wheels" tabIndex={-1} className="outline-none"><WheelsEditor /></div>
-          <div id="setup-rules" tabIndex={-1} className="space-y-4 outline-none md:space-y-6">
+        <div ref={parts}>
+          <div id="setup-wheels" data-part hidden={part !== "setup-wheels"} tabIndex={-1} className="outline-none"><WheelsEditor /></div>
+          <div id="setup-rules" data-part hidden={part !== "setup-rules"} tabIndex={-1} className="space-y-4 outline-none md:space-y-6">
             <GoalCard />
             <TradeCard />
             <FamilyGoalCard />
           </div>
-          <div id="setup-family" tabIndex={-1} className="space-y-4 outline-none md:space-y-6">
+          <div id="setup-family" data-part hidden={part !== "setup-family"} tabIndex={-1} className="space-y-4 outline-none md:space-y-6">
             <InviteCard me={me} />
             <FamilyCard />
           </div>
-          <div id="setup-account" tabIndex={-1} className="outline-none"><AccountCard me={me} /></div>
+          <div id="setup-account" data-part hidden={part !== "setup-account"} tabIndex={-1} className="outline-none"><AccountCard me={me} /></div>
         </div>
       </div>
     </div>
@@ -208,9 +232,9 @@ export function GoalCard({ onPick }: { onPick?: (n: number) => void } = {}) {
     <Section title="Good days for a spin" description="How many good days a kid needs to earn one spin on the Good wheel.">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2 rounded-2xl border p-1.5">
-          <Button variant="ghost" size="icon" onClick={() => setGoal(Math.max(1, goal - 1))} aria-label="Fewer days">−</Button>
+          <Button variant="ghost" size="icon" onClick={() => setGoal(Math.max(1, goal - 1))} aria-label="Fewer days"><Minus /></Button>
           <span className="w-10 text-center text-2xl font-extrabold tabular-nums" data-testid="text-goal">{goal}</span>
-          <Button variant="ghost" size="icon" onClick={() => setGoal(Math.min(30, goal + 1))} aria-label="More days">+</Button>
+          <Button variant="ghost" size="icon" onClick={() => setGoal(Math.min(30, goal + 1))} aria-label="More days"><Plus /></Button>
         </div>
         <span className="text-muted-foreground">good days</span>
         {!onPick && <Button className="ml-auto" disabled={goal === goodDaysRequired || !data || save.isPending} onClick={() => save.mutate(goal)} data-testid="button-save-goal">
@@ -242,9 +266,9 @@ export function TradeCard() {
     <Section title="Trades" description="Kids can trade Good prizes they haven't used for one new Good spin. You approve each trade, and the traded prizes come off their list.">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2 rounded-2xl border p-1.5">
-          <Button variant="ghost" size="icon" onClick={() => setN(Math.max(1, n - 1))} aria-label="Fewer prizes">−</Button>
+          <Button variant="ghost" size="icon" onClick={() => setN(Math.max(1, n - 1))} aria-label="Fewer prizes"><Minus /></Button>
           <span className="w-10 text-center text-2xl font-extrabold tabular-nums" data-testid="text-trade-size">{n}</span>
-          <Button variant="ghost" size="icon" onClick={() => setN(Math.min(20, n + 1))} aria-label="More prizes">+</Button>
+          <Button variant="ghost" size="icon" onClick={() => setN(Math.min(20, n + 1))} aria-label="More prizes"><Plus /></Button>
         </div>
         <span className="text-muted-foreground">prizes for 1 new spin</span>
         <Button className="ml-auto" disabled={n === tradeSpinsRequired || !data || save.isPending} onClick={() => save.mutate(n)} data-testid="button-save-trade">

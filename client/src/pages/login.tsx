@@ -115,7 +115,7 @@ export default function LoginPage() {
       </div>
 
       {error && (
-        <p role="alert" className="mt-4 flex items-start gap-2 rounded-xl bg-destructive/10 p-3 text-sm text-destructive" data-testid="text-auth-error">
+        <p role="alert" className="mt-4 flex items-start gap-2 rounded-xl bg-destructive/10 p-3 text-sm font-medium text-destructive" data-testid="text-auth-error">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {error}
         </p>
       )}
@@ -130,7 +130,7 @@ export default function LoginPage() {
           </button>
         </div>
       ) : mode === "signin" ? (
-        <form className={cn("grid gap-4", (role === "child" || !providers?.google) && "mt-5")} onSubmit={(e) => { e.preventDefault(); setError(""); signIn.mutate(); }}>
+        <form className={cn("grid gap-4", (role === "child" || !providers?.google) && "mt-5")} onSubmit={(e) => { e.preventDefault(); if (!u || !password) return setError("Type your username and password first."); setError(""); signIn.mutate(); }}>
           <div className="grid gap-2">
             <Label htmlFor="login-username">Username</Label>
             <Input id="login-username" name="username" autoComplete="username" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} />
@@ -139,7 +139,7 @@ export default function LoginPage() {
             <Label htmlFor="login-password">Password</Label>
             <PasswordInput id="login-password" name="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
-          <Button type="submit" size="lg" className="mt-1 h-12" disabled={busy || !username || !password} data-testid="button-login">
+          <Button type="submit" size="lg" className="mt-1 h-12" disabled={busy} data-testid="button-login">
             {signIn.isPending ? <Loader2 className="animate-spin" /> : "Sign in"}
           </Button>
           {role === "child" && (

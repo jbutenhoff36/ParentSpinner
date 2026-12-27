@@ -95,7 +95,7 @@ const FLOWS = {
     const f = await makeFamily(base, { kids: ["Robin"] });
     await f.parent.ok("POST", "/api/auth/onboarding", { done: true }).catch(() => {});
     const email = `parent${Date.now()}@example.com`;
-    const p = await open(f.parent, "/setup");
+    const p = await open(f.parent, "/setup#setup-account");
     await noTips(p);
     await p.getByTestId("button-recovery-email").click();
     await p.getByLabel("Email", { exact: true }).fill(email);
