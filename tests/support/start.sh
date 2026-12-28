@@ -2,6 +2,8 @@
 # Starts the built app on port 5055 against DATABASE_URL and waits until it answers.
 set -euo pipefail
 export NODE_ENV=production COOKIE_SECURE=false KEEP_AWAKE=false PORT=5055 SESSION_SECRET="${SESSION_SECRET:-test-only}"
+# The same time zone as the live site and the tests, so "today" agrees in the evening too.
+export APP_TIMEZONE=America/Chicago
 # Made-up Google keys, so the Google button and its return page are checked too. Nothing is sent to Google.
 export GOOGLE_CLIENT_ID=test-only GOOGLE_CLIENT_SECRET=test-only
 # Emails go to a pretend mail service that the tests run (tests/support/mailbox.mjs). Nothing is really sent.
