@@ -67,6 +67,31 @@ const FLOWS = {
     await p.getByText("Waiting for your parent").first().waitFor();
     assert.equal(await p.locator("[data-testid=button-spin]:visible,[data-testid=button-spin-mobile]:visible").count(), 0, "nothing left to spin, so no Spin button");
   },
+  "a spin given while a kid's page is still connecting shows up": async () => {
+    const f = await makeFamily(base, { kids: ["Robin"] });
+    // Holds the live connection back until the test lets it through.
+    const holdLive = () => {
+      const Real = window.WebSocket;
+      window.WebSocket = class {
+        static OPEN = 1;
+        readyState = 0;
+        constructor(url) {
+          window.letLiveIn = () => {
+            this.real = new Real(url);
+            for (const on of ["onopen", "onmessage", "onclose", "onerror"]) this.real[on] = (e) => { this.readyState = this.real.readyState; this[on]?.(e); };
+          };
+        }
+        send(m) { this.real?.send(m); }
+        close() { this.real?.close(); }
+      };
+    };
+    const k = await open(f.kids[0].client, "/", { before: (page) => page.addInitScript(holdLive) });
+    await k.getByTestId("text-no-spins").waitFor();
+    await k.waitForFunction(() => !!window.letLiveIn);
+    await f.parent.ok("POST", `/api/children/${f.kids[0].id}/bonus-spin`, {});
+    await k.evaluate(() => window.letLiveIn());
+    await k.getByText("You have 1 spin!").waitFor();
+  },
   "the keyboard can skip the menu": async () => {
     const p = await open(fam.parent, "/todos", { viewport: { width: 1280, height: 800 }, hasTouch: false });
     await noTips(p);

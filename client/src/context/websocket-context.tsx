@@ -45,6 +45,8 @@ export const WebSocketProvider = ({ children }: { children: ReactNode }) => {
         // Back after a dropped connection (phone slept, Wi-Fi changed): anything that
         // happened meanwhile wasn't pushed live, so reload what's on screen.
         if (wasConnected) queryClient.invalidateQueries();
+        // The first time, only what may have changed between loading the page and now.
+        else for (const key of ['/api/children', '/api/auth/me/profile', '/api/pending']) queryClient.invalidateQueries({ queryKey: [key] });
         wasConnected = true;
       };
       ws.onclose = (event) => {
